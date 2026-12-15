@@ -55,6 +55,7 @@ class RulebookSearchResult(BaseModel):
 class SessionWrite(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     session_number: int | None = Field(default=None, ge=0)
+    visibility: str = Field(default="public", max_length=60)
     prep: str = Field(default="")
     play_log: str = Field(default="")
     recap: str = Field(default="")
@@ -65,6 +66,7 @@ class SessionSummary(BaseModel):
     slug: str
     title: str
     session_number: int | None = None
+    visibility: str = "public"
     created_at: str
     updated_at: str
 
@@ -85,6 +87,7 @@ class NPCVoiceConfig(BaseModel):
 class NPCWrite(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     role: str = Field(default="", max_length=200)
+    visibility: str = Field(default="public", max_length=60)
     voice: NPCVoiceConfig = Field(default_factory=NPCVoiceConfig)
     relationships: list[str] = Field(default_factory=list)
     public_knowledge: str = Field(default="")
@@ -95,6 +98,7 @@ class NPCSummary(BaseModel):
     slug: str
     name: str
     role: str
+    visibility: str = "public"
     voice: NPCVoiceConfig
     created_at: str
     updated_at: str
@@ -110,6 +114,7 @@ class NPCDetail(NPCSummary):
 class PlotThreadWrite(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     status: str = Field(default="active", max_length=60)
+    visibility: str = Field(default="public", max_length=60)
     what_happened: str = Field(default="")
     active_tensions: str = Field(default="")
     what_might_happen: str = Field(default="")
@@ -120,6 +125,7 @@ class PlotThreadSummary(BaseModel):
     slug: str
     title: str
     status: str
+    visibility: str = "public"
     created_at: str
     updated_at: str
 

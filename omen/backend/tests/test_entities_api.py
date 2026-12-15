@@ -371,3 +371,64 @@ def test_entities_preserve_external_markdown_edits(
     assert data["status"] == "dormant"
     assert data["what_happened"] == "Two rival captains split the fleet."
     assert data["dm_only_notes"] == "Both captains are funded by the same banker."
+
+
+def test_entity_visibility_and_external_metadata_preserved_on_update(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    npc_path = workspace_dir / campaign_slug / "npcs" / "the-abbot.md"
+    npc_path.write_text(
+        "---\n"
+        "slug: the-abbot\n"
+        "name: The Abbot\n"
+        "role: Secret Mastermind\n"
+        "visibility: dm-only\n"
+        "tags:\n"
+        "  - cult\n"
+        "  - abbey\n"
+        "voice:\n"
+        "  provider: kokoro\n"
+        "  voice_id: bm_george\n"
+        "---\n\n"
+        "# The Abbot\n\n"
+        "## Relationships\n\n"
+        "- Commands the Sunken Crown\n\n"
+        "## Public Knowledge\n\n"
+        "Pious keeper of the abbey.\n\n"
+        "## DM-Only Notes\n\n"
+        ":::dm-only\n"
+        "## True Motive\n\n"
+        "Plans to flood the lower ward.\n"
+        ":::\n\n"
+        "## Custom Obsidian Notes\n\n"
+        "Keep this manual section untouched.\n",
+        encoding="utf-8",
+    )
+
+    loaded = client.get(f"/api/campaigns/{campaign_slug}/npcs/the-abbot")
+    assert loaded.status_code == 200
+    assert loaded.json()["visibility"] == "dm-only"
+    assert "## True Motive" in loaded.json()["dm_only_notes"]
+
+    updated = client.put(
+        f"/api/campaigns/{campaign_slug}/npcs/the-abbot",
+        json={
+            "name": "The Abbot",
+            "role": "Secret Mastermind",
+            "visibility": "dm-only",
+            "voice": {"provider": "kokoro", "voice_id": "bm_george"},
+            "relationships": ["Commands the Sunken Crown"],
+            "public_knowledge": "Pious keeper of the abbey.",
+            "dm_only_notes": "## True Motive\n\nPlans to flood the lower ward at midnight.",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["visibility"] == "dm-only"
+    raw = npc_path.read_text(encoding="utf-8")
+    assert "visibility: dm-only" in raw
+    assert "tags:" in raw
+    assert "- cult" in raw
+    assert "## Custom Obsidian Notes" in raw
+    assert "Keep this manual section untouched." in raw
+    assert "## True Motive" in raw

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { CSSProperties, FormEvent, useEffect, useState } from "react";
 import { Code, FileText, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   NPCDetail,
@@ -23,6 +23,7 @@ import {
   updatePlotThread,
   updateSession,
 } from "./api";
+import { MarkdownProse } from "./MarkdownProse";
 
 type EntityTab = "sessions" | "npcs" | "plot-threads";
 
@@ -33,6 +34,7 @@ interface CampaignEntitiesPanelProps {
 
 const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
 const PLOT_STATUSES = ["active", "dormant", "resolved"];
+const VISIBILITY_OPTIONS = ["public", "dm-only"];
 
 function pluralize(term: string, fallback: string): string {
   const cleaned = term.trim();
@@ -40,36 +42,65 @@ function pluralize(term: string, fallback: string): string {
   return cleaned.endsWith("s") ? cleaned : `${cleaned}s`;
 }
 
+function optionsWithCurrent(defaults: string[], current: string): string[] {
+  const cleaned = current.trim();
+  if (!cleaned || defaults.includes(cleaned)) return defaults;
+  return [cleaned, ...defaults];
+}
+
+const INPUT_STYLE: CSSProperties = {
+  backgroundColor: "var(--bg-elevated)",
+  borderColor: "var(--border-subtle)",
+  color: "var(--text-primary)",
+  borderRadius: "var(--radius-sm)",
+};
+
+const PRIMARY_BTN_STYLE: CSSProperties = {
+  backgroundColor: "var(--accent-primary)",
+  color: "var(--bg-canvas)",
+  borderRadius: "var(--radius-sm)",
+};
+
+function DMOnlyPill({ label = "DM Only" }: { label?: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider"
+      style={{
+        borderColor: "var(--spoiler-dm-border)",
+        backgroundColor: "var(--spoiler-dm-bg)",
+        color: "var(--text-primary)",
+        borderRadius: "var(--radius-sm)",
+      }}
+    >
+      <Lock className="h-3 w-3" strokeWidth={1.5} />
+      {label}
+    </span>
+  );
+}
+
 function DMOnlyBlock({ content }: { content: string }) {
   return (
     <div
-      className="rounded-sm border-l-2 px-4 py-3"
+      className="border-l-2 px-4 py-3"
       style={{
         backgroundColor: "var(--spoiler-dm-bg)",
         borderLeftColor: "var(--spoiler-dm-border)",
+        borderRadius: "var(--radius-sm)",
       }}
     >
       <div className="mb-2 flex items-center gap-2">
-        <span
-          className="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider"
-          style={{
-            borderColor: "var(--spoiler-dm-border)",
-            color: "var(--text-primary)",
-          }}
-        >
-          <Lock className="h-3 w-3" strokeWidth={1.5} />
-          DM Only
-        </span>
+        <DMOnlyPill />
         <span className="text-xs" style={{ color: "var(--text-muted)" }}>
           Hidden from AI NPCs by Spoiler Gate
         </span>
       </div>
-      <p
-        className="whitespace-pre-wrap text-sm leading-relaxed"
-        style={{ color: "var(--text-primary)" }}
-      >
-        {content.trim() || "No restricted DM-only notes."}
-      </p>
+      {content.trim() ? (
+        <MarkdownProse content={content} />
+      ) : (
+        <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
+          No restricted DM-only notes.
+        </p>
+      )}
     </div>
   );
 }
@@ -92,17 +123,165 @@ function EditorialSection({
         {heading}
       </h4>
       {content.trim() ? (
-        <p
-          className="whitespace-pre-wrap text-sm leading-relaxed"
-          style={{ color: "var(--text-primary)" }}
-        >
-          {content}
-        </p>
+        <MarkdownProse content={content} />
       ) : (
         <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
           {emptyLabel}
         </p>
       )}
+    </div>
+  );
+}
+
+function EntityListItem({
+  title,
+  subtitle,
+  isDmOnly,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  subtitle: string;
+  isDmOnly: boolean;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="w-full px-2.5 py-2 text-left transition-colors"
+      style={{
+        backgroundColor: selected ? "var(--accent-subtle)" : "transparent",
+        borderLeft: selected
+          ? "2px solid var(--accent-primary)"
+          : "2px solid transparent",
+        borderRadius: "var(--radius-sm)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="truncate text-sm font-medium">{title}</span>
+        {isDmOnly && (
+          <Lock
+            className="h-3 w-3 shrink-0"
+            strokeWidth={1.5}
+            style={{ color: "var(--spoiler-dm-border)" }}
+          />
+        )}
+      </div>
+      <div
+        className="truncate font-mono text-[11px]"
+        style={{ color: "var(--text-muted)" }}
+      >
+        {subtitle}
+      </div>
+    </button>
+  );
+}
+
+function DMOnlyField({
+  id,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div
+      className="border-l-2 p-3"
+      style={{
+        backgroundColor: "var(--spoiler-dm-bg)",
+        borderLeftColor: "var(--spoiler-dm-border)",
+        borderRadius: "var(--radius-sm)",
+      }}
+    >
+      <label
+        htmlFor={id}
+        className="mb-1.5 flex items-center gap-1.5 text-xs font-medium"
+      >
+        <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
+        DM-Only Notes (Spoiler Gate protected)
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full border px-3 py-2 text-sm outline-none"
+        style={INPUT_STYLE}
+      />
+    </div>
+  );
+}
+
+function VisibilityField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-xs font-medium">
+        Visibility
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full border px-3 py-1.5 text-sm outline-none"
+        style={INPUT_STYLE}
+      >
+        {optionsWithCurrent(VISIBILITY_OPTIONS, value).map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function FormActions({
+  saving,
+  onCancel,
+}: {
+  saving: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 pt-1">
+      <button
+        type="submit"
+        disabled={saving}
+        className="px-4 py-1.5 text-xs font-medium"
+        style={{
+          ...PRIMARY_BTN_STYLE,
+          opacity: saving ? 0.6 : 1,
+        }}
+      >
+        {saving ? "Saving..." : "Save Markdown"}
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="border px-3 py-1.5 text-xs"
+        style={{
+          borderColor: "var(--border-subtle)",
+          color: "var(--text-secondary)",
+          borderRadius: "var(--radius-sm)",
+        }}
+      >
+        Cancel
+      </button>
     </div>
   );
 }
@@ -144,6 +323,7 @@ export function CampaignEntitiesPanel({
 
   const [mode, setMode] = useState<"view" | "create" | "edit">("view");
   const [showSource, setShowSource] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,6 +331,7 @@ export function CampaignEntitiesPanel({
   // Session form state
   const [sessionTitle, setSessionTitle] = useState("");
   const [sessionNumber, setSessionNumber] = useState("");
+  const [sessionVisibility, setSessionVisibility] = useState("public");
   const [sessionPrep, setSessionPrep] = useState("");
   const [sessionPlayLog, setSessionPlayLog] = useState("");
   const [sessionRecap, setSessionRecap] = useState("");
@@ -159,6 +340,7 @@ export function CampaignEntitiesPanel({
   // NPC form state
   const [npcName, setNpcName] = useState("");
   const [npcRole, setNpcRole] = useState("");
+  const [npcVisibility, setNpcVisibility] = useState("public");
   const [npcVoiceProvider, setNpcVoiceProvider] = useState("local");
   const [npcVoiceId, setNpcVoiceId] = useState("");
   const [npcRelationships, setNpcRelationships] = useState("");
@@ -168,44 +350,50 @@ export function CampaignEntitiesPanel({
   // Plot Thread form state
   const [threadTitle, setThreadTitle] = useState("");
   const [threadStatus, setThreadStatus] = useState("active");
+  const [threadVisibility, setThreadVisibility] = useState("public");
   const [threadWhatHappened, setThreadWhatHappened] = useState("");
   const [threadActiveTensions, setThreadActiveTensions] = useState("");
   const [threadWhatMightHappen, setThreadWhatMightHappen] = useState("");
   const [threadDmOnly, setThreadDmOnly] = useState("");
 
-  async function refreshCurrentTab(selectSlug?: string) {
+  async function refreshCurrentTab(options?: {
+    selectSlug?: string;
+    autoSelectFirst?: boolean;
+  }) {
     setLoading(true);
     setError(null);
+    const selectSlug = options?.selectSlug;
+    const autoSelectFirst = options?.autoSelectFirst ?? false;
     try {
       if (tab === "sessions") {
         const items = await listSessions(campaignSlug);
         setSessions(items);
         if (selectSlug) {
           setSelectedSession(await getSession(campaignSlug, selectSlug));
-        } else if (items.length > 0 && !selectedSession) {
-          setSelectedSession(await getSession(campaignSlug, items[0].slug));
         } else if (items.length === 0) {
           setSelectedSession(null);
+        } else if (autoSelectFirst) {
+          setSelectedSession(await getSession(campaignSlug, items[0].slug));
         }
       } else if (tab === "npcs") {
         const items = await listNPCs(campaignSlug);
         setNpcs(items);
         if (selectSlug) {
           setSelectedNpc(await getNPC(campaignSlug, selectSlug));
-        } else if (items.length > 0 && !selectedNpc) {
-          setSelectedNpc(await getNPC(campaignSlug, items[0].slug));
         } else if (items.length === 0) {
           setSelectedNpc(null);
+        } else if (autoSelectFirst) {
+          setSelectedNpc(await getNPC(campaignSlug, items[0].slug));
         }
       } else {
         const items = await listPlotThreads(campaignSlug);
         setThreads(items);
         if (selectSlug) {
           setSelectedThread(await getPlotThread(campaignSlug, selectSlug));
-        } else if (items.length > 0 && !selectedThread) {
-          setSelectedThread(await getPlotThread(campaignSlug, items[0].slug));
         } else if (items.length === 0) {
           setSelectedThread(null);
+        } else if (autoSelectFirst) {
+          setSelectedThread(await getPlotThread(campaignSlug, items[0].slug));
         }
       }
     } catch (err) {
@@ -223,21 +411,25 @@ export function CampaignEntitiesPanel({
     setSelectedThread(null);
     setMode("view");
     setShowSource(false);
+    setConfirmingDelete(false);
   }, [campaignSlug]);
 
   useEffect(() => {
     setMode("view");
     setShowSource(false);
-    void refreshCurrentTab();
+    setConfirmingDelete(false);
+    void refreshCurrentTab({ autoSelectFirst: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignSlug, tab]);
 
   function openCreateForm() {
     setError(null);
     setShowSource(false);
+    setConfirmingDelete(false);
     if (tab === "sessions") {
       setSessionTitle("");
       setSessionNumber(String(sessions.length + 1));
+      setSessionVisibility("public");
       setSessionPrep("");
       setSessionPlayLog("");
       setSessionRecap("");
@@ -245,6 +437,7 @@ export function CampaignEntitiesPanel({
     } else if (tab === "npcs") {
       setNpcName("");
       setNpcRole("");
+      setNpcVisibility("public");
       setNpcVoiceProvider("local");
       setNpcVoiceId("");
       setNpcRelationships("");
@@ -253,6 +446,7 @@ export function CampaignEntitiesPanel({
     } else {
       setThreadTitle("");
       setThreadStatus("active");
+      setThreadVisibility("public");
       setThreadWhatHappened("");
       setThreadActiveTensions("");
       setThreadWhatMightHappen("");
@@ -264,6 +458,7 @@ export function CampaignEntitiesPanel({
   function openEditForm() {
     setError(null);
     setShowSource(false);
+    setConfirmingDelete(false);
     if (tab === "sessions" && selectedSession) {
       setSessionTitle(selectedSession.title);
       setSessionNumber(
@@ -271,6 +466,7 @@ export function CampaignEntitiesPanel({
           ? String(selectedSession.session_number)
           : ""
       );
+      setSessionVisibility(selectedSession.visibility);
       setSessionPrep(selectedSession.prep);
       setSessionPlayLog(selectedSession.play_log);
       setSessionRecap(selectedSession.recap);
@@ -279,6 +475,7 @@ export function CampaignEntitiesPanel({
     } else if (tab === "npcs" && selectedNpc) {
       setNpcName(selectedNpc.name);
       setNpcRole(selectedNpc.role);
+      setNpcVisibility(selectedNpc.visibility);
       setNpcVoiceProvider(selectedNpc.voice.provider);
       setNpcVoiceId(selectedNpc.voice.voice_id);
       setNpcRelationships(selectedNpc.relationships.join("\n"));
@@ -288,6 +485,7 @@ export function CampaignEntitiesPanel({
     } else if (tab === "plot-threads" && selectedThread) {
       setThreadTitle(selectedThread.title);
       setThreadStatus(selectedThread.status);
+      setThreadVisibility(selectedThread.visibility);
       setThreadWhatHappened(selectedThread.what_happened);
       setThreadActiveTensions(selectedThread.active_tensions);
       setThreadWhatMightHappen(selectedThread.what_might_happen);
@@ -300,6 +498,7 @@ export function CampaignEntitiesPanel({
     setError(null);
     setMode("view");
     setShowSource(false);
+    setConfirmingDelete(false);
     try {
       if (tab === "sessions") {
         setSelectedSession(await getSession(campaignSlug, slug));
@@ -313,47 +512,53 @@ export function CampaignEntitiesPanel({
     }
   }
 
-  async function handleSaveSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function runSave(
+    action: () => Promise<string>,
+    fallbackMessage: string
+  ) {
     setError(null);
     setSaving(true);
+    try {
+      const savedSlug = await action();
+      setMode("view");
+      await refreshCurrentTab({ selectSlug: savedSlug });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallbackMessage);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSaveSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     const parsedNum = sessionNumber.trim()
       ? Number.parseInt(sessionNumber.trim(), 10)
       : null;
     const payload = {
       title: sessionTitle.trim(),
       session_number: Number.isNaN(parsedNum) ? null : parsedNum,
+      visibility: sessionVisibility,
       prep: sessionPrep,
       play_log: sessionPlayLog,
       recap: sessionRecap,
       dm_only_notes: sessionDmOnly,
     };
-    try {
+    void runSave(async () => {
       const saved =
         mode === "create"
           ? await createSession(campaignSlug, payload)
-          : await updateSession(
-              campaignSlug,
-              selectedSession!.slug,
-              payload
-            );
+          : await updateSession(campaignSlug, selectedSession!.slug, payload);
       setSelectedSession(saved);
-      setMode("view");
-      await refreshCurrentTab(saved.slug);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save session");
-    } finally {
-      setSaving(false);
-    }
+      return saved.slug;
+    }, "Failed to save session");
   }
 
-  async function handleSaveNpc(event: FormEvent<HTMLFormElement>) {
+  function handleSaveNpc(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setSaving(true);
     const payload = {
       name: npcName.trim(),
       role: npcRole.trim(),
+      visibility: npcVisibility,
       voice: {
         provider: npcVoiceProvider.trim() || "local",
         voice_id: npcVoiceId.trim(),
@@ -365,56 +570,40 @@ export function CampaignEntitiesPanel({
       public_knowledge: npcPublicKnowledge,
       dm_only_notes: npcDmOnly,
     };
-    try {
+    void runSave(async () => {
       const saved =
         mode === "create"
           ? await createNPC(campaignSlug, payload)
           : await updateNPC(campaignSlug, selectedNpc!.slug, payload);
       setSelectedNpc(saved);
-      setMode("view");
-      await refreshCurrentTab(saved.slug);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save NPC");
-    } finally {
-      setSaving(false);
-    }
+      return saved.slug;
+    }, "Failed to save NPC");
   }
 
-  async function handleSaveThread(event: FormEvent<HTMLFormElement>) {
+  function handleSaveThread(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setSaving(true);
     const payload = {
       title: threadTitle.trim(),
       status: threadStatus.trim() || "active",
+      visibility: threadVisibility,
       what_happened: threadWhatHappened,
       active_tensions: threadActiveTensions,
       what_might_happen: threadWhatMightHappen,
       dm_only_notes: threadDmOnly,
     };
-    try {
+    void runSave(async () => {
       const saved =
         mode === "create"
           ? await createPlotThread(campaignSlug, payload)
-          : await updatePlotThread(
-              campaignSlug,
-              selectedThread!.slug,
-              payload
-            );
+          : await updatePlotThread(campaignSlug, selectedThread!.slug, payload);
       setSelectedThread(saved);
-      setMode("view");
-      await refreshCurrentTab(saved.slug);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save plot thread"
-      );
-    } finally {
-      setSaving(false);
-    }
+      return saved.slug;
+    }, "Failed to save plot thread");
   }
 
-  async function handleDeleteCurrent() {
+  async function handleConfirmDelete() {
     setError(null);
+    setConfirmingDelete(false);
     try {
       if (tab === "sessions" && selectedSession) {
         await deleteSession(campaignSlug, selectedSession.slug);
@@ -427,45 +616,65 @@ export function CampaignEntitiesPanel({
         setSelectedThread(null);
       }
       setMode("view");
-      await refreshCurrentTab();
+      await refreshCurrentTab({ autoSelectFirst: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete entry");
     }
   }
 
-  const inputStyle = {
-    backgroundColor: "var(--bg-elevated)",
-    borderColor: "var(--border-subtle)",
-    color: "var(--text-primary)",
-  };
+  const activeDetail =
+    tab === "sessions" && selectedSession
+      ? {
+          heading: selectedSession.title,
+          slug: selectedSession.slug,
+          visibility: selectedSession.visibility,
+          markdown: selectedSession.markdown,
+        }
+      : tab === "npcs" && selectedNpc
+        ? {
+            heading: selectedNpc.name,
+            slug: selectedNpc.slug,
+            visibility: selectedNpc.visibility,
+            markdown: selectedNpc.markdown,
+          }
+        : tab === "plot-threads" && selectedThread
+          ? {
+              heading: selectedThread.title,
+              slug: selectedThread.slug,
+              visibility: selectedThread.visibility,
+              markdown: selectedThread.markdown,
+            }
+          : null;
 
-  const activeDetailMarkdown =
+  const listItems =
     tab === "sessions"
-      ? selectedSession?.markdown
+      ? sessions.map((s) => ({
+          slug: s.slug,
+          title: s.title,
+          subtitle: `${s.session_number !== null ? `#${s.session_number} · ` : ""}${s.slug}.md`,
+          isDmOnly: s.visibility === "dm-only",
+        }))
       : tab === "npcs"
-        ? selectedNpc?.markdown
-        : selectedThread?.markdown;
-
-  const activeDetailHeading =
-    tab === "sessions"
-      ? selectedSession?.title
-      : tab === "npcs"
-        ? selectedNpc?.name
-        : selectedThread?.title;
-
-  const activeDetailSlug =
-    tab === "sessions"
-      ? selectedSession?.slug
-      : tab === "npcs"
-        ? selectedNpc?.slug
-        : selectedThread?.slug;
+        ? npcs.map((n) => ({
+            slug: n.slug,
+            title: n.name,
+            subtitle: n.role || n.voice.provider,
+            isDmOnly: n.visibility === "dm-only",
+          }))
+        : threads.map((t) => ({
+            slug: t.slug,
+            title: t.title,
+            subtitle: t.status.toUpperCase(),
+            isDmOnly: t.visibility === "dm-only",
+          }));
 
   return (
     <section
-      className="rounded-md border"
+      className="border"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-subtle)",
+        borderRadius: "var(--radius-md)",
       }}
     >
       {/* Tab Navigation Bar */}
@@ -483,7 +692,7 @@ export function CampaignEntitiesPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setTab(key)}
-                className="rounded-sm px-3 py-1.5 text-xs font-medium tracking-wide transition-colors"
+                className="px-3 py-1.5 text-xs font-medium tracking-wide transition-colors"
                 style={{
                   backgroundColor: isActive
                     ? "var(--accent-subtle)"
@@ -494,6 +703,7 @@ export function CampaignEntitiesPanel({
                   borderBottom: isActive
                     ? "2px solid var(--accent-primary)"
                     : "2px solid transparent",
+                  borderRadius: "var(--radius-sm)",
                 }}
               >
                 {labels[key].plural}
@@ -505,11 +715,8 @@ export function CampaignEntitiesPanel({
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium"
-          style={{
-            backgroundColor: "var(--accent-primary)",
-            color: "#0d0f14",
-          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
+          style={PRIMARY_BTN_STYLE}
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
           New {labels[tab].singular}
@@ -521,7 +728,7 @@ export function CampaignEntitiesPanel({
           className="border-b px-4 py-2.5 text-xs"
           style={{
             borderColor: "var(--danger)",
-            backgroundColor: "rgba(239, 68, 68, 0.1)",
+            backgroundColor: "var(--danger-subtle)",
             color: "var(--text-primary)",
           }}
         >
@@ -531,7 +738,6 @@ export function CampaignEntitiesPanel({
 
       {/* Split Editorial Workspace: Index List + Active Document */}
       <div className="grid min-h-[360px] md:grid-cols-[240px_1fr]">
-        {/* Index Column */}
         <aside
           className="border-b p-3 md:border-r md:border-b-0"
           style={{ borderColor: "var(--border-subtle)" }}
@@ -546,123 +752,22 @@ export function CampaignEntitiesPanel({
             <p className="px-2 py-3 text-xs" style={{ color: "var(--text-muted)" }}>
               Loading...
             </p>
-          ) : tab === "sessions" ? (
-            sessions.length === 0 ? (
-              <p className="px-2 py-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                No {labels.sessions.plural.toLowerCase()} yet.
-              </p>
-            ) : (
-              <div className="space-y-1">
-                {sessions.map((item) => {
-                  const selected =
-                    mode === "view" && selectedSession?.slug === item.slug;
-                  return (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      onClick={() => void handleSelectItem(item.slug)}
-                      className="w-full rounded-sm px-2.5 py-2 text-left transition-colors"
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--accent-subtle)"
-                          : "transparent",
-                        borderLeft: selected
-                          ? "2px solid var(--accent-primary)"
-                          : "2px solid transparent",
-                      }}
-                    >
-                      <div className="truncate text-sm font-medium">
-                        {item.title}
-                      </div>
-                      <div
-                        className="truncate font-mono text-[11px]"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {item.session_number !== null
-                          ? `#${item.session_number} · `
-                          : ""}
-                        {item.slug}.md
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : tab === "npcs" ? (
-            npcs.length === 0 ? (
-              <p className="px-2 py-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                No {labels.npcs.plural.toLowerCase()} yet.
-              </p>
-            ) : (
-              <div className="space-y-1">
-                {npcs.map((item) => {
-                  const selected =
-                    mode === "view" && selectedNpc?.slug === item.slug;
-                  return (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      onClick={() => void handleSelectItem(item.slug)}
-                      className="w-full rounded-sm px-2.5 py-2 text-left transition-colors"
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--accent-subtle)"
-                          : "transparent",
-                        borderLeft: selected
-                          ? "2px solid var(--accent-primary)"
-                          : "2px solid transparent",
-                      }}
-                    >
-                      <div className="truncate text-sm font-medium">
-                        {item.name}
-                      </div>
-                      <div
-                        className="truncate text-xs"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {item.role || item.voice.provider}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : threads.length === 0 ? (
+          ) : listItems.length === 0 ? (
             <p className="px-2 py-3 text-xs" style={{ color: "var(--text-muted)" }}>
-              No {labels["plot-threads"].plural.toLowerCase()} yet.
+              No {labels[tab].plural.toLowerCase()} yet.
             </p>
           ) : (
             <div className="space-y-1">
-              {threads.map((item) => {
-                const selected =
-                  mode === "view" && selectedThread?.slug === item.slug;
-                return (
-                  <button
-                    key={item.slug}
-                    type="button"
-                    onClick={() => void handleSelectItem(item.slug)}
-                    className="w-full rounded-sm px-2.5 py-2 text-left transition-colors"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--accent-subtle)"
-                        : "transparent",
-                      borderLeft: selected
-                        ? "2px solid var(--accent-primary)"
-                        : "2px solid transparent",
-                    }}
-                  >
-                    <div className="truncate text-sm font-medium">
-                      {item.title}
-                    </div>
-                    <div
-                      className="truncate font-mono text-[11px] uppercase"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      {item.status}
-                    </div>
-                  </button>
-                );
-              })}
+              {listItems.map((item) => (
+                <EntityListItem
+                  key={item.slug}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  isDmOnly={item.isDmOnly}
+                  selected={mode === "view" && activeDetail?.slug === item.slug}
+                  onSelect={() => void handleSelectItem(item.slug)}
+                />
+              ))}
             </div>
           )}
         </aside>
@@ -671,16 +776,13 @@ export function CampaignEntitiesPanel({
         <div className="p-5">
           {mode !== "view" ? (
             tab === "sessions" ? (
-              <form
-                onSubmit={(e) => void handleSaveSession(e)}
-                className="max-w-3xl space-y-4"
-              >
+              <form onSubmit={handleSaveSession} className="max-w-3xl space-y-4">
                 <h3 className="text-base font-semibold">
                   {mode === "create"
                     ? `New ${labels.sessions.singular}`
                     : `Edit ${labels.sessions.singular}`}
                 </h3>
-                <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_100px_130px]">
                   <div>
                     <label
                       htmlFor="session-title"
@@ -695,8 +797,8 @@ export function CampaignEntitiesPanel({
                       value={sessionTitle}
                       onChange={(e) => setSessionTitle(e.target.value)}
                       placeholder="Session 1: The Flooded Gate"
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
                   <div>
@@ -712,10 +814,15 @@ export function CampaignEntitiesPanel({
                       min={0}
                       value={sessionNumber}
                       onChange={(e) => setSessionNumber(e.target.value)}
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
+                  <VisibilityField
+                    id="session-visibility"
+                    value={sessionVisibility}
+                    onChange={setSessionVisibility}
+                  />
                 </div>
                 <div>
                   <label
@@ -729,8 +836,8 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={sessionPrep}
                     onChange={(e) => setSessionPrep(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
                 <div>
@@ -745,8 +852,8 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={sessionPlayLog}
                     onChange={(e) => setSessionPlayLog(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
                 <div>
@@ -761,71 +868,26 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={sessionRecap}
                     onChange={(e) => setSessionRecap(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
-                <div
-                  className="rounded-sm border-l-2 p-3"
-                  style={{
-                    backgroundColor: "var(--spoiler-dm-bg)",
-                    borderLeftColor: "var(--spoiler-dm-border)",
-                  }}
-                >
-                  <label
-                    htmlFor="session-dm-only"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium"
-                  >
-                    <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    DM-Only Notes (Spoiler Gate protected)
-                  </label>
-                  <textarea
-                    id="session-dm-only"
-                    rows={3}
-                    value={sessionDmOnly}
-                    onChange={(e) => setSessionDmOnly(e.target.value)}
-                    placeholder="Hidden secrets, unrevealed twists..."
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="rounded-sm px-4 py-1.5 text-xs font-medium"
-                    style={{
-                      backgroundColor: "var(--accent-primary)",
-                      color: "#0d0f14",
-                      opacity: saving ? 0.6 : 1,
-                    }}
-                  >
-                    {saving ? "Saving..." : "Save Markdown"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("view")}
-                    className="rounded-sm border px-3 py-1.5 text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+                <DMOnlyField
+                  id="session-dm-only"
+                  value={sessionDmOnly}
+                  onChange={setSessionDmOnly}
+                  placeholder="Hidden secrets, unrevealed twists..."
+                />
+                <FormActions saving={saving} onCancel={() => setMode("view")} />
               </form>
             ) : tab === "npcs" ? (
-              <form
-                onSubmit={(e) => void handleSaveNpc(e)}
-                className="max-w-3xl space-y-4"
-              >
+              <form onSubmit={handleSaveNpc} className="max-w-3xl space-y-4">
                 <h3 className="text-base font-semibold">
                   {mode === "create"
                     ? `New ${labels.npcs.singular}`
                     : `Edit ${labels.npcs.singular}`}
                 </h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_130px]">
                   <div>
                     <label
                       htmlFor="npc-name"
@@ -840,8 +902,8 @@ export function CampaignEntitiesPanel({
                       value={npcName}
                       onChange={(e) => setNpcName(e.target.value)}
                       placeholder="Mira the Ferryman"
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
                   <div>
@@ -857,10 +919,15 @@ export function CampaignEntitiesPanel({
                       value={npcRole}
                       onChange={(e) => setNpcRole(e.target.value)}
                       placeholder="River Guide"
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
+                  <VisibilityField
+                    id="npc-visibility"
+                    value={npcVisibility}
+                    onChange={setNpcVisibility}
+                  />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -874,14 +941,16 @@ export function CampaignEntitiesPanel({
                       id="npc-voice-provider"
                       value={npcVoiceProvider}
                       onChange={(e) => setNpcVoiceProvider(e.target.value)}
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     >
-                      {VOICE_PROVIDERS.map((provider) => (
-                        <option key={provider} value={provider}>
-                          {provider}
-                        </option>
-                      ))}
+                      {optionsWithCurrent(VOICE_PROVIDERS, npcVoiceProvider).map(
+                        (provider) => (
+                          <option key={provider} value={provider}>
+                            {provider}
+                          </option>
+                        )
+                      )}
                     </select>
                   </div>
                   <div>
@@ -897,8 +966,8 @@ export function CampaignEntitiesPanel({
                       value={npcVoiceId}
                       onChange={(e) => setNpcVoiceId(e.target.value)}
                       placeholder="e.g. af_heart or elevenlabs voice ID"
-                      className="w-full rounded-sm border px-3 py-1.5 font-mono text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 font-mono text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
                 </div>
@@ -915,8 +984,8 @@ export function CampaignEntitiesPanel({
                     value={npcRelationships}
                     onChange={(e) => setNpcRelationships(e.target.value)}
                     placeholder="Owes a debt to Captain Vane"
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
                 <div>
@@ -931,71 +1000,26 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={npcPublicKnowledge}
                     onChange={(e) => setNpcPublicKnowledge(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
-                <div
-                  className="rounded-sm border-l-2 p-3"
-                  style={{
-                    backgroundColor: "var(--spoiler-dm-bg)",
-                    borderLeftColor: "var(--spoiler-dm-border)",
-                  }}
-                >
-                  <label
-                    htmlFor="npc-dm-only"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium"
-                  >
-                    <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    DM-Only Notes (Spoiler Gate protected)
-                  </label>
-                  <textarea
-                    id="npc-dm-only"
-                    rows={3}
-                    value={npcDmOnly}
-                    onChange={(e) => setNpcDmOnly(e.target.value)}
-                    placeholder="Hidden allegiance, secrets never revealed to players..."
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="rounded-sm px-4 py-1.5 text-xs font-medium"
-                    style={{
-                      backgroundColor: "var(--accent-primary)",
-                      color: "#0d0f14",
-                      opacity: saving ? 0.6 : 1,
-                    }}
-                  >
-                    {saving ? "Saving..." : "Save Markdown"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("view")}
-                    className="rounded-sm border px-3 py-1.5 text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+                <DMOnlyField
+                  id="npc-dm-only"
+                  value={npcDmOnly}
+                  onChange={setNpcDmOnly}
+                  placeholder="Hidden allegiance, secrets never revealed to players..."
+                />
+                <FormActions saving={saving} onCancel={() => setMode("view")} />
               </form>
             ) : (
-              <form
-                onSubmit={(e) => void handleSaveThread(e)}
-                className="max-w-3xl space-y-4"
-              >
+              <form onSubmit={handleSaveThread} className="max-w-3xl space-y-4">
                 <h3 className="text-base font-semibold">
                   {mode === "create"
                     ? `New ${labels["plot-threads"].singular}`
                     : `Edit ${labels["plot-threads"].singular}`}
                 </h3>
-                <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_140px_130px]">
                   <div>
                     <label
                       htmlFor="thread-title"
@@ -1010,8 +1034,8 @@ export function CampaignEntitiesPanel({
                       value={threadTitle}
                       onChange={(e) => setThreadTitle(e.target.value)}
                       placeholder="The Sunken Crown"
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     />
                   </div>
                   <div>
@@ -1025,16 +1049,23 @@ export function CampaignEntitiesPanel({
                       id="thread-status"
                       value={threadStatus}
                       onChange={(e) => setThreadStatus(e.target.value)}
-                      className="w-full rounded-sm border px-3 py-1.5 text-sm outline-none"
-                      style={inputStyle}
+                      className="w-full border px-3 py-1.5 text-sm outline-none"
+                      style={INPUT_STYLE}
                     >
-                      {PLOT_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
+                      {optionsWithCurrent(PLOT_STATUSES, threadStatus).map(
+                        (st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        )
+                      )}
                     </select>
                   </div>
+                  <VisibilityField
+                    id="thread-visibility"
+                    value={threadVisibility}
+                    onChange={setThreadVisibility}
+                  />
                 </div>
                 <div>
                   <label
@@ -1048,8 +1079,8 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={threadWhatHappened}
                     onChange={(e) => setThreadWhatHappened(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
                 <div>
@@ -1064,8 +1095,8 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={threadActiveTensions}
                     onChange={(e) => setThreadActiveTensions(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
                 <div>
@@ -1080,89 +1111,53 @@ export function CampaignEntitiesPanel({
                     rows={3}
                     value={threadWhatMightHappen}
                     onChange={(e) => setThreadWhatMightHappen(e.target.value)}
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
+                    className="w-full border px-3 py-2 text-sm outline-none"
+                    style={INPUT_STYLE}
                   />
                 </div>
-                <div
-                  className="rounded-sm border-l-2 p-3"
-                  style={{
-                    backgroundColor: "var(--spoiler-dm-bg)",
-                    borderLeftColor: "var(--spoiler-dm-border)",
-                  }}
-                >
-                  <label
-                    htmlFor="thread-dm-only"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium"
-                  >
-                    <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    DM-Only Notes (Spoiler Gate protected)
-                  </label>
-                  <textarea
-                    id="thread-dm-only"
-                    rows={3}
-                    value={threadDmOnly}
-                    onChange={(e) => setThreadDmOnly(e.target.value)}
-                    placeholder="Hidden mastermind, secret clocks..."
-                    className="w-full rounded-sm border px-3 py-2 text-sm outline-none"
-                    style={inputStyle}
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="rounded-sm px-4 py-1.5 text-xs font-medium"
-                    style={{
-                      backgroundColor: "var(--accent-primary)",
-                      color: "#0d0f14",
-                      opacity: saving ? 0.6 : 1,
-                    }}
-                  >
-                    {saving ? "Saving..." : "Save Markdown"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("view")}
-                    className="rounded-sm border px-3 py-1.5 text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+                <DMOnlyField
+                  id="thread-dm-only"
+                  value={threadDmOnly}
+                  onChange={setThreadDmOnly}
+                  placeholder="Hidden mastermind, secret clocks..."
+                />
+                <FormActions saving={saving} onCancel={() => setMode("view")} />
               </form>
             )
-          ) : activeDetailHeading && activeDetailSlug ? (
+          ) : activeDetail ? (
             <article className="max-w-3xl space-y-5">
               <header
                 className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
                 style={{ borderColor: "var(--border-subtle)" }}
               >
                 <div>
-                  <h3 className="text-lg font-semibold">
-                    {activeDetailHeading}
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-semibold">
+                      {activeDetail.heading}
+                    </h3>
+                    {activeDetail.visibility === "dm-only" && (
+                      <DMOnlyPill label="DM Only File" />
+                    )}
+                  </div>
                   <p
                     className="mt-0.5 font-mono text-xs"
                     style={{ color: "var(--text-muted)" }}
                   >
-                    {campaignSlug}/{tab}/{activeDetailSlug}.md
+                    {campaignSlug}/{tab}/{activeDetail.slug}.md
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setShowSource((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs"
+                    className="inline-flex items-center gap-1 border px-2.5 py-1 text-xs"
                     style={{
                       borderColor: "var(--border-subtle)",
                       backgroundColor: showSource
                         ? "var(--bg-elevated)"
                         : "transparent",
                       color: "var(--text-secondary)",
+                      borderRadius: "var(--radius-sm)",
                     }}
                   >
                     {showSource ? (
@@ -1175,40 +1170,73 @@ export function CampaignEntitiesPanel({
                   <button
                     type="button"
                     onClick={openEditForm}
-                    className="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs"
+                    className="inline-flex items-center gap-1 border px-2.5 py-1 text-xs"
                     style={{
                       borderColor: "var(--border-subtle)",
                       color: "var(--text-secondary)",
+                      borderRadius: "var(--radius-sm)",
                     }}
                   >
                     <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
                     Edit
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteCurrent()}
-                    className="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--danger)",
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    Delete
-                  </button>
+                  {confirmingDelete ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleConfirmDelete()}
+                        className="border px-2.5 py-1 text-xs font-medium"
+                        style={{
+                          borderColor: "var(--danger)",
+                          backgroundColor: "var(--danger-subtle)",
+                          color: "var(--danger)",
+                          borderRadius: "var(--radius-sm)",
+                        }}
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingDelete(false)}
+                        className="border px-2.5 py-1 text-xs"
+                        style={{
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text-secondary)",
+                          borderRadius: "var(--radius-sm)",
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(true)}
+                      className="inline-flex items-center gap-1 border px-2.5 py-1 text-xs"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--danger)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      Delete
+                    </button>
+                  )}
                 </div>
               </header>
 
               {showSource ? (
                 <pre
-                  className="overflow-x-auto whitespace-pre-wrap rounded-sm border p-4 font-mono text-xs leading-relaxed"
+                  className="overflow-x-auto whitespace-pre-wrap border p-4 font-mono text-xs leading-relaxed"
                   style={{
                     backgroundColor: "var(--bg-elevated)",
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
                   }}
                 >
-                  {activeDetailMarkdown}
+                  {activeDetail.markdown}
                 </pre>
               ) : tab === "sessions" && selectedSession ? (
                 <div className="space-y-5">
@@ -1232,10 +1260,11 @@ export function CampaignEntitiesPanel({
               ) : tab === "npcs" && selectedNpc ? (
                 <div className="space-y-5">
                   <div
-                    className="flex flex-wrap gap-x-6 gap-y-2 rounded-sm border px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap gap-x-6 gap-y-2 border px-3.5 py-2.5 text-xs"
                     style={{
                       backgroundColor: "var(--bg-elevated)",
                       borderColor: "var(--border-subtle)",
+                      borderRadius: "var(--radius-sm)",
                     }}
                   >
                     <div>
@@ -1293,10 +1322,11 @@ export function CampaignEntitiesPanel({
                   <div className="text-xs">
                     <span style={{ color: "var(--text-muted)" }}>Status: </span>
                     <span
-                      className="rounded-sm border px-2 py-0.5 font-mono uppercase"
+                      className="border px-2 py-0.5 font-mono uppercase"
                       style={{
                         borderColor: "var(--border-subtle)",
                         backgroundColor: "var(--bg-elevated)",
+                        borderRadius: "var(--radius-sm)",
                       }}
                     >
                       {selectedThread.status}
