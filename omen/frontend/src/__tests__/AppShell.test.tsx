@@ -1,0 +1,336 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { App } from "../App";
+import * as api from "../api";
+
+vi.mock("../api", async () => {
+  const actual = await vi.importActual<typeof import("../api")>("../api");
+  return {
+    ...actual,
+    listCampaigns: vi.fn(),
+    getCampaign: vi.fn(),
+    createCampaign: vi.fn(),
+    listSystemProfiles: vi.fn(),
+    switchCampaignSystemProfile: vi.fn(),
+    listSessions: vi.fn(),
+    listNPCs: vi.fn(),
+    listPlotThreads: vi.fn(),
+    listRulebooks: vi.fn(),
+  };
+});
+
+const GENERIC_PROFILE: api.SystemProfile = {
+  id: "generic",
+  name: "Generic (Default)",
+  description: "Ruleset-agnostic dark-mode-first workspace.",
+  tone: "Neutral, adaptable, and grounded.",
+  terminology: {
+    dm: "Dungeon Master",
+    campaign: "Campaign",
+    npc: "NPC",
+    npcs: "NPCs",
+    session: "Session",
+    sessions: "Sessions",
+    plot_thread: "Plot Thread",
+    plot_threads: "Plot Threads",
+    rulebooks: "Rulebooks",
+  },
+  templates: {},
+  theme_overrides: {},
+  resolved_theme: {
+    "--bg-canvas": "#111110",
+    "--bg-surface": "#181816",
+    "--bg-elevated": "#21201d",
+    "--border-subtle": "#2b2925",
+    "--border-strong": "#3f3c36",
+    "--text-primary": "#ece7dc",
+    "--text-secondary": "#b0a99c",
+    "--text-muted": "#7a7469",
+    "--accent-primary": "#c98a3a",
+    "--accent-hover": "#dca052",
+    "--accent-subtle": "rgba(201, 138, 58, 0.12)",
+    "--danger": "#c45c5c",
+    "--spoiler-dm-bg": "rgba(196, 92, 92, 0.08)",
+    "--spoiler-dm-border": "#b85454",
+    "--spoiler-npc-bg": "rgba(116, 158, 132, 0.08)",
+    "--spoiler-npc-border": "#6b947b",
+    "--radius-sm": "3px",
+    "--radius-md": "4px",
+    "--font-display": '"Newsreader", Georgia, serif',
+    "--font-body": '"Instrument Sans", system-ui, sans-serif',
+    "--font-mono": '"JetBrains Mono", ui-monospace, monospace',
+  },
+};
+
+const MORK_BORG_PROFILE: api.SystemProfile = {
+  id: "mork-borg",
+  name: "Mörk Borg",
+  description: "Doom-metal OSR apocalypse in pitch black and acid yellow.",
+  tone: "Bleak, doomed, grotesque.",
+  terminology: {
+    dm: "Game Master",
+    campaign: "Doomed World",
+    npc: "Wretch",
+    npcs: "Wretches",
+    session: "Doom",
+    sessions: "Miseries",
+    plot_thread: "Misery",
+    plot_threads: "Omens & Doom",
+    rulebooks: "Scrolls",
+  },
+  templates: {},
+  theme_overrides: {
+    "--bg-canvas": "#070707",
+    "--accent-primary": "#ffe800",
+    "--radius-sm": "0px",
+    "--radius-md": "0px",
+  },
+  resolved_theme: {
+    ...GENERIC_PROFILE.resolved_theme,
+    "--bg-canvas": "#070707",
+    "--accent-primary": "#ffe800",
+    "--radius-sm": "0px",
+    "--radius-md": "0px",
+    "--font-display": '"Syne", sans-serif',
+  },
+};
+
+const CAMPAIGN_ASHEN: api.CampaignDetail = {
+  slug: "ashen-vale",
+  name: "Ashen Vale",
+  description: "A borderland campaign of ruined keeps.",
+  system_profile: "generic",
+  created_at: "2026-01-01T00:00:00Z",
+  markdown: [
+    "---",
+    "name: Ashen Vale",
+    "system_profile: generic",
+    "---",
+    "# Ashen Vale",
+    "",
+    "A quiet valley beneath a shattered watchtower.",
+    "",
+    "<!-- dm-only -->",
+    "The baron is secretly an undead revenant.",
+    "<!-- /dm-only -->",
+    "",
+    "<!-- npc:mira-ashford -->",
+    "Mira remembers the hidden cellar key.",
+    "<!-- /npc:mira-ashford -->",
+  ].join("\n"),
+};
+
+const CAMPAIGN_DYING_LANDS: api.CampaignDetail = {
+  slug: "dying-lands",
+  name: "The Dying Lands",
+  description: "Seven miseries before the end.",
+  system_profile: "mork-borg",
+  created_at: "2026-01-02T00:00:00Z",
+  markdown: "# The Dying Lands\n\nAsh falls over Galgenbeck.",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  document.documentElement.removeAttribute("style");
+
+  vi.mocked(api.listSystemProfiles).mockResolvedValue([
+    GENERIC_PROFILE,
+    MORK_BORG_PROFILE,
+  ]);
+  vi.mocked(api.listCampaigns).mockResolvedValue([
+    {
+      slug: CAMPAIGN_ASHEN.slug,
+      name: CAMPAIGN_ASHEN.name,
+      description: CAMPAIGN_ASHEN.description,
+      system_profile: CAMPAIGN_ASHEN.system_profile,
+      created_at: CAMPAIGN_ASHEN.created_at,
+    },
+    {
+      slug: CAMPAIGN_DYING_LANDS.slug,
+      name: CAMPAIGN_DYING_LANDS.name,
+      description: CAMPAIGN_DYING_LANDS.description,
+      system_profile: CAMPAIGN_DYING_LANDS.system_profile,
+      created_at: CAMPAIGN_DYING_LANDS.created_at,
+    },
+  ]);
+  vi.mocked(api.getCampaign).mockImplementation(async (slug) =>
+    slug === "dying-lands" ? CAMPAIGN_DYING_LANDS : CAMPAIGN_ASHEN
+  );
+  vi.mocked(api.listSessions).mockResolvedValue([
+    {
+      slug: "session-1",
+      title: "The Sunken Chapel",
+      session_number: 1,
+      visibility: "public",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    },
+  ]);
+  vi.mocked(api.listNPCs).mockResolvedValue([
+    {
+      slug: "mira-ashford",
+      name: "Mira Ashford",
+      role: "Archivist",
+      visibility: "public",
+      voice: { provider: "local", voice_id: "default" },
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    },
+  ]);
+  vi.mocked(api.listPlotThreads).mockResolvedValue([
+    {
+      slug: "hollow-crown",
+      title: "The Hollow Crown",
+      status: "active",
+      visibility: "public",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    },
+  ]);
+  vi.mocked(api.listRulebooks).mockResolvedValue([]);
+});
+
+describe("Rendered App Shell Seam", () => {
+  it("renders two-level workspace shell with campaign switcher, section nav, counts, and right margin rail", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Auto-selects first campaign and displays its overview
+    const switcherButton = await screen.findByRole("button", {
+      name: /switch campaign/i,
+    });
+    expect(switcherButton).toHaveTextContent("Ashen Vale");
+
+    // Left sidebar section navigation with quiet counts
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    expect(within(nav).getByRole("button", { name: /overview/i })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: /sessions/i })).toHaveTextContent("1");
+    expect(within(nav).getByRole("button", { name: /npcs/i })).toHaveTextContent("1");
+    expect(within(nav).getByRole("button", { name: /plot threads/i })).toHaveTextContent("1");
+    expect(
+      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+    ).toBeInTheDocument();
+
+    // Right margin rail shows active System Profile and quick-reference ledger
+    const marginRail = screen.getByRole("complementary", {
+      name: /campaign ledger/i,
+    });
+    expect(within(marginRail).getByText("Generic (Default)")).toBeInTheDocument();
+    expect(within(marginRail).getByText("The Hollow Crown")).toBeInTheDocument();
+    expect(within(marginRail).getByText("Mira Ashford")).toBeInTheDocument();
+
+    // Switch campaign via sidebar switcher popover -> updates theme tokens and terminology
+    await user.click(switcherButton);
+    const dyingLandsOption = await screen.findByRole("menuitem", {
+      name: /the dying lands/i,
+    });
+    await user.click(dyingLandsOption);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "The Dying Lands" })
+    ).toBeInTheDocument();
+    expect(document.documentElement.style.getPropertyValue("--radius-md")).toBe("0px");
+    expect(within(nav).getByRole("button", { name: /wretches/i })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: /omens & doom/i })).toBeInTheDocument();
+  });
+
+  it("renders styled editorial prose by default with Spoiler Gate indicators and toggles raw Markdown source", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    // Prose mode by default: frontmatter hidden, prose & distinct Spoiler Gate blocks visible
+    expect(screen.queryByText(/system_profile: generic/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/A quiet valley beneath a shattered watchtower/i)
+    ).toBeInTheDocument();
+
+    const dmBlock = screen.getByRole("complementary", {
+      name: /dm only spoiler gate/i,
+    });
+    expect(within(dmBlock).getByText("DM Only")).toBeInTheDocument();
+    expect(
+      within(dmBlock).getByText(/baron is secretly an undead revenant/i)
+    ).toBeInTheDocument();
+
+    const npcBlock = screen.getByRole("complementary", {
+      name: /npc visible spoiler gate: mira-ashford/i,
+    });
+    expect(within(npcBlock).getByText("npc:mira-ashford")).toBeInTheDocument();
+    expect(
+      within(npcBlock).getByText(/Mira remembers the hidden cellar key/i)
+    ).toBeInTheDocument();
+
+    // Toggle to Source mode -> raw Markdown including YAML frontmatter is shown
+    await user.click(screen.getByRole("button", { name: /^source$/i }));
+    expect(screen.getByText(/system_profile: generic/i)).toBeInTheDocument();
+
+    // Toggle back to Prose
+    await user.click(screen.getByRole("button", { name: /^prose$/i }));
+    expect(screen.queryByText(/system_profile: generic/i)).not.toBeInTheDocument();
+  });
+
+  it("requires confirmation dialog to switch System Profile and updates theme tokens and terminology", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.switchCampaignSystemProfile).mockResolvedValue({
+      ...CAMPAIGN_ASHEN,
+      system_profile: "mork-borg",
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    await user.click(
+      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+    );
+
+    const select = await screen.findByRole("combobox", {
+      name: /system profile/i,
+    });
+    await user.selectOptions(select, "mork-borg");
+
+    // Confirmation dialog opens
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/switch system profile\?/i)).toBeInTheDocument();
+
+    // Escape cancels without calling API
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.switchCampaignSystemProfile).not.toHaveBeenCalled();
+
+    // Select again and confirm
+    await user.selectOptions(select, "mork-borg");
+    const confirmDialog = await screen.findByRole("dialog");
+    await user.click(
+      within(confirmDialog).getByRole("button", { name: /confirm switch/i })
+    );
+
+    expect(api.switchCampaignSystemProfile).toHaveBeenCalledWith(
+      "ashen-vale",
+      "mork-borg",
+      true
+    );
+    expect(document.documentElement.style.getPropertyValue("--radius-md")).toBe(
+      "0px"
+    );
+    expect(within(nav).getByRole("button", { name: /wretches/i })).toBeInTheDocument();
+  });
+
+  it("closes the campaign switcher popover on Escape and returns focus to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const switcherButton = await screen.findByRole("button", {
+      name: /switch campaign/i,
+    });
+    await user.click(switcherButton);
+    expect(screen.getByRole("menu", { name: /campaign switcher/i })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(switcherButton).toHaveFocus();
+  });
+});

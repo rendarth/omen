@@ -32,6 +32,7 @@ type EntityTab = "sessions" | "npcs" | "plot-threads";
 interface CampaignEntitiesPanelProps {
   campaignSlug: string;
   terminology?: Record<string, string>;
+  controlledTab?: EntityTab;
 }
 
 const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
@@ -291,6 +292,7 @@ function FormActions({
 export function CampaignEntitiesPanel({
   campaignSlug,
   terminology,
+  controlledTab,
 }: CampaignEntitiesPanelProps) {
   const sessionSingular = terminology?.session || "Session";
   const npcSingular = terminology?.npc || "NPC";
@@ -299,19 +301,24 @@ export function CampaignEntitiesPanel({
   const labels: Record<EntityTab, { singular: string; plural: string }> = {
     sessions: {
       singular: sessionSingular,
-      plural: pluralize(sessionSingular, "Sessions"),
+      plural: terminology?.sessions || pluralize(sessionSingular, "Sessions"),
     },
     npcs: {
       singular: npcSingular,
-      plural: pluralize(npcSingular, "NPCs"),
+      plural: terminology?.npcs || pluralize(npcSingular, "NPCs"),
     },
     "plot-threads": {
       singular: plotSingular,
-      plural: pluralize(plotSingular, "Plot Threads"),
+      plural:
+        terminology?.plot_threads || pluralize(plotSingular, "Plot Threads"),
     },
   };
 
-  const [tab, setTab] = useState<EntityTab>("sessions");
+  const [internalTab, setInternalTab] = useState<EntityTab>(
+    controlledTab ?? "sessions"
+  );
+  const tab = controlledTab ?? internalTab;
+  const setTab = setInternalTab;
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
   const [threads, setThreads] = useState<PlotThreadSummary[]>([]);
