@@ -171,6 +171,7 @@ class EffectiveLLMConfig(BaseModel):
 class NPCDialogueRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=4000)
     history: list[dict[str, str]] = Field(default_factory=list)
+    stream_audio: bool = Field(default=False)
 
 
 class SynthesisRequest(BaseModel):

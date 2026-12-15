@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+import base64
 import json
 import os
 from pathlib import Path
@@ -65,12 +66,19 @@ from omen.system_profiles import (
     SystemProfileNotFoundError,
     SystemProfileRegistry,
 )
+from omen.tts import (
+    SentenceChunker,
+    TTSProvider,
+    TTSProviderError,
+    TTSProviderRegistry,
+)
 
 
 def create_app(
     workspace_dir: Path | None = None,
     embedding_provider: EmbeddingProvider | None = None,
     llm_provider: LLMProvider | None = None,
+    tts_provider: TTSProvider | TTSProviderRegistry | None = None,
 ) -> FastAPI:
     resolved_workspace = (
         workspace_dir
@@ -84,6 +92,12 @@ def create_app(
     resolved_llm: LLMProvider = (
         llm_provider if llm_provider is not None else LiteLLMProvider()
     )
+    if isinstance(tts_provider, TTSProviderRegistry):
+        resolved_tts = tts_provider
+    elif tts_provider is not None:
+        resolved_tts = TTSProviderRegistry(providers={"local": tts_provider})
+    else:
+        resolved_tts = TTSProviderRegistry()
     rulebooks = RulebookStore(
         db_path=resolved_workspace / "rulebooks.db",
         embedding_provider=embedding_provider,
@@ -101,6 +115,10 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/tts/providers")
+    def list_tts_providers() -> dict[str, list[str]]:
+        return {"providers": resolved_tts.available_providers()}
 
     @app.get("/api/llm/config", response_model=LLMConfigResponse)
     def get_llm_config() -> LLMConfigResponse:
@@ -470,6 +488,44 @@ def create_app(
         )
 
         def _event_stream() -> Iterator[str]:
+            chunker = SentenceChunker() if payload.stream_audio else None
+            seq = 0
+            active_tts: tuple[str, TTSProvider] | None = None
+            tts_failed = False
+
+            if payload.stream_audio:
+                try:
+                    active_tts = resolved_tts.resolve(speaking_npc.voice.provider)
+                except TTSProviderError as exc:
+                    tts_failed = True
+                    yield f"data: {json.dumps({'audio_error': str(exc)})}\n\n"
+
+            def _emit_sentence_audio(sentence: str) -> Iterator[str]:
+                nonlocal seq, tts_failed
+                if active_tts is None or tts_failed:
+                    return
+                provider_name, provider = active_tts
+                try:
+                    chunk = provider.synthesize(
+                        sentence, voice_id=speaking_npc.voice.voice_id
+                    )
+                    if chunk.audio:
+                        audio_payload = {
+                            "seq": seq,
+                            "text": sentence,
+                            "media_type": chunk.media_type,
+                            "data_base64": base64.b64encode(chunk.audio).decode(
+                                "ascii"
+                            ),
+                            "provider": provider_name,
+                            "voice_id": speaking_npc.voice.voice_id,
+                        }
+                        seq += 1
+                        yield f"data: {json.dumps({'audio': audio_payload})}\n\n"
+                except TTSProviderError as exc:
+                    tts_failed = True
+                    yield f"data: {json.dumps({'audio_error': str(exc)})}\n\n"
+
             try:
                 for token in resolved_llm.stream(
                     effective.npc_dialogue,
@@ -477,6 +533,13 @@ def create_app(
                     api_base=dialogue_api_base,
                 ):
                     yield f"data: {json.dumps({'token': token})}\n\n"
+                    if chunker is not None and not tts_failed:
+                        for sentence in chunker.push(token):
+                            yield from _emit_sentence_audio(sentence)
+                if chunker is not None and not tts_failed:
+                    tail = chunker.flush()
+                    if tail:
+                        yield from _emit_sentence_audio(tail)
                 yield f"data: {json.dumps({'done': True, 'model': effective.npc_dialogue})}\n\n"
             except LLMProviderError as exc:
                 yield f"data: {json.dumps({'error': str(exc)})}\n\n"
