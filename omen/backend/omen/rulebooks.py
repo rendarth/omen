@@ -6,6 +6,8 @@ import re
 import sqlite3
 import struct
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -120,9 +122,16 @@ def _extract_pdf_chunks(data: bytes) -> list[ExtractedChunk]:
         for page_num, page in enumerate(doc, start=1):
             blocks = page.get_text("blocks")
             # Keep text blocks (block_type == 0) and sort top-to-bottom, left-to-right
-            text_blocks = [b for b in blocks if len(b) >= 7 and b[6] == 0 and str(b[4]).strip()]
-            text_blocks.sort(key=lambda b: (round(float(b[1]), 1), round(float(b[0]), 1)))
-            page_text = "\n\n".join(str(b[4]).strip() for b in text_blocks)
+            ordered_blocks: list[tuple[float, float, str]] = []
+            for block in blocks:
+                if len(block) < 7:
+                    continue
+                x0, y0, _, _, raw_text, _, block_type = block[:7]
+                text = str(raw_text).strip()
+                if block_type == 0 and text:
+                    ordered_blocks.append((round(float(y0), 1), round(float(x0), 1), text))
+            ordered_blocks.sort(key=lambda item: (item[0], item[1]))
+            page_text = "\n\n".join(text for _, _, text in ordered_blocks)
             page_chunks = _chunk_text(page_text, page=page_num, start_index=chunk_index)
             chunks.extend(page_chunks)
             chunk_index += len(page_chunks)
@@ -166,17 +175,31 @@ def _sanitize_fts_query(query: str) -> str:
     return " OR ".join(f'"{t}"' for t in tokens)
 
 
+def _accumulate_rrf(scores: dict[int, float], chunk_ids: list[int]) -> None:
+    for rank, cid in enumerate(chunk_ids, start=1):
+        scores[cid] = scores.get(cid, 0.0) + 1.0 / (RRF_K + rank)
+
+
+def _safe_filename(filename: str) -> str:
+    base = Path(filename).name
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "_", base).strip("._")
+    return cleaned or "rulebook"
+
+
 class RulebookStore:
     def __init__(
         self,
         db_path: Path,
         embedding_provider: EmbeddingProvider | None = None,
+        files_dir: Path | None = None,
     ) -> None:
         self._db_path = db_path
+        self._files_dir = files_dir if files_dir is not None else db_path.parent / "rulebooks"
         self._embedder: EmbeddingProvider = embedding_provider or HashEmbeddingProvider()
         self._initialized = False
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self._db_path)
         conn.row_factory = sqlite3.Row
@@ -187,7 +210,10 @@ class RulebookStore:
         if not self._initialized:
             self._init_schema(conn)
             self._initialized = True
-        return conn
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self, conn: sqlite3.Connection) -> None:
         dim = self._embedder.dimensions
@@ -220,10 +246,14 @@ class RulebookStore:
 
             CREATE VIRTUAL TABLE IF NOT EXISTS rulebook_chunks_vec USING vec0(
                 chunk_id INTEGER PRIMARY KEY,
+                system_profile TEXT PARTITION KEY,
                 embedding float[{dim}]
             );
             """
         )
+
+    def _source_file_path(self, system_profile: str, rulebook_id: str, filename: str) -> Path:
+        return self._files_dir / system_profile / f"{rulebook_id}-{_safe_filename(filename)}"
 
     def ingest(
         self,
@@ -237,8 +267,12 @@ class RulebookStore:
         rulebook_id = uuid.uuid4().hex[:12]
         created_at = datetime.now(timezone.utc).isoformat()
 
-        conn = self._connect()
-        try:
+        # Persist source file on disk so SQLite remains a rebuildable index (ADR 0001)
+        source_path = self._source_file_path(system_profile, rulebook_id, filename)
+        source_path.parent.mkdir(parents=True, exist_ok=True)
+        source_path.write_bytes(data)
+
+        with self._connection() as conn:
             with conn:
                 conn.execute(
                     """
@@ -268,11 +302,9 @@ class RulebookStore:
                         (chunk_id, chunk.content),
                     )
                     conn.execute(
-                        "INSERT INTO rulebook_chunks_vec(chunk_id, embedding) VALUES (?, ?)",
-                        (chunk_id, _serialize_f32(embedding)),
+                        "INSERT INTO rulebook_chunks_vec(chunk_id, system_profile, embedding) VALUES (?, ?, ?)",
+                        (chunk_id, system_profile, _serialize_f32(embedding)),
                     )
-        finally:
-            conn.close()
 
         return RulebookSummary(
             id=rulebook_id,
@@ -286,8 +318,7 @@ class RulebookStore:
     def list_by_profile(self, system_profile: str) -> list[RulebookSummary]:
         if not self._db_path.exists():
             return []
-        conn = self._connect()
-        try:
+        with self._connection() as conn:
             rows = conn.execute(
                 """
                 SELECT id, system_profile, filename, content_type, chunk_count, created_at
@@ -308,26 +339,25 @@ class RulebookStore:
                 )
                 for row in rows
             ]
-        finally:
-            conn.close()
 
     def delete(self, system_profile: str, rulebook_id: str) -> None:
         if not self._db_path.exists():
             raise RulebookNotFoundError(f"Rulebook '{rulebook_id}' not found.")
-        conn = self._connect()
-        try:
+        filename: str | None = None
+        with self._connection() as conn:
             with conn:
-                chunk_rows = conn.execute(
-                    "SELECT id, content FROM rulebook_chunks WHERE rulebook_id = ? AND system_profile = ?",
-                    (rulebook_id, system_profile),
-                ).fetchall()
                 existing = conn.execute(
-                    "SELECT 1 FROM rulebooks WHERE id = ? AND system_profile = ?",
+                    "SELECT filename FROM rulebooks WHERE id = ? AND system_profile = ?",
                     (rulebook_id, system_profile),
                 ).fetchone()
                 if existing is None:
                     raise RulebookNotFoundError(f"Rulebook '{rulebook_id}' not found.")
+                filename = str(existing["filename"])
 
+                chunk_rows = conn.execute(
+                    "SELECT id, content FROM rulebook_chunks WHERE rulebook_id = ? AND system_profile = ?",
+                    (rulebook_id, system_profile),
+                ).fetchall()
                 for row in chunk_rows:
                     conn.execute(
                         "INSERT INTO rulebook_chunks_fts(rulebook_chunks_fts, rowid, content) VALUES('delete', ?, ?)",
@@ -341,8 +371,11 @@ class RulebookStore:
                     "DELETE FROM rulebooks WHERE id = ? AND system_profile = ?",
                     (rulebook_id, system_profile),
                 )
-        finally:
-            conn.close()
+
+        if filename is not None:
+            source_path = self._source_file_path(system_profile, rulebook_id, filename)
+            if source_path.exists():
+                source_path.unlink()
 
     def search(
         self,
@@ -353,8 +386,7 @@ class RulebookStore:
         if not self._db_path.exists():
             return []
 
-        conn = self._connect()
-        try:
+        with self._connection() as conn:
             scores: dict[int, float] = {}
             candidate_limit = max(limit * 4, 20)
 
@@ -372,25 +404,20 @@ class RulebookStore:
                     """,
                     (fts_query, system_profile, candidate_limit),
                 ).fetchall()
-                for rank, row in enumerate(fts_rows, start=1):
-                    cid = int(row["id"])
-                    scores[cid] = scores.get(cid, 0.0) + 1.0 / (RRF_K + rank)
+                _accumulate_rrf(scores, [int(row["id"]) for row in fts_rows])
 
-            # 2. sqlite-vec semantic search
+            # 2. sqlite-vec semantic search (partitioned by system_profile before KNN)
             query_vec = self._embedder.embed([query])[0]
             vec_rows = conn.execute(
                 """
-                SELECT v.chunk_id, v.distance
-                FROM rulebook_chunks_vec v
-                JOIN rulebook_chunks c ON c.id = v.chunk_id
-                WHERE v.embedding MATCH ? AND k = ? AND c.system_profile = ?
-                ORDER BY v.distance
+                SELECT chunk_id, distance
+                FROM rulebook_chunks_vec
+                WHERE embedding MATCH ? AND k = ? AND system_profile = ?
+                ORDER BY distance
                 """,
                 (_serialize_f32(query_vec), candidate_limit, system_profile),
             ).fetchall()
-            for rank, row in enumerate(vec_rows, start=1):
-                cid = int(row["chunk_id"])
-                scores[cid] = scores.get(cid, 0.0) + 1.0 / (RRF_K + rank)
+            _accumulate_rrf(scores, [int(row["chunk_id"]) for row in vec_rows])
 
             if not scores:
                 return []
@@ -423,5 +450,3 @@ class RulebookStore:
                     )
                 )
             return results
-        finally:
-            conn.close()

@@ -63,8 +63,7 @@ def create_app(
     def list_system_profiles() -> list[SystemProfile]:
         return profiles.list_all()
 
-    @app.get("/api/system-profiles/{profile_id}", response_model=SystemProfile)
-    def get_system_profile(profile_id: str) -> SystemProfile:
+    def _require_profile(profile_id: str) -> SystemProfile:
         try:
             return profiles.get(profile_id)
         except SystemProfileNotFoundError as exc:
@@ -73,18 +72,16 @@ def create_app(
                 detail=str(exc),
             ) from exc
 
+    @app.get("/api/system-profiles/{profile_id}", response_model=SystemProfile)
+    def get_system_profile(profile_id: str) -> SystemProfile:
+        return _require_profile(profile_id)
+
     @app.get(
         "/api/system-profiles/{profile_id}/rulebooks",
         response_model=list[RulebookSummary],
     )
     def list_rulebooks(profile_id: str) -> list[RulebookSummary]:
-        try:
-            profiles.get(profile_id)
-        except SystemProfileNotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
+        _require_profile(profile_id)
         return rulebooks.list_by_profile(profile_id)
 
     @app.post(
@@ -96,14 +93,7 @@ def create_app(
         profile_id: str,
         file: UploadFile = File(...),
     ) -> RulebookSummary:
-        try:
-            profiles.get(profile_id)
-        except SystemProfileNotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
-
+        _require_profile(profile_id)
         filename = file.filename or ""
         content_type = file.content_type or "application/octet-stream"
         data = await file.read()
@@ -125,10 +115,10 @@ def create_app(
         status_code=status.HTTP_204_NO_CONTENT,
     )
     def delete_rulebook(profile_id: str, rulebook_id: str) -> None:
+        _require_profile(profile_id)
         try:
-            profiles.get(profile_id)
             rulebooks.delete(profile_id, rulebook_id)
-        except (SystemProfileNotFoundError, RulebookNotFoundError) as exc:
+        except RulebookNotFoundError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=str(exc),
@@ -143,13 +133,7 @@ def create_app(
         q: str = Query(..., min_length=1),
         limit: int = Query(default=10, ge=1, le=50),
     ) -> list[RulebookSearchResult]:
-        try:
-            profiles.get(profile_id)
-        except SystemProfileNotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
+        _require_profile(profile_id)
         return rulebooks.search(profile_id, q, limit=limit)
 
     @app.get("/api/campaigns", response_model=list[CampaignSummary])
