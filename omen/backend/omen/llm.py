@@ -64,6 +64,33 @@ RECOMMENDED_PRESETS: dict[TaskTier, LLMTaskPreset] = {
 DEFAULT_LOCAL_API_BASE = "http://localhost:11434"
 
 
+VALID_TASK_TIERS: frozenset[str] = frozenset({"npc_dialogue", "synthesis", "embeddings"})
+_LOCAL_MODEL_PREFIXES = ("ollama/", "ollama_chat/", "llama_cpp/", "vllm/")
+
+
+def is_local_model(model: str) -> bool:
+    return model.strip().lower().startswith(_LOCAL_MODEL_PREFIXES)
+
+
+def _build_completion_kwargs(
+    model: str,
+    messages: list[LLMMessage],
+    *,
+    api_base: str | None,
+    temperature: float,
+    stream: bool,
+) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "stream": stream,
+    }
+    if api_base and is_local_model(model):
+        kwargs["api_base"] = api_base
+    return kwargs
+
+
 class LiteLLMProvider:
     """Unified LLM provider backed by LiteLLM (cloud APIs + local Ollama/llama.cpp)."""
 
@@ -77,14 +104,9 @@ class LiteLLMProvider:
     ) -> str:
         import litellm
 
-        kwargs: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "temperature": temperature,
-            "stream": False,
-        }
-        if api_base:
-            kwargs["api_base"] = api_base
+        kwargs = _build_completion_kwargs(
+            model, messages, api_base=api_base, temperature=temperature, stream=False
+        )
         try:
             response = litellm.completion(**kwargs)
             content = response.choices[0].message.content
@@ -102,14 +124,9 @@ class LiteLLMProvider:
     ) -> Iterator[str]:
         import litellm
 
-        kwargs: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "temperature": temperature,
-            "stream": True,
-        }
-        if api_base:
-            kwargs["api_base"] = api_base
+        kwargs = _build_completion_kwargs(
+            model, messages, api_base=api_base, temperature=temperature, stream=True
+        )
         try:
             response = litellm.completion(**kwargs)
             for chunk in response:

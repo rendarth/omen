@@ -95,7 +95,7 @@ export function NPCDialogueBox({
             }}
           >
             <Eye className="h-3 w-3" strokeWidth={1.5} />
-            Spoiler Gate
+            npc:{npcSlug}
           </span>
         </div>
         {modelUsed && (

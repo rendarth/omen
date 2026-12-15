@@ -99,6 +99,13 @@ def test_llm_recommended_presets_and_overrides(tmp_path: Path) -> None:
     assert eff_mb.json()["synthesis"] == "ollama/qwen2.5:32b"
     assert eff_mb.json()["npc_dialogue"] == "ollama/qwen2.5:7b"
 
+    # Unknown override tier keys are rejected with 422
+    bad_tier = client.put(
+        "/api/llm/config",
+        json={"global_overrides": {"unknown_tier": "ollama/llama3.1:8b"}},
+    )
+    assert bad_tier.status_code == 422
+
 
 def test_npc_dialogue_streams_and_spoiler_gate_strips_dm_only_context(
     tmp_path: Path,

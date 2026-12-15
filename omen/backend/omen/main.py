@@ -19,9 +19,12 @@ from omen.entities import (
 )
 from omen.llm import (
     LLMConfigStore,
+    LLMMessage,
     LLMProvider,
     LLMProviderError,
     LiteLLMProvider,
+    VALID_TASK_TIERS,
+    is_local_model,
 )
 from omen.models import (
     CampaignCreate,
@@ -107,12 +110,25 @@ def create_app(
     def update_llm_config(payload: LLMConfigUpdate) -> LLMConfigResponse:
         if payload.mode is not None and payload.mode not in {"cloud", "local"}:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="LLM mode must be 'cloud' or 'local'.",
             )
+        if payload.global_overrides:
+            unknown = set(payload.global_overrides) - VALID_TASK_TIERS
+            if unknown:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Unknown LLM task tier(s): {', '.join(sorted(unknown))}",
+                )
         if payload.profile_overrides:
-            for profile_id in payload.profile_overrides:
+            for profile_id, overrides in payload.profile_overrides.items():
                 _require_profile(profile_id)
+                unknown = set(overrides) - VALID_TASK_TIERS
+                if unknown:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        detail=f"Unknown LLM task tier(s) for '{profile_id}': {', '.join(sorted(unknown))}",
+                    )
         return llm_config.update(payload)
 
     @app.get("/api/llm/config/effective", response_model=EffectiveLLMConfig)
@@ -449,13 +465,16 @@ def create_app(
             history=payload.history,
         )
         effective = llm_config.resolve(campaign.system_profile)
+        dialogue_api_base = (
+            effective.api_base if is_local_model(effective.npc_dialogue) else None
+        )
 
         def _event_stream() -> Iterator[str]:
             try:
                 for token in resolved_llm.stream(
                     effective.npc_dialogue,
                     messages,
-                    api_base=effective.api_base,
+                    api_base=dialogue_api_base,
                 ):
                     yield f"data: {json.dumps({'token': token})}\n\n"
                 yield f"data: {json.dumps({'done': True, 'model': effective.npc_dialogue})}\n\n"
@@ -463,6 +482,32 @@ def create_app(
                 yield f"data: {json.dumps({'error': str(exc)})}\n\n"
 
         return StreamingResponse(_event_stream(), media_type="text/event-stream")
+
+    def _run_synthesis(
+        system_profile: str,
+        target: str,
+        messages: list[LLMMessage],
+    ) -> SynthesisResponse:
+        effective = llm_config.resolve(system_profile)
+        synth_api_base = (
+            effective.api_base if is_local_model(effective.synthesis) else None
+        )
+        try:
+            content = resolved_llm.complete(
+                effective.synthesis,
+                messages,
+                api_base=synth_api_base,
+            )
+        except LLMProviderError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+        return SynthesisResponse(
+            target=target,
+            model=effective.synthesis,
+            content=content,
+        )
 
     @app.post(
         "/api/campaigns/{slug}/sessions/{session_slug}/synthesize",
@@ -483,23 +528,7 @@ def create_app(
             target=payload.target,
             instructions=payload.instructions,
         )
-        effective = llm_config.resolve(campaign.system_profile)
-        try:
-            content = resolved_llm.complete(
-                effective.synthesis,
-                messages,
-                api_base=effective.api_base,
-            )
-        except LLMProviderError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=str(exc),
-            ) from exc
-        return SynthesisResponse(
-            target=payload.target,
-            model=effective.synthesis,
-            content=content,
-        )
+        return _run_synthesis(campaign.system_profile, payload.target, messages)
 
     @app.post(
         "/api/campaigns/{slug}/plot-threads/{thread_slug}/synthesize",
@@ -520,23 +549,7 @@ def create_app(
             target=payload.target,
             instructions=payload.instructions,
         )
-        effective = llm_config.resolve(campaign.system_profile)
-        try:
-            content = resolved_llm.complete(
-                effective.synthesis,
-                messages,
-                api_base=effective.api_base,
-            )
-        except LLMProviderError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=str(exc),
-            ) from exc
-        return SynthesisResponse(
-            target=payload.target,
-            model=effective.synthesis,
-            content=content,
-        )
+        return _run_synthesis(campaign.system_profile, payload.target, messages)
 
     return app
 
