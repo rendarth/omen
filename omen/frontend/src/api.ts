@@ -324,3 +324,109 @@ export const createPlotThread = plotThreadClient.create;
 export const getPlotThread = plotThreadClient.get;
 export const updatePlotThread = plotThreadClient.update;
 export const deletePlotThread = plotThreadClient.remove;
+
+export interface DialogueTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface SynthesisResponse {
+  target: string;
+  model: string;
+  content: string;
+}
+
+export async function streamNPCDialogue(
+  campaignSlug: string,
+  npcSlug: string,
+  prompt: string,
+  history: DialogueTurn[],
+  onToken: (token: string) => void
+): Promise<string> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/${encodeURIComponent(npcSlug)}/dialogue`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, history }),
+    }
+  );
+  if (!res.ok || !res.body) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) detail = String(data.detail);
+    } catch {
+      // ignore
+    }
+    throw new Error(detail);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let model = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+    for (const part of parts) {
+      const line = part
+        .split("\n")
+        .find((entry) => entry.startsWith("data: "));
+      if (!line) continue;
+      const payload = JSON.parse(line.slice(6)) as {
+        token?: string;
+        done?: boolean;
+        model?: string;
+        error?: string;
+      };
+      if (payload.error) {
+        throw new Error(payload.error);
+      }
+      if (payload.token) {
+        onToken(payload.token);
+      }
+      if (payload.model) {
+        model = payload.model;
+      }
+    }
+  }
+  return model;
+}
+
+export async function synthesizeSession(
+  campaignSlug: string,
+  sessionSlug: string,
+  target: "prep" | "recap",
+  instructions = ""
+): Promise<SynthesisResponse> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}/synthesize`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target, instructions }),
+    }
+  );
+  return handleResponse<SynthesisResponse>(res);
+}
+
+export async function synthesizePlotThread(
+  campaignSlug: string,
+  threadSlug: string,
+  target = "what_might_happen",
+  instructions = ""
+): Promise<SynthesisResponse> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads/${encodeURIComponent(threadSlug)}/synthesize`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target, instructions }),
+    }
+  );
+  return handleResponse<SynthesisResponse>(res);
+}

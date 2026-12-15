@@ -136,3 +136,49 @@ class PlotThreadDetail(PlotThreadSummary):
     what_might_happen: str
     dm_only_notes: str
     markdown: str
+
+
+class LLMTaskPreset(BaseModel):
+    cloud: str
+    local: str
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class LLMConfigResponse(BaseModel):
+    mode: str = "cloud"
+    api_base: str | None = None
+    presets: dict[str, LLMTaskPreset]
+    global_overrides: dict[str, str] = Field(default_factory=dict)
+    profile_overrides: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
+class LLMConfigUpdate(BaseModel):
+    mode: str | None = None
+    api_base: str | None = None
+    global_overrides: dict[str, str] | None = None
+    profile_overrides: dict[str, dict[str, str]] | None = None
+
+
+class EffectiveLLMConfig(BaseModel):
+    system_profile: str
+    mode: str
+    api_base: str | None = None
+    npc_dialogue: str
+    synthesis: str
+    embeddings: str
+
+
+class NPCDialogueRequest(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=4000)
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+class SynthesisRequest(BaseModel):
+    target: str = Field(default="recap", max_length=40)
+    instructions: str = Field(default="", max_length=2000)
+
+
+class SynthesisResponse(BaseModel):
+    target: str
+    model: str
+    content: str

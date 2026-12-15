@@ -1,9 +1,11 @@
+from collections.abc import Iterator
+import json
 import os
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from omen.campaigns import (
     CampaignAlreadyExistsError,
@@ -15,11 +17,21 @@ from omen.entities import (
     EntityNotFoundError,
     EntityStore,
 )
+from omen.llm import (
+    LLMConfigStore,
+    LLMProvider,
+    LLMProviderError,
+    LiteLLMProvider,
+)
 from omen.models import (
     CampaignCreate,
     CampaignDetail,
     CampaignSummary,
+    EffectiveLLMConfig,
+    LLMConfigResponse,
+    LLMConfigUpdate,
     NPCDetail,
+    NPCDialogueRequest,
     NPCSummary,
     NPCWrite,
     PlotThreadDetail,
@@ -30,6 +42,8 @@ from omen.models import (
     SessionDetail,
     SessionSummary,
     SessionWrite,
+    SynthesisRequest,
+    SynthesisResponse,
     SystemProfile,
     SystemProfileSwitchRequest,
 )
@@ -38,6 +52,11 @@ from omen.rulebooks import (
     RulebookNotFoundError,
     RulebookStore,
     UnsupportedRulebookError,
+)
+from omen.spoiler_gate import (
+    build_npc_dialogue_messages,
+    build_plot_thread_synthesis_messages,
+    build_session_synthesis_messages,
 )
 from omen.system_profiles import (
     SystemProfileNotFoundError,
@@ -48,6 +67,7 @@ from omen.system_profiles import (
 def create_app(
     workspace_dir: Path | None = None,
     embedding_provider: EmbeddingProvider | None = None,
+    llm_provider: LLMProvider | None = None,
 ) -> FastAPI:
     resolved_workspace = (
         workspace_dir
@@ -57,6 +77,10 @@ def create_app(
     store = CampaignStore(resolved_workspace)
     entities = EntityStore(store)
     profiles = SystemProfileRegistry()
+    llm_config = LLMConfigStore(resolved_workspace)
+    resolved_llm: LLMProvider = (
+        llm_provider if llm_provider is not None else LiteLLMProvider()
+    )
     rulebooks = RulebookStore(
         db_path=resolved_workspace / "rulebooks.db",
         embedding_provider=embedding_provider,
@@ -74,6 +98,29 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/llm/config", response_model=LLMConfigResponse)
+    def get_llm_config() -> LLMConfigResponse:
+        return llm_config.get()
+
+    @app.put("/api/llm/config", response_model=LLMConfigResponse)
+    def update_llm_config(payload: LLMConfigUpdate) -> LLMConfigResponse:
+        if payload.mode is not None and payload.mode not in {"cloud", "local"}:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="LLM mode must be 'cloud' or 'local'.",
+            )
+        if payload.profile_overrides:
+            for profile_id in payload.profile_overrides:
+                _require_profile(profile_id)
+        return llm_config.update(payload)
+
+    @app.get("/api/llm/config/effective", response_model=EffectiveLLMConfig)
+    def get_effective_llm_config(
+        system_profile: str = Query(default="generic", min_length=1),
+    ) -> EffectiveLLMConfig:
+        _require_profile(system_profile)
+        return llm_config.resolve(system_profile)
 
     @app.get("/api/system-profiles", response_model=list[SystemProfile])
     def list_system_profiles() -> list[SystemProfile]:
@@ -372,6 +419,124 @@ def create_app(
     )
     def delete_plot_thread(slug: str, thread_slug: str) -> None:
         entities.delete_plot_thread(slug, thread_slug)
+
+    @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
+    def stream_npc_dialogue(
+        slug: str,
+        npc_slug: str,
+        payload: NPCDialogueRequest,
+    ) -> StreamingResponse:
+        campaign = store.get(slug)
+        profile = _require_profile(campaign.system_profile)
+        speaking_npc = entities.get_npc(slug, npc_slug)
+        all_sessions = [
+            entities.get_session(slug, s.slug) for s in entities.list_sessions(slug)
+        ]
+        all_threads = [
+            entities.get_plot_thread(slug, t.slug)
+            for t in entities.list_plot_threads(slug)
+        ]
+        all_npcs = [entities.get_npc(slug, n.slug) for n in entities.list_npcs(slug)]
+
+        messages = build_npc_dialogue_messages(
+            campaign=campaign,
+            profile=profile,
+            speaking_npc=speaking_npc,
+            sessions=all_sessions,
+            plot_threads=all_threads,
+            other_npcs=all_npcs,
+            prompt=payload.prompt,
+            history=payload.history,
+        )
+        effective = llm_config.resolve(campaign.system_profile)
+
+        def _event_stream() -> Iterator[str]:
+            try:
+                for token in resolved_llm.stream(
+                    effective.npc_dialogue,
+                    messages,
+                    api_base=effective.api_base,
+                ):
+                    yield f"data: {json.dumps({'token': token})}\n\n"
+                yield f"data: {json.dumps({'done': True, 'model': effective.npc_dialogue})}\n\n"
+            except LLMProviderError as exc:
+                yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+
+        return StreamingResponse(_event_stream(), media_type="text/event-stream")
+
+    @app.post(
+        "/api/campaigns/{slug}/sessions/{session_slug}/synthesize",
+        response_model=SynthesisResponse,
+    )
+    def synthesize_session(
+        slug: str,
+        session_slug: str,
+        payload: SynthesisRequest,
+    ) -> SynthesisResponse:
+        campaign = store.get(slug)
+        profile = _require_profile(campaign.system_profile)
+        session = entities.get_session(slug, session_slug)
+        messages = build_session_synthesis_messages(
+            campaign=campaign,
+            profile=profile,
+            session=session,
+            target=payload.target,
+            instructions=payload.instructions,
+        )
+        effective = llm_config.resolve(campaign.system_profile)
+        try:
+            content = resolved_llm.complete(
+                effective.synthesis,
+                messages,
+                api_base=effective.api_base,
+            )
+        except LLMProviderError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+        return SynthesisResponse(
+            target=payload.target,
+            model=effective.synthesis,
+            content=content,
+        )
+
+    @app.post(
+        "/api/campaigns/{slug}/plot-threads/{thread_slug}/synthesize",
+        response_model=SynthesisResponse,
+    )
+    def synthesize_plot_thread(
+        slug: str,
+        thread_slug: str,
+        payload: SynthesisRequest,
+    ) -> SynthesisResponse:
+        campaign = store.get(slug)
+        profile = _require_profile(campaign.system_profile)
+        thread = entities.get_plot_thread(slug, thread_slug)
+        messages = build_plot_thread_synthesis_messages(
+            campaign=campaign,
+            profile=profile,
+            thread=thread,
+            target=payload.target,
+            instructions=payload.instructions,
+        )
+        effective = llm_config.resolve(campaign.system_profile)
+        try:
+            content = resolved_llm.complete(
+                effective.synthesis,
+                messages,
+                api_base=effective.api_base,
+            )
+        except LLMProviderError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+        return SynthesisResponse(
+            target=payload.target,
+            model=effective.synthesis,
+            content=content,
+        )
 
     return app
 

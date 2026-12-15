@@ -11,6 +11,7 @@ dependencies = [
     "pymupdf>=1.25.0",
     "sqlite-vec>=0.1.6",
     "python-multipart>=0.0.12",
+    "litellm>=1.60.0",
 ]
 
 [project.optional-dependencies]
@@ -38,5 +39,5 @@ strict = true
 packages = ["omen"]
 
 [[tool.mypy.overrides]]
-module = ["sqlite_vec", "pymupdf", "pymupdf.*"]
+module = ["sqlite_vec", "pymupdf", "pymupdf.*", "litellm", "litellm.*"]
 ignore_missing_imports = true

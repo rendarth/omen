@@ -24,6 +24,8 @@ import {
   updateSession,
 } from "./api";
 import { MarkdownProse } from "./MarkdownProse";
+import { NPCDialogueBox } from "./NPCDialogueBox";
+import { SynthesisBox } from "./SynthesisBox";
 
 type EntityTab = "sessions" | "npcs" | "plot-threads";
 
@@ -1256,6 +1258,11 @@ export function CampaignEntitiesPanel({
                     emptyLabel="No recap written yet."
                   />
                   <DMOnlyBlock content={selectedSession.dm_only_notes} />
+                  <SynthesisBox
+                    campaignSlug={campaignSlug}
+                    entityType="session"
+                    entitySlug={selectedSession.slug}
+                  />
                 </div>
               ) : tab === "npcs" && selectedNpc ? (
                 <div className="space-y-5">
@@ -1316,6 +1323,11 @@ export function CampaignEntitiesPanel({
                     emptyLabel="No public knowledge recorded."
                   />
                   <DMOnlyBlock content={selectedNpc.dm_only_notes} />
+                  <NPCDialogueBox
+                    campaignSlug={campaignSlug}
+                    npcSlug={selectedNpc.slug}
+                    npcName={selectedNpc.name}
+                  />
                 </div>
               ) : tab === "plot-threads" && selectedThread ? (
                 <div className="space-y-5">
@@ -1348,6 +1360,11 @@ export function CampaignEntitiesPanel({
                     emptyLabel="No future developments drafted."
                   />
                   <DMOnlyBlock content={selectedThread.dm_only_notes} />
+                  <SynthesisBox
+                    campaignSlug={campaignSlug}
+                    entityType="plot-thread"
+                    entitySlug={selectedThread.slug}
+                  />
                 </div>
               ) : null}
             </article>
