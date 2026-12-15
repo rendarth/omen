@@ -1,0 +1,12 @@
+[Unit]
+Description=Voyager weekly maintenance (scrub, gated updates, dotfiles, snapshots)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=MAINT_USER=pat
+ExecStart=/usr/local/bin/weekly-maintenance.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

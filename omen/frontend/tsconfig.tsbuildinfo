@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/CampaignEntitiesPanel.tsx","./src/MarkdownProse.tsx","./src/NPCDialogueBox.tsx","./src/RulebookPanel.tsx","./src/SynthesisBox.tsx","./src/api.ts","./src/main.tsx","./src/terminology.ts","./src/theme.ts","./src/vite-env.d.ts","./src/__tests__/AppShell.test.tsx","./src/test/setup.ts"],"version":"5.9.3"}
