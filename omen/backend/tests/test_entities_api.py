@@ -1,0 +1,373 @@
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+
+def _create_campaign(client: TestClient, name: str = "Sunken Crown") -> str:
+    res = client.post(
+        "/api/campaigns",
+        json={"name": name, "description": "A drowned kingdom."},
+    )
+    assert res.status_code == 201
+    return str(res.json()["slug"])
+
+
+def test_session_crud_and_markdown_persistence(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+
+    # Initially empty
+    list_res = client.get(f"/api/campaigns/{campaign_slug}/sessions")
+    assert list_res.status_code == 200
+    assert list_res.json() == []
+
+    # Create session with prep, play_log, recap, and dm_only_notes
+    create_res = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={
+            "title": "Session 1: The Flooded Gate",
+            "session_number": 1,
+            "prep": "Party approaches the sunken causeway.",
+            "play_log": "Mira ferried the party across the marsh.",
+            "recap": "The outer seal was broken at dusk.",
+            "dm_only_notes": "The ferryman works for the Sunken Crown.",
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["slug"] == "session-1-the-flooded-gate"
+    assert created["title"] == "Session 1: The Flooded Gate"
+    assert created["session_number"] == 1
+    assert created["prep"] == "Party approaches the sunken causeway."
+    assert created["play_log"] == "Mira ferried the party across the marsh."
+    assert created["recap"] == "The outer seal was broken at dusk."
+    assert created["dm_only_notes"] == "The ferryman works for the Sunken Crown."
+    assert created["created_at"]
+    assert created["updated_at"]
+
+    # Verify plain Markdown file on disk with YAML frontmatter and dm-only demarcation
+    md_path = (
+        workspace_dir
+        / campaign_slug
+        / "sessions"
+        / "session-1-the-flooded-gate.md"
+    )
+    assert md_path.is_file()
+    raw = md_path.read_text(encoding="utf-8")
+    assert raw.startswith("---\n")
+    assert "title: 'Session 1: The Flooded Gate'" in raw or 'title: "Session 1: The Flooded Gate"' in raw or "title: Session 1: The Flooded Gate" in raw
+    assert "session_number: 1" in raw
+    assert "## Prep" in raw
+    assert "Party approaches the sunken causeway." in raw
+    assert "## Play Log" in raw
+    assert "## Recap" in raw
+    assert ":::dm-only" in raw
+    assert "The ferryman works for the Sunken Crown." in raw
+    assert created["markdown"] == raw
+
+    # List returns summary
+    list_after = client.get(f"/api/campaigns/{campaign_slug}/sessions")
+    assert list_after.status_code == 200
+    items = list_after.json()
+    assert len(items) == 1
+    assert items[0]["slug"] == "session-1-the-flooded-gate"
+    assert items[0]["title"] == "Session 1: The Flooded Gate"
+    assert items[0]["session_number"] == 1
+
+    # Get returns full detail
+    get_res = client.get(
+        f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate"
+    )
+    assert get_res.status_code == 200
+    assert get_res.json()["dm_only_notes"] == "The ferryman works for the Sunken Crown."
+
+    # Update persists changes to disk
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate",
+        json={
+            "title": "Session 1: The Flooded Gate (Revised)",
+            "session_number": 1,
+            "prep": "Updated prep notes.",
+            "play_log": "Updated play log.",
+            "recap": "Updated recap.",
+            "dm_only_notes": "Secret twist updated.",
+        },
+    )
+    assert update_res.status_code == 200
+    updated = update_res.json()
+    assert updated["title"] == "Session 1: The Flooded Gate (Revised)"
+    assert updated["prep"] == "Updated prep notes."
+    assert updated["dm_only_notes"] == "Secret twist updated."
+    assert "Secret twist updated." in md_path.read_text(encoding="utf-8")
+
+    # Delete removes the Markdown file
+    del_res = client.delete(
+        f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate"
+    )
+    assert del_res.status_code == 204
+    assert not md_path.exists()
+    assert (
+        client.get(
+            f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate"
+        ).status_code
+        == 404
+    )
+
+
+def test_session_duplicate_and_not_found_errors(client: TestClient) -> None:
+    campaign_slug = _create_campaign(client)
+
+    first = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={"title": "Opening Night"},
+    )
+    assert first.status_code == 201
+
+    dup = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={"title": "Opening Night"},
+    )
+    assert dup.status_code == 409
+
+    assert client.get("/api/campaigns/missing-campaign/sessions").status_code == 404
+    assert (
+        client.get(f"/api/campaigns/{campaign_slug}/sessions/nonexistent").status_code
+        == 404
+    )
+
+
+def test_npc_crud_voice_config_and_dm_only_markdown(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+
+    assert client.get(f"/api/campaigns/{campaign_slug}/npcs").json() == []
+
+    create_res = client.post(
+        f"/api/campaigns/{campaign_slug}/npcs",
+        json={
+            "name": "Mira the Ferryman",
+            "role": "River Guide",
+            "voice": {"provider": "kokoro", "voice_id": "af_heart"},
+            "relationships": [
+                "Owes a debt to Captain Vane",
+                "Distrusts the Lantern Guild",
+            ],
+            "public_knowledge": "Knows the safe channels through the Black Marsh.",
+            "dm_only_notes": "Secretly reports party movements to the Sunken Crown.",
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["slug"] == "mira-the-ferryman"
+    assert created["name"] == "Mira the Ferryman"
+    assert created["role"] == "River Guide"
+    assert created["voice"] == {"provider": "kokoro", "voice_id": "af_heart"}
+    assert created["relationships"] == [
+        "Owes a debt to Captain Vane",
+        "Distrusts the Lantern Guild",
+    ]
+    assert (
+        created["public_knowledge"]
+        == "Knows the safe channels through the Black Marsh."
+    )
+    assert (
+        created["dm_only_notes"]
+        == "Secretly reports party movements to the Sunken Crown."
+    )
+
+    md_path = workspace_dir / campaign_slug / "npcs" / "mira-the-ferryman.md"
+    assert md_path.is_file()
+    raw = md_path.read_text(encoding="utf-8")
+    assert raw.startswith("---\n")
+    assert "provider: kokoro" in raw
+    assert "voice_id: af_heart" in raw
+    assert "## Relationships" in raw
+    assert "- Owes a debt to Captain Vane" in raw
+    assert "## Public Knowledge" in raw
+    assert ":::dm-only" in raw
+    assert "Secretly reports party movements to the Sunken Crown." in raw
+    assert created["markdown"] == raw
+
+    list_res = client.get(f"/api/campaigns/{campaign_slug}/npcs")
+    assert list_res.status_code == 200
+    items = list_res.json()
+    assert len(items) == 1
+    assert items[0]["slug"] == "mira-the-ferryman"
+    assert items[0]["voice"] == {"provider": "kokoro", "voice_id": "af_heart"}
+
+    get_res = client.get(f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman")
+    assert get_res.status_code == 200
+    assert get_res.json()["role"] == "River Guide"
+
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman",
+        json={
+            "name": "Mira the Ferryman",
+            "role": "Smuggler & River Guide",
+            "voice": {"provider": "elevenlabs", "voice_id": "el_mira_01"},
+            "relationships": ["Allied with the party"],
+            "public_knowledge": "Revealed the hidden dock.",
+            "dm_only_notes": "Has the second key hidden in her oar.",
+        },
+    )
+    assert update_res.status_code == 200
+    updated = update_res.json()
+    assert updated["voice"] == {"provider": "elevenlabs", "voice_id": "el_mira_01"}
+    assert updated["relationships"] == ["Allied with the party"]
+    assert "voice_id: el_mira_01" in md_path.read_text(encoding="utf-8")
+
+    del_res = client.delete(f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman")
+    assert del_res.status_code == 204
+    assert not md_path.exists()
+    assert (
+        client.get(
+            f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman"
+        ).status_code
+        == 404
+    )
+
+
+def test_npc_duplicate_and_validation_errors(client: TestClient) -> None:
+    campaign_slug = _create_campaign(client)
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "Captain Vane"},
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "Captain Vane"},
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "   "},
+        ).status_code
+        == 422
+    )
+
+
+def test_plot_thread_crud_and_dm_only_markdown(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+
+    assert client.get(f"/api/campaigns/{campaign_slug}/plot-threads").json() == []
+
+    create_res = client.post(
+        f"/api/campaigns/{campaign_slug}/plot-threads",
+        json={
+            "title": "The Sunken Crown",
+            "status": "active",
+            "what_happened": "An ancient reliquary vanished from the abbey vault.",
+            "active_tensions": "The Lantern Guild blames the riverfolk.",
+            "what_might_happen": "Flooding of the lower ward if the crown is submerged.",
+            "dm_only_notes": "The abbot staged the theft to draw out the cult.",
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["slug"] == "the-sunken-crown"
+    assert created["title"] == "The Sunken Crown"
+    assert created["status"] == "active"
+    assert (
+        created["what_happened"]
+        == "An ancient reliquary vanished from the abbey vault."
+    )
+    assert created["active_tensions"] == "The Lantern Guild blames the riverfolk."
+    assert (
+        created["what_might_happen"]
+        == "Flooding of the lower ward if the crown is submerged."
+    )
+    assert (
+        created["dm_only_notes"]
+        == "The abbot staged the theft to draw out the cult."
+    )
+
+    md_path = workspace_dir / campaign_slug / "plot-threads" / "the-sunken-crown.md"
+    assert md_path.is_file()
+    raw = md_path.read_text(encoding="utf-8")
+    assert raw.startswith("---\n")
+    assert "status: active" in raw
+    assert "## What Happened" in raw
+    assert "## Active Tensions" in raw
+    assert "## What Might Happen" in raw
+    assert ":::dm-only" in raw
+    assert "The abbot staged the theft to draw out the cult." in raw
+    assert created["markdown"] == raw
+
+    list_res = client.get(f"/api/campaigns/{campaign_slug}/plot-threads")
+    assert list_res.status_code == 200
+    items = list_res.json()
+    assert len(items) == 1
+    assert items[0]["slug"] == "the-sunken-crown"
+    assert items[0]["status"] == "active"
+
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown",
+        json={
+            "title": "The Sunken Crown",
+            "status": "resolved",
+            "what_happened": "The crown was recovered and sealed.",
+            "active_tensions": "None.",
+            "what_might_happen": "Cult remnants may retaliate next season.",
+            "dm_only_notes": "The abbot still holds a shard.",
+        },
+    )
+    assert update_res.status_code == 200
+    assert update_res.json()["status"] == "resolved"
+    assert "status: resolved" in md_path.read_text(encoding="utf-8")
+
+    del_res = client.delete(
+        f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown"
+    )
+    assert del_res.status_code == 204
+    assert not md_path.exists()
+    assert (
+        client.get(
+            f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown"
+        ).status_code
+        == 404
+    )
+
+
+def test_entities_preserve_external_markdown_edits(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    thread_path = workspace_dir / campaign_slug / "plot-threads" / "guild-schism.md"
+    thread_path.write_text(
+        "---\n"
+        "slug: guild-schism\n"
+        "title: Guild Schism\n"
+        "status: dormant\n"
+        "---\n\n"
+        "# Guild Schism\n\n"
+        "## What Happened\n\n"
+        "Two rival captains split the fleet.\n\n"
+        "## Active Tensions\n\n"
+        "Dockworkers refuse to load either ship.\n\n"
+        "## What Might Happen\n\n"
+        "Open mutiny at high tide.\n\n"
+        "## DM-Only Notes\n\n"
+        ":::dm-only\n"
+        "Both captains are funded by the same banker.\n"
+        ":::\n",
+        encoding="utf-8",
+    )
+
+    get_res = client.get(
+        f"/api/campaigns/{campaign_slug}/plot-threads/guild-schism"
+    )
+    assert get_res.status_code == 200
+    data = get_res.json()
+    assert data["title"] == "Guild Schism"
+    assert data["status"] == "dormant"
+    assert data["what_happened"] == "Two rival captains split the fleet."
+    assert data["dm_only_notes"] == "Both captains are funded by the same banker."

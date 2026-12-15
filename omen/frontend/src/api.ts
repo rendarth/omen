@@ -44,6 +44,86 @@ export interface RulebookSearchResult {
   score: number;
 }
 
+export interface SessionWriteInput {
+  title: string;
+  session_number: number | null;
+  prep: string;
+  play_log: string;
+  recap: string;
+  dm_only_notes: string;
+}
+
+export interface SessionSummary {
+  slug: string;
+  title: string;
+  session_number: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionDetail extends SessionSummary {
+  prep: string;
+  play_log: string;
+  recap: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export interface NPCVoiceConfig {
+  provider: string;
+  voice_id: string;
+}
+
+export interface NPCWriteInput {
+  name: string;
+  role: string;
+  voice: NPCVoiceConfig;
+  relationships: string[];
+  public_knowledge: string;
+  dm_only_notes: string;
+}
+
+export interface NPCSummary {
+  slug: string;
+  name: string;
+  role: string;
+  voice: NPCVoiceConfig;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NPCDetail extends NPCSummary {
+  relationships: string[];
+  public_knowledge: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export interface PlotThreadWriteInput {
+  title: string;
+  status: string;
+  what_happened: string;
+  active_tensions: string;
+  what_might_happen: string;
+  dm_only_notes: string;
+}
+
+export interface PlotThreadSummary {
+  slug: string;
+  title: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlotThreadDetail extends PlotThreadSummary {
+  what_happened: string;
+  active_tensions: string;
+  what_might_happen: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -153,4 +233,197 @@ export async function searchRulebooks(
     `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/search?${params.toString()}`
   );
   return handleResponse<RulebookSearchResult[]>(res);
+}
+
+// --- Sessions ---
+
+export async function listSessions(
+  campaignSlug: string
+): Promise<SessionSummary[]> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions`
+  );
+  return handleResponse<SessionSummary[]>(res);
+}
+
+export async function createSession(
+  campaignSlug: string,
+  input: SessionWriteInput
+): Promise<SessionDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<SessionDetail>(res);
+}
+
+export async function getSession(
+  campaignSlug: string,
+  sessionSlug: string
+): Promise<SessionDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}`
+  );
+  return handleResponse<SessionDetail>(res);
+}
+
+export async function updateSession(
+  campaignSlug: string,
+  sessionSlug: string,
+  input: SessionWriteInput
+): Promise<SessionDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<SessionDetail>(res);
+}
+
+export async function deleteSession(
+  campaignSlug: string,
+  sessionSlug: string
+): Promise<void> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    await handleResponse<void>(res);
+  }
+}
+
+// --- NPCs ---
+
+export async function listNPCs(campaignSlug: string): Promise<NPCSummary[]> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs`
+  );
+  return handleResponse<NPCSummary[]>(res);
+}
+
+export async function createNPC(
+  campaignSlug: string,
+  input: NPCWriteInput
+): Promise<NPCDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<NPCDetail>(res);
+}
+
+export async function getNPC(
+  campaignSlug: string,
+  npcSlug: string
+): Promise<NPCDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/${encodeURIComponent(npcSlug)}`
+  );
+  return handleResponse<NPCDetail>(res);
+}
+
+export async function updateNPC(
+  campaignSlug: string,
+  npcSlug: string,
+  input: NPCWriteInput
+): Promise<NPCDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/${encodeURIComponent(npcSlug)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<NPCDetail>(res);
+}
+
+export async function deleteNPC(
+  campaignSlug: string,
+  npcSlug: string
+): Promise<void> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/${encodeURIComponent(npcSlug)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    await handleResponse<void>(res);
+  }
+}
+
+// --- Plot Threads ---
+
+export async function listPlotThreads(
+  campaignSlug: string
+): Promise<PlotThreadSummary[]> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads`
+  );
+  return handleResponse<PlotThreadSummary[]>(res);
+}
+
+export async function createPlotThread(
+  campaignSlug: string,
+  input: PlotThreadWriteInput
+): Promise<PlotThreadDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<PlotThreadDetail>(res);
+}
+
+export async function getPlotThread(
+  campaignSlug: string,
+  threadSlug: string
+): Promise<PlotThreadDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads/${encodeURIComponent(threadSlug)}`
+  );
+  return handleResponse<PlotThreadDetail>(res);
+}
+
+export async function updatePlotThread(
+  campaignSlug: string,
+  threadSlug: string,
+  input: PlotThreadWriteInput
+): Promise<PlotThreadDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads/${encodeURIComponent(threadSlug)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }
+  );
+  return handleResponse<PlotThreadDetail>(res);
+}
+
+export async function deletePlotThread(
+  campaignSlug: string,
+  threadSlug: string
+): Promise<void> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads/${encodeURIComponent(threadSlug)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    await handleResponse<void>(res);
+  }
 }

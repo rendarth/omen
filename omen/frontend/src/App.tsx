@@ -10,6 +10,7 @@ import {
   switchCampaignSystemProfile,
 } from "./api";
 import { applyTheme, resetTheme } from "./theme";
+import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { RulebookPanel } from "./RulebookPanel";
 
 export function App() {
@@ -400,48 +401,10 @@ export function App() {
               </pre>
             </section>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                {
-                  title: activeProfile?.terminology.session
-                    ? `${activeProfile.terminology.session}s`
-                    : "Sessions",
-                  path: `${activeCampaign.slug}/sessions/`,
-                  desc: "Pre-session prep, live play logs, and recaps.",
-                },
-                {
-                  title: activeProfile?.terminology.npc
-                    ? `${activeProfile.terminology.npc}s`
-                    : "NPCs",
-                  path: `${activeCampaign.slug}/npcs/`,
-                  desc: "Voice profiles, relationships, and Spoiler Gate notes.",
-                },
-                {
-                  title: activeProfile?.terminology.plot_thread
-                    ? `${activeProfile.terminology.plot_thread}s`
-                    : "Plot Threads",
-                  path: `${activeCampaign.slug}/plot-threads/`,
-                  desc: "Active tensions and possible future developments.",
-                },
-              ].map((card) => (
-                <div
-                  key={card.title}
-                  className="rounded-lg border p-4"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                >
-                  <h4 className="font-semibold">{card.title}</h4>
-                  <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {card.desc}
-                  </p>
-                  <p className="mt-3 font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                    {card.path}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <CampaignEntitiesPanel
+              campaignSlug={activeCampaign.slug}
+              terminology={activeProfile?.terminology}
+            />
 
             <RulebookPanel
               profileId={activeCampaign.system_profile}

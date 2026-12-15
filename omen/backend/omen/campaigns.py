@@ -47,7 +47,7 @@ def _render_campaign_markdown(
     return f"---\n{frontmatter}\n---\n\n{body}"
 
 
-def _split_frontmatter(raw: str) -> tuple[dict[str, object], str]:
+def split_frontmatter(raw: str) -> tuple[dict[str, object], str]:
     meta: dict[str, object] = {}
     body = raw
     if raw.startswith("---\n"):
@@ -61,7 +61,7 @@ def _split_frontmatter(raw: str) -> tuple[dict[str, object], str]:
 
 
 def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
-    meta, body = _split_frontmatter(raw)
+    meta, body = split_frontmatter(raw)
 
     slug = str(meta.get("slug") or fallback_slug)
     name = str(meta.get("name") or slug)
@@ -143,6 +143,9 @@ class CampaignStore:
             raise CampaignNotFoundError(f"Campaign '{slug}' not found.")
         return campaign_md
 
+    def get_campaign_dir(self, slug: str) -> Path:
+        return self._resolve_campaign_md(slug).parent
+
     def get(self, slug: str) -> CampaignDetail:
         campaign_md = self._resolve_campaign_md(slug)
         return _parse_campaign_markdown(
@@ -153,7 +156,7 @@ class CampaignStore:
     def switch_system_profile(self, slug: str, system_profile: str) -> CampaignDetail:
         campaign_md = self._resolve_campaign_md(slug)
         raw = campaign_md.read_text(encoding="utf-8")
-        meta, body = _split_frontmatter(raw)
+        meta, body = split_frontmatter(raw)
 
         meta["system_profile"] = system_profile
         frontmatter = yaml.safe_dump(meta, sort_keys=False).strip()

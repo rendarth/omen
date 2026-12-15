@@ -50,3 +50,83 @@ class RulebookSearchResult(BaseModel):
     chunk_index: int
     content: str
     score: float
+
+
+class SessionWrite(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    session_number: int | None = Field(default=None, ge=0)
+    prep: str = Field(default="")
+    play_log: str = Field(default="")
+    recap: str = Field(default="")
+    dm_only_notes: str = Field(default="")
+
+
+class SessionSummary(BaseModel):
+    slug: str
+    title: str
+    session_number: int | None = None
+    created_at: str
+    updated_at: str
+
+
+class SessionDetail(SessionSummary):
+    prep: str
+    play_log: str
+    recap: str
+    dm_only_notes: str
+    markdown: str
+
+
+class NPCVoiceConfig(BaseModel):
+    provider: str = Field(default="local", max_length=80)
+    voice_id: str = Field(default="", max_length=160)
+
+
+class NPCWrite(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    role: str = Field(default="", max_length=200)
+    voice: NPCVoiceConfig = Field(default_factory=NPCVoiceConfig)
+    relationships: list[str] = Field(default_factory=list)
+    public_knowledge: str = Field(default="")
+    dm_only_notes: str = Field(default="")
+
+
+class NPCSummary(BaseModel):
+    slug: str
+    name: str
+    role: str
+    voice: NPCVoiceConfig
+    created_at: str
+    updated_at: str
+
+
+class NPCDetail(NPCSummary):
+    relationships: list[str]
+    public_knowledge: str
+    dm_only_notes: str
+    markdown: str
+
+
+class PlotThreadWrite(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    status: str = Field(default="active", max_length=60)
+    what_happened: str = Field(default="")
+    active_tensions: str = Field(default="")
+    what_might_happen: str = Field(default="")
+    dm_only_notes: str = Field(default="")
+
+
+class PlotThreadSummary(BaseModel):
+    slug: str
+    title: str
+    status: str
+    created_at: str
+    updated_at: str
+
+
+class PlotThreadDetail(PlotThreadSummary):
+    what_happened: str
+    active_tensions: str
+    what_might_happen: str
+    dm_only_notes: str
+    markdown: str

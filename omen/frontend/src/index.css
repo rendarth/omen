@@ -13,6 +13,9 @@
   --accent-hover: #f59e0b;
   --accent-subtle: rgba(217, 119, 6, 0.14);
   --danger: #ef4444;
+  --border-strong: #3b4459;
+  --spoiler-dm-bg: rgba(185, 28, 28, 0.1);
+  --spoiler-dm-border: #b91c1c;
   color-scheme: dark;
 }
 

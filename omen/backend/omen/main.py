@@ -9,12 +9,26 @@ from omen.campaigns import (
     CampaignNotFoundError,
     CampaignStore,
 )
+from omen.entities import (
+    EntityAlreadyExistsError,
+    EntityNotFoundError,
+    EntityStore,
+)
 from omen.models import (
     CampaignCreate,
     CampaignDetail,
     CampaignSummary,
+    NPCDetail,
+    NPCSummary,
+    NPCWrite,
+    PlotThreadDetail,
+    PlotThreadSummary,
+    PlotThreadWrite,
     RulebookSearchResult,
     RulebookSummary,
+    SessionDetail,
+    SessionSummary,
+    SessionWrite,
     SystemProfile,
     SystemProfileSwitchRequest,
 )
@@ -40,6 +54,7 @@ def create_app(
         else Path(os.environ.get("OMEN_WORKSPACE_DIR", "./workspace"))
     )
     store = CampaignStore(resolved_workspace)
+    entities = EntityStore(store)
     profiles = SystemProfileRegistry()
     rulebooks = RulebookStore(
         db_path=resolved_workspace / "rulebooks.db",
@@ -185,6 +200,255 @@ def create_app(
             profiles.get(payload.system_profile)
             return store.switch_system_profile(slug, payload.system_profile)
         except (SystemProfileNotFoundError, CampaignNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/sessions",
+        response_model=list[SessionSummary],
+    )
+    def list_sessions(slug: str) -> list[SessionSummary]:
+        try:
+            return entities.list_sessions(slug)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.post(
+        "/api/campaigns/{slug}/sessions",
+        response_model=SessionDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def create_session(slug: str, payload: SessionWrite) -> SessionDetail:
+        try:
+            return entities.create_session(slug, payload)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+        except EntityAlreadyExistsError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/sessions/{session_slug}",
+        response_model=SessionDetail,
+    )
+    def get_session(slug: str, session_slug: str) -> SessionDetail:
+        try:
+            return entities.get_session(slug, session_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.put(
+        "/api/campaigns/{slug}/sessions/{session_slug}",
+        response_model=SessionDetail,
+    )
+    def update_session(
+        slug: str, session_slug: str, payload: SessionWrite
+    ) -> SessionDetail:
+        try:
+            return entities.update_session(slug, session_slug, payload)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+    @app.delete(
+        "/api/campaigns/{slug}/sessions/{session_slug}",
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+    def delete_session(slug: str, session_slug: str) -> None:
+        try:
+            entities.delete_session(slug, session_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/npcs",
+        response_model=list[NPCSummary],
+    )
+    def list_npcs(slug: str) -> list[NPCSummary]:
+        try:
+            return entities.list_npcs(slug)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.post(
+        "/api/campaigns/{slug}/npcs",
+        response_model=NPCDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def create_npc(slug: str, payload: NPCWrite) -> NPCDetail:
+        try:
+            return entities.create_npc(slug, payload)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+        except EntityAlreadyExistsError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/npcs/{npc_slug}",
+        response_model=NPCDetail,
+    )
+    def get_npc(slug: str, npc_slug: str) -> NPCDetail:
+        try:
+            return entities.get_npc(slug, npc_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.put(
+        "/api/campaigns/{slug}/npcs/{npc_slug}",
+        response_model=NPCDetail,
+    )
+    def update_npc(slug: str, npc_slug: str, payload: NPCWrite) -> NPCDetail:
+        try:
+            return entities.update_npc(slug, npc_slug, payload)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+    @app.delete(
+        "/api/campaigns/{slug}/npcs/{npc_slug}",
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+    def delete_npc(slug: str, npc_slug: str) -> None:
+        try:
+            entities.delete_npc(slug, npc_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/plot-threads",
+        response_model=list[PlotThreadSummary],
+    )
+    def list_plot_threads(slug: str) -> list[PlotThreadSummary]:
+        try:
+            return entities.list_plot_threads(slug)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.post(
+        "/api/campaigns/{slug}/plot-threads",
+        response_model=PlotThreadDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def create_plot_thread(
+        slug: str, payload: PlotThreadWrite
+    ) -> PlotThreadDetail:
+        try:
+            return entities.create_plot_thread(slug, payload)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+        except EntityAlreadyExistsError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from exc
+
+    @app.get(
+        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
+        response_model=PlotThreadDetail,
+    )
+    def get_plot_thread(slug: str, thread_slug: str) -> PlotThreadDetail:
+        try:
+            return entities.get_plot_thread(slug, thread_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.put(
+        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
+        response_model=PlotThreadDetail,
+    )
+    def update_plot_thread(
+        slug: str, thread_slug: str, payload: PlotThreadWrite
+    ) -> PlotThreadDetail:
+        try:
+            return entities.update_plot_thread(slug, thread_slug, payload)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+    @app.delete(
+        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+    def delete_plot_thread(slug: str, thread_slug: str) -> None:
+        try:
+            entities.delete_plot_thread(slug, thread_slug)
+        except (CampaignNotFoundError, EntityNotFoundError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=str(exc),
