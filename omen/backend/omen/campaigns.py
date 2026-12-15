@@ -81,13 +81,13 @@ def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
 class CampaignStore:
     def __init__(self, workspace_dir: Path) -> None:
         self._workspace_dir = workspace_dir
-        self._workspace_dir.mkdir(parents=True, exist_ok=True)
 
     def create(self, payload: CampaignCreate) -> CampaignDetail:
         cleaned_name = payload.name.strip()
         if not cleaned_name:
             raise ValueError("Campaign name cannot be blank.")
         slug = slugify(cleaned_name)
+        self._workspace_dir.mkdir(parents=True, exist_ok=True)
         campaign_dir = self._workspace_dir / slug
         if campaign_dir.exists():
             raise CampaignAlreadyExistsError(f"Campaign '{slug}' already exists.")
@@ -130,11 +130,11 @@ class CampaignStore:
         return campaigns
 
     def get(self, slug: str) -> CampaignDetail:
-        # Prevent path traversal
         if "/" in slug or "\\" in slug or slug in (".", ".."):
             raise CampaignNotFoundError(f"Campaign '{slug}' not found.")
-        campaign_md = self._workspace_dir / slug / "campaign.md"
-        if not campaign_md.is_file():
+        workspace_root = self._workspace_dir.resolve()
+        campaign_md = (self._workspace_dir / slug / "campaign.md").resolve()
+        if not campaign_md.is_relative_to(workspace_root) or not campaign_md.is_file():
             raise CampaignNotFoundError(f"Campaign '{slug}' not found.")
         return _parse_campaign_markdown(
             campaign_md.read_text(encoding="utf-8"),
