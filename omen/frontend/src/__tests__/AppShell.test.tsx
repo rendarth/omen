@@ -333,4 +333,63 @@ describe("Rendered App Shell Seam", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(switcherButton).toHaveFocus();
   });
+
+  it("falls back to canonical GLOSSARY.md terminology when System Profile keys are missing or empty", async () => {
+    const partialProfile: api.SystemProfile = {
+      ...GENERIC_PROFILE,
+      id: "partial-custom",
+      name: "Partial Custom",
+      terminology: {
+        npcs: "Dramatis Personae",
+        sessions: "   ",
+        // plot_threads, campaign, rulebooks intentionally omitted
+      },
+    };
+    const partialCampaign: api.CampaignDetail = {
+      ...CAMPAIGN_ASHEN,
+      slug: "partial-vale",
+      name: "Partial Vale",
+      system_profile: "partial-custom",
+    };
+
+    vi.mocked(api.listSystemProfiles).mockResolvedValue([partialProfile]);
+    vi.mocked(api.listCampaigns).mockResolvedValue([
+      {
+        slug: partialCampaign.slug,
+        name: partialCampaign.name,
+        description: partialCampaign.description,
+        system_profile: partialCampaign.system_profile,
+        created_at: partialCampaign.created_at,
+      },
+    ]);
+    vi.mocked(api.getCampaign).mockResolvedValue(partialCampaign);
+    vi.mocked(api.listPlotThreads).mockResolvedValue([]);
+
+    render(<App />);
+
+    await screen.findByRole("heading", { level: 1, name: "Partial Vale" });
+
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    // Custom non-empty term is used
+    expect(
+      within(nav).getByRole("button", { name: /dramatis personae/i })
+    ).toBeInTheDocument();
+    // Empty/whitespace and omitted keys fall back to canonical GLOSSARY.md terms
+    expect(
+      within(nav).getByRole("button", { name: /sessions/i })
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("button", { name: /plot threads/i })
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+    ).toBeInTheDocument();
+
+    const marginRail = screen.getByRole("complementary", {
+      name: /campaign ledger/i,
+    });
+    expect(
+      within(marginRail).getByText("No active plot threads.")
+    ).toBeInTheDocument();
+  });
 });

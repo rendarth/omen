@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -7,6 +8,7 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
+import wave
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -24,6 +26,52 @@ class AudioChunk:
 
 class TTSProvider(Protocol):
     def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk: ...
+
+
+_PIPER_DEFAULT_SAMPLE_RATE = 22050
+
+
+def _pcm16_to_wav(pcm: bytes, *, sample_rate: int = _PIPER_DEFAULT_SAMPLE_RATE) -> bytes:
+    if pcm.startswith(b"RIFF"):
+        return pcm
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(pcm)
+    return buf.getvalue()
+
+
+def _post_json_audio(
+    url: str,
+    payload: dict[str, object],
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: float,
+    default_media_type: str,
+    error_prefix: str,
+    use_response_content_type: bool = False,
+) -> AudioChunk:
+    body = json.dumps(payload).encode("utf-8")
+    req_headers = {"Content-Type": "application/json", **(headers or {})}
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers=req_headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            audio = resp.read()
+            if use_response_content_type:
+                content_type = resp.headers.get("Content-Type", default_media_type)
+                media_type = content_type.split(";")[0].strip() or default_media_type
+            else:
+                media_type = default_media_type
+            return AudioChunk(audio=audio, media_type=media_type)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise TTSProviderError(f"{error_prefix}: {exc}") from exc
 
 
 class LocalTTSProvider:
@@ -77,28 +125,19 @@ class LocalTTSProvider:
             if base_url.rstrip("/").endswith("/audio/speech")
             else f"{base_url.rstrip('/')}/v1/audio/speech"
         )
-        body = json.dumps(
+        return _post_json_audio(
+            endpoint,
             {
                 "model": "kokoro",
                 "input": text,
                 "voice": voice,
                 "response_format": "wav",
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            endpoint,
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
+            },
+            timeout=self._timeout,
+            default_media_type="audio/wav",
+            error_prefix="Local TTS HTTP request failed",
+            use_response_content_type=True,
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                audio = resp.read()
-                content_type = resp.headers.get("Content-Type", "audio/wav")
-                media_type = content_type.split(";")[0].strip() or "audio/wav"
-                return AudioChunk(audio=audio, media_type=media_type)
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise TTSProviderError(f"Local TTS HTTP request failed: {exc}") from exc
 
     def _synthesize_piper(
         self, piper_bin: str, model: str, text: str
@@ -111,7 +150,12 @@ class LocalTTSProvider:
                 check=True,
                 timeout=self._timeout,
             )
-            return AudioChunk(audio=result.stdout, media_type="audio/wav")
+            wav_bytes = _pcm16_to_wav(result.stdout)
+            return AudioChunk(
+                audio=wav_bytes,
+                media_type="audio/wav",
+                sample_rate=_PIPER_DEFAULT_SAMPLE_RATE,
+            )
         except (subprocess.SubprocessError, OSError) as exc:
             raise TTSProviderError(f"Piper TTS synthesis failed: {exc}") from exc
 
@@ -140,28 +184,19 @@ class OpenAITTSProvider:
         if not key:
             raise TTSProviderError("OPENAI_API_KEY is required for OpenAI TTS.")
 
-        body = json.dumps(
+        return _post_json_audio(
+            "https://api.openai.com/v1/audio/speech",
             {
                 "model": self._model,
                 "input": cleaned,
                 "voice": voice_id or self._default_voice,
                 "response_format": "mp3",
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.openai.com/v1/audio/speech",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {key}",
             },
-            method="POST",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=self._timeout,
+            default_media_type="audio/mpeg",
+            error_prefix="OpenAI TTS request failed",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                return AudioChunk(audio=resp.read(), media_type="audio/mpeg")
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise TTSProviderError(f"OpenAI TTS request failed: {exc}") from exc
 
 
 class ElevenLabsTTSProvider:
@@ -189,24 +224,14 @@ class ElevenLabsTTSProvider:
             raise TTSProviderError("ELEVENLABS_API_KEY is required for ElevenLabs TTS.")
 
         target_voice = voice_id or self._default_voice_id
-        body = json.dumps({"text": cleaned, "model_id": self._model_id}).encode(
-            "utf-8"
-        )
-        req = urllib.request.Request(
+        return _post_json_audio(
             f"https://api.elevenlabs.io/v1/text-to-speech/{target_voice}",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg",
-                "xi-api-key": key,
-            },
-            method="POST",
+            {"text": cleaned, "model_id": self._model_id},
+            headers={"Accept": "audio/mpeg", "xi-api-key": key},
+            timeout=self._timeout,
+            default_media_type="audio/mpeg",
+            error_prefix="ElevenLabs TTS request failed",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                return AudioChunk(audio=resp.read(), media_type="audio/mpeg")
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise TTSProviderError(f"ElevenLabs TTS request failed: {exc}") from exc
 
 
 class TTSProviderRegistry:

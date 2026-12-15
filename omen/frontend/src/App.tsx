@@ -57,8 +57,12 @@ export function App() {
   const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [switchingProfile, setSwitchingProfile] = useState(false);
 
+  const switcherContainerRef = useRef<HTMLDivElement | null>(null);
   const switcherButtonRef = useRef<HTMLButtonElement | null>(null);
+  const switcherMenuRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   async function loadCampaignLedger(slug: string) {
     try {
@@ -129,22 +133,93 @@ export function App() {
       if (e.key === "Escape") {
         setSwitcherOpen(false);
         switcherButtonRef.current?.focus();
+        return;
+      }
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "Home" ||
+        e.key === "End"
+      ) {
+        const items = Array.from(
+          switcherMenuRef.current?.querySelectorAll<HTMLElement>(
+            '[role="menuitem"]'
+          ) ?? []
+        );
+        if (items.length === 0) return;
+        e.preventDefault();
+        const currentIndex = items.indexOf(
+          document.activeElement as HTMLElement
+        );
+        if (e.key === "Home") {
+          items[0].focus();
+        } else if (e.key === "End") {
+          items[items.length - 1].focus();
+        } else if (e.key === "ArrowDown") {
+          items[(currentIndex + 1) % items.length].focus();
+        } else {
+          items[
+            currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+          ].focus();
+        }
+      }
+    }
+    function onMouseDown(e: MouseEvent) {
+      if (
+        switcherContainerRef.current &&
+        !switcherContainerRef.current.contains(e.target as Node)
+      ) {
+        setSwitcherOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
   }, [switcherOpen]);
 
   useEffect(() => {
     if (!pendingProfile) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     confirmButtonRef.current?.focus();
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && !switchingProfile) {
         setPendingProfileId(null);
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (
+            document.activeElement === first ||
+            !dialogRef.current.contains(document.activeElement)
+          ) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (
+          document.activeElement === last ||
+          !dialogRef.current.contains(document.activeElement)
+        ) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocusRef.current?.focus();
+    };
   }, [pendingProfile, switchingProfile]);
 
   async function handleConfirmSwitchProfile() {
@@ -261,6 +336,7 @@ export function App() {
       >
         {/* Campaign Switcher Header */}
         <div
+          ref={switcherContainerRef}
           className="relative border-b p-3"
           style={{ borderColor: "var(--border-subtle)" }}
         >
@@ -310,6 +386,7 @@ export function App() {
 
           {switcherOpen && (
             <div
+              ref={switcherMenuRef}
               role="menu"
               aria-label="Campaign switcher"
               className="absolute left-3 right-3 top-[74px] z-20 border p-1.5"
@@ -799,9 +876,35 @@ export function App() {
             >
               System Profile
             </div>
-            <div className="mt-1 text-sm font-medium">
-              {activeProfile?.name ?? activeCampaign.system_profile}
-            </div>
+            {systemProfiles.length > 0 ? (
+              <select
+                aria-label="Quick switch profile"
+                value={activeCampaign.system_profile}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  if (nextId !== activeCampaign.system_profile) {
+                    setPendingProfileId(nextId);
+                  }
+                }}
+                className="mt-1.5 w-full border px-2 py-1 text-xs font-medium outline-none"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                {systemProfiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="mt-1 text-sm font-medium">
+                {activeProfile?.name ?? activeCampaign.system_profile}
+              </div>
+            )}
             {activeProfile?.tone && (
               <p
                 className="mt-1 text-xs leading-relaxed"
@@ -831,7 +934,7 @@ export function App() {
                 className="mt-2 text-xs"
                 style={{ color: "var(--text-muted)" }}
               >
-                No active threads.
+                No active {threadsLabel.toLowerCase()}.
               </p>
             ) : (
               <ul className="mt-2 space-y-1.5">
@@ -911,6 +1014,7 @@ export function App() {
           style={{ backgroundColor: "rgba(0, 0, 0, 0.72)" }}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="switch-profile-dialog-title"

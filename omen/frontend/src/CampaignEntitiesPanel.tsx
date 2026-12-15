@@ -1,5 +1,5 @@
 import { CSSProperties, FormEvent, useEffect, useState } from "react";
-import { Code, FileText, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Code2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   NPCDetail,
   NPCSummary,
@@ -26,6 +26,7 @@ import {
 import { MarkdownProse } from "./MarkdownProse";
 import { NPCDialogueBox } from "./NPCDialogueBox";
 import { SynthesisBox } from "./SynthesisBox";
+import { resolveTerm } from "./terminology";
 
 type EntityTab = "sessions" | "npcs" | "plot-threads";
 
@@ -38,12 +39,6 @@ interface CampaignEntitiesPanelProps {
 const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
 const PLOT_STATUSES = ["active", "dormant", "resolved"];
 const VISIBILITY_OPTIONS = ["public", "dm-only"];
-
-function pluralize(term: string, fallback: string): string {
-  const cleaned = term.trim();
-  if (!cleaned) return fallback;
-  return cleaned.endsWith("s") ? cleaned : `${cleaned}s`;
-}
 
 function optionsWithCurrent(defaults: string[], current: string): string[] {
   const cleaned = current.trim();
@@ -294,23 +289,18 @@ export function CampaignEntitiesPanel({
   terminology,
   controlledTab,
 }: CampaignEntitiesPanelProps) {
-  const sessionSingular = terminology?.session || "Session";
-  const npcSingular = terminology?.npc || "NPC";
-  const plotSingular = terminology?.plot_thread || "Plot Thread";
-
   const labels: Record<EntityTab, { singular: string; plural: string }> = {
     sessions: {
-      singular: sessionSingular,
-      plural: terminology?.sessions || pluralize(sessionSingular, "Sessions"),
+      singular: resolveTerm(terminology, "session"),
+      plural: resolveTerm(terminology, "sessions"),
     },
     npcs: {
-      singular: npcSingular,
-      plural: terminology?.npcs || pluralize(npcSingular, "NPCs"),
+      singular: resolveTerm(terminology, "npc"),
+      plural: resolveTerm(terminology, "npcs"),
     },
     "plot-threads": {
-      singular: plotSingular,
-      plural:
-        terminology?.plot_threads || pluralize(plotSingular, "Plot Threads"),
+      singular: resolveTerm(terminology, "plot_thread"),
+      plural: resolveTerm(terminology, "plot_threads"),
     },
   };
 
@@ -1156,26 +1146,61 @@ export function CampaignEntitiesPanel({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowSource((prev) => !prev)}
-                    className="inline-flex items-center gap-1 border px-2.5 py-1 text-xs"
+                  <div
+                    role="group"
+                    aria-label="Document view mode"
+                    className="inline-flex border p-0.5"
                     style={{
+                      backgroundColor: "var(--bg-surface)",
                       borderColor: "var(--border-subtle)",
-                      backgroundColor: showSource
-                        ? "var(--bg-elevated)"
-                        : "transparent",
-                      color: "var(--text-secondary)",
                       borderRadius: "var(--radius-sm)",
                     }}
                   >
-                    {showSource ? (
-                      <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    ) : (
-                      <Code className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    )}
-                    {showSource ? "Reader" : "Source"}
-                  </button>
+                    <button
+                      type="button"
+                      aria-pressed={!showSource}
+                      onClick={() => setShowSource(false)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
+                      style={{
+                        borderRadius: "var(--radius-sm)",
+                        backgroundColor: !showSource
+                          ? "var(--bg-elevated)"
+                          : "transparent",
+                        color: !showSource
+                          ? "var(--text-primary)"
+                          : "var(--text-muted)",
+                      }}
+                    >
+                      <BookOpen
+                        className="h-3.5 w-3.5"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                      Prose
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showSource}
+                      onClick={() => setShowSource(true)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
+                      style={{
+                        borderRadius: "var(--radius-sm)",
+                        backgroundColor: showSource
+                          ? "var(--bg-elevated)"
+                          : "transparent",
+                        color: showSource
+                          ? "var(--text-primary)"
+                          : "var(--text-muted)",
+                      }}
+                    >
+                      <Code2
+                        className="h-3.5 w-3.5"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                      Source
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={openEditForm}
@@ -1237,12 +1262,13 @@ export function CampaignEntitiesPanel({
 
               {showSource ? (
                 <pre
-                  className="overflow-x-auto whitespace-pre-wrap border p-4 font-mono text-xs leading-relaxed"
+                  className="overflow-x-auto whitespace-pre-wrap border p-4 text-xs leading-relaxed"
                   style={{
                     backgroundColor: "var(--bg-elevated)",
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
                     borderRadius: "var(--radius-sm)",
+                    fontFamily: "var(--font-mono)",
                   }}
                 >
                   {activeDetail.markdown}

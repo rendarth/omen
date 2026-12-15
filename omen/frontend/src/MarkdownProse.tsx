@@ -191,6 +191,57 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
 const SPOILER_BLOCK_RE =
   /(?:<!--\s*dm-only\s*-->([\s\S]*?)<!--\s*\/dm-only\s*-->|:::\s*dm-only\s*\n([\s\S]*?):::|<!--\s*npc:([a-zA-Z0-9_-]+)\s*-->([\s\S]*?)<!--\s*\/npc:\3\s*-->|:::\s*npc:([a-zA-Z0-9_-]+)\s*\n([\s\S]*?):::)/gi;
 
+function SpoilerCallout({
+  variant,
+  ariaLabel,
+  badgeLabel,
+  body,
+  keyPrefix,
+}: {
+  variant: "dm" | "npc";
+  ariaLabel: string;
+  badgeLabel: string;
+  body: string;
+  keyPrefix: string;
+}) {
+  const isDm = variant === "dm";
+  const bgVar = isDm ? "var(--spoiler-dm-bg)" : "var(--spoiler-npc-bg)";
+  const borderVar = isDm
+    ? "var(--spoiler-dm-border)"
+    : "var(--spoiler-npc-border)";
+  const Icon = isDm ? Lock : Eye;
+
+  return (
+    <aside
+      aria-label={ariaLabel}
+      className="my-4 border-l-2 px-4 py-3"
+      style={{
+        backgroundColor: bgVar,
+        borderColor: borderVar,
+        borderRadius: "var(--radius-sm)",
+      }}
+    >
+      <div className="mb-2 flex items-center gap-1.5">
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider"
+          style={{
+            border: `1px solid ${borderVar}`,
+            color: "var(--text-primary)",
+            borderRadius: "var(--radius-sm)",
+            fontFamily: "var(--font-mono)",
+          }}
+        >
+          <Icon className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+          {badgeLabel}
+        </span>
+      </div>
+      <div className="space-y-2">
+        {renderStandardBlocks(body.trim(), keyPrefix)}
+      </div>
+    </aside>
+  );
+}
+
 export function MarkdownProse({ content }: { content: string }) {
   const cleaned = stripFrontmatter(content);
   const segments: ReactNode[] = [];
@@ -210,66 +261,28 @@ export function MarkdownProse({ content }: { content: string }) {
     const npcBody = match[4] ?? match[6];
 
     if (dmBody !== undefined) {
+      const idx = blockIndex++;
       segments.push(
-        <aside
-          key={`dm-${blockIndex++}`}
-          aria-label="DM Only Spoiler Gate"
-          className="my-4 border-l-2 px-4 py-3"
-          style={{
-            backgroundColor: "var(--spoiler-dm-bg)",
-            borderColor: "var(--spoiler-dm-border)",
-            borderRadius: "var(--radius-sm)",
-          }}
-        >
-          <div className="mb-2 flex items-center gap-1.5">
-            <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider"
-              style={{
-                border: "1px solid var(--spoiler-dm-border)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              <Lock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-              DM Only
-            </span>
-          </div>
-          <div className="space-y-2">
-            {renderStandardBlocks(dmBody.trim(), `dm-inner-${blockIndex}`)}
-          </div>
-        </aside>
+        <SpoilerCallout
+          key={`dm-${idx}`}
+          variant="dm"
+          ariaLabel="DM Only Spoiler Gate"
+          badgeLabel="DM Only"
+          body={dmBody}
+          keyPrefix={`dm-inner-${idx}`}
+        />
       );
     } else if (npcId && npcBody !== undefined) {
+      const idx = blockIndex++;
       segments.push(
-        <aside
-          key={`npc-${blockIndex++}`}
-          aria-label={`NPC Visible Spoiler Gate: ${npcId}`}
-          className="my-4 border-l-2 px-4 py-3"
-          style={{
-            backgroundColor: "var(--spoiler-npc-bg)",
-            borderColor: "var(--spoiler-npc-border)",
-            borderRadius: "var(--radius-sm)",
-          }}
-        >
-          <div className="mb-2 flex items-center gap-1.5">
-            <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider"
-              style={{
-                border: "1px solid var(--spoiler-npc-border)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              <Eye className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-              npc:{npcId}
-            </span>
-          </div>
-          <div className="space-y-2">
-            {renderStandardBlocks(npcBody.trim(), `npc-inner-${blockIndex}`)}
-          </div>
-        </aside>
+        <SpoilerCallout
+          key={`npc-${idx}`}
+          variant="npc"
+          ariaLabel={`NPC Visible Spoiler Gate: ${npcId}`}
+          badgeLabel={`npc:${npcId}`}
+          body={npcBody}
+          keyPrefix={`npc-inner-${idx}`}
+        />
       );
     }
 
