@@ -9,7 +9,17 @@ from omen.campaigns import (
     CampaignNotFoundError,
     CampaignStore,
 )
-from omen.models import CampaignCreate, CampaignDetail, CampaignSummary
+from omen.models import (
+    CampaignCreate,
+    CampaignDetail,
+    CampaignSummary,
+    SystemProfile,
+    SystemProfileSwitchRequest,
+)
+from omen.system_profiles import (
+    SystemProfileNotFoundError,
+    SystemProfileRegistry,
+)
 
 
 def create_app(workspace_dir: Path | None = None) -> FastAPI:
@@ -19,6 +29,7 @@ def create_app(workspace_dir: Path | None = None) -> FastAPI:
         else Path(os.environ.get("OMEN_WORKSPACE_DIR", "./workspace"))
     )
     store = CampaignStore(resolved_workspace)
+    profiles = SystemProfileRegistry()
 
     app = FastAPI(title="Omen", version="0.1.0")
     app.add_middleware(
@@ -32,6 +43,20 @@ def create_app(workspace_dir: Path | None = None) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/system-profiles", response_model=list[SystemProfile])
+    def list_system_profiles() -> list[SystemProfile]:
+        return profiles.list_all()
+
+    @app.get("/api/system-profiles/{profile_id}", response_model=SystemProfile)
+    def get_system_profile(profile_id: str) -> SystemProfile:
+        try:
+            return profiles.get(profile_id)
+        except SystemProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
 
     @app.get("/api/campaigns", response_model=list[CampaignSummary])
     def list_campaigns() -> list[CampaignSummary]:
@@ -61,6 +86,27 @@ def create_app(workspace_dir: Path | None = None) -> FastAPI:
         try:
             return store.get(slug)
         except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.patch(
+        "/api/campaigns/{slug}/system-profile",
+        response_model=CampaignDetail,
+    )
+    def switch_campaign_system_profile(
+        slug: str, payload: SystemProfileSwitchRequest
+    ) -> CampaignDetail:
+        if not payload.confirmed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Explicit confirmation is required to switch a Campaign's System Profile.",
+            )
+        try:
+            profiles.get(payload.system_profile)
+            return store.switch_system_profile(slug, payload.system_profile)
+        except (SystemProfileNotFoundError, CampaignNotFoundError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=str(exc),

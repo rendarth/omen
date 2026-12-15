@@ -16,3 +16,19 @@ class CampaignSummary(BaseModel):
 
 class CampaignDetail(CampaignSummary):
     markdown: str
+
+
+class SystemProfile(BaseModel):
+    id: str
+    name: str
+    description: str
+    tone: str
+    terminology: dict[str, str]
+    templates: dict[str, str]
+    theme_overrides: dict[str, str] = Field(default_factory=dict)
+    resolved_theme: dict[str, str] = Field(default_factory=dict)
+
+
+class SystemProfileSwitchRequest(BaseModel):
+    system_profile: str = Field(..., min_length=1)
+    confirmed: bool = False

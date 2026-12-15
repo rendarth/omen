@@ -2,13 +2,18 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   CampaignDetail,
   CampaignSummary,
+  SystemProfile,
   createCampaign,
   getCampaign,
   listCampaigns,
+  listSystemProfiles,
+  switchCampaignSystemProfile,
 } from "./api";
+import { applyTheme, resetTheme } from "./theme";
 
 export function App() {
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
+  const [systemProfiles, setSystemProfiles] = useState<SystemProfile[]>([]);
   const [activeCampaign, setActiveCampaign] = useState<CampaignDetail | null>(
     null
   );
@@ -18,6 +23,8 @@ export function App() {
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
+  const [switchingProfile, setSwitchingProfile] = useState(false);
 
   async function refreshCampaigns(selectSlug?: string) {
     setLoadingList(true);
@@ -37,7 +44,58 @@ export function App() {
 
   useEffect(() => {
     void refreshCampaigns();
+    void listSystemProfiles()
+      .then(setSystemProfiles)
+      .catch((err) => {
+        setError(
+          err instanceof Error ? err.message : "Failed to load system profiles"
+        );
+      });
   }, []);
+
+  const activeProfile = activeCampaign
+    ? systemProfiles.find((p) => p.id === activeCampaign.system_profile) ?? null
+    : null;
+
+  const pendingProfile = pendingProfileId
+    ? systemProfiles.find((p) => p.id === pendingProfileId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (activeProfile) {
+      applyTheme(activeProfile.resolved_theme);
+    } else {
+      resetTheme();
+    }
+  }, [activeProfile]);
+
+  async function handleConfirmSwitchProfile() {
+    if (!activeCampaign || !pendingProfileId) return;
+    setError(null);
+    setSwitchingProfile(true);
+    try {
+      const updated = await switchCampaignSystemProfile(
+        activeCampaign.slug,
+        pendingProfileId,
+        true
+      );
+      setActiveCampaign(updated);
+      setCampaigns((prev) =>
+        prev.map((c) =>
+          c.slug === updated.slug
+            ? { ...c, system_profile: updated.system_profile }
+            : c
+        )
+      );
+      setPendingProfileId(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to switch System Profile"
+      );
+    } finally {
+      setSwitchingProfile(false);
+    }
+  }
 
   async function handleSelectCampaign(slug: string) {
     setError(null);
@@ -272,16 +330,55 @@ export function App() {
                   Slug: {activeCampaign.slug}
                 </p>
               </div>
-              <span
-                className="rounded-full px-3 py-1 text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--accent-subtle)",
-                  color: "var(--accent-hover)",
-                  border: "1px solid var(--accent-primary)",
-                }}
-              >
-                System Profile: {activeCampaign.system_profile}
-              </span>
+              <div className="flex flex-col items-end gap-1.5">
+                <label
+                  htmlFor="system-profile-select"
+                  className="text-xs font-medium uppercase tracking-wider"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  System Profile
+                </label>
+                <select
+                  id="system-profile-select"
+                  value={activeCampaign.system_profile}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    if (nextId !== activeCampaign.system_profile) {
+                      setPendingProfileId(nextId);
+                    }
+                  }}
+                  className="rounded-md border px-3 py-1.5 text-xs font-medium outline-none"
+                  style={{
+                    backgroundColor: "var(--accent-subtle)",
+                    color: "var(--accent-hover)",
+                    borderColor: "var(--accent-primary)",
+                  }}
+                >
+                  {systemProfiles.length > 0 ? (
+                    systemProfiles.map((profile) => (
+                      <option
+                        key={profile.id}
+                        value={profile.id}
+                        style={{
+                          backgroundColor: "var(--bg-surface)",
+                          color: "var(--text-primary)",
+                        }}
+                      >
+                        {profile.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={activeCampaign.system_profile}>
+                      {activeCampaign.system_profile}
+                    </option>
+                  )}
+                </select>
+                {activeProfile && (
+                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    {activeProfile.tone}
+                  </p>
+                )}
+              </div>
             </header>
 
             <section
@@ -360,6 +457,86 @@ export function App() {
           </div>
         )}
       </main>
+
+      {/* Confirmed System Profile Switch Dialog */}
+      {activeCampaign && pendingProfile && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="switch-profile-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.72)" }}
+        >
+          <div
+            className="w-full max-w-md rounded-lg border p-6 shadow-xl"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <h3 id="switch-profile-title" className="text-lg font-semibold">
+              Are you sure you want to switch System Profile?
+            </h3>
+            <p
+              className="mt-2 text-sm leading-relaxed"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              You are about to switch{" "}
+              <strong style={{ color: "var(--text-primary)" }}>
+                {activeCampaign.name}
+              </strong>{" "}
+              from{" "}
+              <strong style={{ color: "var(--text-primary)" }}>
+                {activeProfile?.name ?? activeCampaign.system_profile}
+              </strong>{" "}
+              to{" "}
+              <strong style={{ color: "var(--accent-hover)" }}>
+                {pendingProfile.name}
+              </strong>
+              .
+            </p>
+            <p
+              className="mt-3 rounded-md border px-3 py-2 text-xs leading-relaxed"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              All existing Campaign Markdown files (Sessions, NPCs, Plot
+              Threads) will be preserved untouched. Templates, terminology, and
+              UI theming will update going forward.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={switchingProfile}
+                onClick={() => setPendingProfileId(null)}
+                className="rounded-md border px-4 py-2 text-sm"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={switchingProfile}
+                onClick={() => void handleConfirmSwitchProfile()}
+                className="rounded-md px-4 py-2 text-sm font-medium"
+                style={{
+                  backgroundColor: "var(--accent-primary)",
+                  color: "#0d0f14",
+                  opacity: switchingProfile ? 0.6 : 1,
+                }}
+              >
+                {switchingProfile ? "Switching..." : "Yes, Switch Profile"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

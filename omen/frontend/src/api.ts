@@ -15,6 +15,17 @@ export interface CampaignCreateInput {
   description: string;
 }
 
+export interface SystemProfile {
+  id: string;
+  name: string;
+  description: string;
+  tone: string;
+  terminology: Record<string, string>;
+  templates: Record<string, string>;
+  theme_overrides: Record<string, string>;
+  resolved_theme: Record<string, string>;
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -49,5 +60,29 @@ export async function createCampaign(
 
 export async function getCampaign(slug: string): Promise<CampaignDetail> {
   const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`);
+  return handleResponse<CampaignDetail>(res);
+}
+
+export async function listSystemProfiles(): Promise<SystemProfile[]> {
+  const res = await fetch("/api/system-profiles");
+  return handleResponse<SystemProfile[]>(res);
+}
+
+export async function switchCampaignSystemProfile(
+  slug: string,
+  systemProfile: string,
+  confirmed: boolean
+): Promise<CampaignDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(slug)}/system-profile`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_profile: systemProfile,
+        confirmed,
+      }),
+    }
+  );
   return handleResponse<CampaignDetail>(res);
 }

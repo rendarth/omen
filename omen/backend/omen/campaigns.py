@@ -129,14 +129,37 @@ class CampaignStore:
                 )
         return campaigns
 
-    def get(self, slug: str) -> CampaignDetail:
+    def _resolve_campaign_md(self, slug: str) -> Path:
         if "/" in slug or "\\" in slug or slug in (".", ".."):
             raise CampaignNotFoundError(f"Campaign '{slug}' not found.")
         workspace_root = self._workspace_dir.resolve()
         campaign_md = (self._workspace_dir / slug / "campaign.md").resolve()
         if not campaign_md.is_relative_to(workspace_root) or not campaign_md.is_file():
             raise CampaignNotFoundError(f"Campaign '{slug}' not found.")
+        return campaign_md
+
+    def get(self, slug: str) -> CampaignDetail:
+        campaign_md = self._resolve_campaign_md(slug)
         return _parse_campaign_markdown(
             campaign_md.read_text(encoding="utf-8"),
             fallback_slug=slug,
         )
+
+    def switch_system_profile(self, slug: str, system_profile: str) -> CampaignDetail:
+        campaign_md = self._resolve_campaign_md(slug)
+        raw = campaign_md.read_text(encoding="utf-8")
+        meta: dict[str, object] = {}
+        body = raw
+        if raw.startswith("---\n"):
+            parts = raw.split("---", 2)
+            if len(parts) == 3:
+                loaded = yaml.safe_load(parts[1])
+                if isinstance(loaded, dict):
+                    meta = loaded
+                body = parts[2].lstrip("\n")
+
+        meta["system_profile"] = system_profile
+        frontmatter = yaml.safe_dump(meta, sort_keys=False).strip()
+        updated_raw = f"---\n{frontmatter}\n---\n\n{body}"
+        campaign_md.write_text(updated_raw, encoding="utf-8")
+        return _parse_campaign_markdown(updated_raw, fallback_slug=slug)
