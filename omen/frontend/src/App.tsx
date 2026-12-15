@@ -10,6 +10,7 @@ import {
   switchCampaignSystemProfile,
 } from "./api";
 import { applyTheme, resetTheme } from "./theme";
+import { RulebookPanel } from "./RulebookPanel";
 
 export function App() {
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
@@ -441,6 +442,11 @@ export function App() {
                 </div>
               ))}
             </div>
+
+            <RulebookPanel
+              profileId={activeCampaign.system_profile}
+              profileName={activeProfile?.name ?? activeCampaign.system_profile}
+            />
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center py-24 text-center">

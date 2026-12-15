@@ -32,3 +32,21 @@ class SystemProfile(BaseModel):
 class SystemProfileSwitchRequest(BaseModel):
     system_profile: str = Field(..., min_length=1)
     confirmed: bool = False
+
+
+class RulebookSummary(BaseModel):
+    id: str
+    system_profile: str
+    filename: str
+    content_type: str
+    chunk_count: int
+    created_at: str
+
+
+class RulebookSearchResult(BaseModel):
+    rulebook_id: str
+    filename: str
+    page: int | None
+    chunk_index: int
+    content: str
+    score: float

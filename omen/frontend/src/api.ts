@@ -26,6 +26,24 @@ export interface SystemProfile {
   resolved_theme: Record<string, string>;
 }
 
+export interface RulebookSummary {
+  id: string;
+  system_profile: string;
+  filename: string;
+  content_type: string;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface RulebookSearchResult {
+  rulebook_id: string;
+  filename: string;
+  page: number | null;
+  chunk_index: number;
+  content: string;
+  score: number;
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -85,4 +103,54 @@ export async function switchCampaignSystemProfile(
     }
   );
   return handleResponse<CampaignDetail>(res);
+}
+
+export async function listRulebooks(
+  profileId: string
+): Promise<RulebookSummary[]> {
+  const res = await fetch(
+    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks`
+  );
+  return handleResponse<RulebookSummary[]>(res);
+}
+
+export async function uploadRulebook(
+  profileId: string,
+  file: File
+): Promise<RulebookSummary> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(
+    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks`,
+    {
+      method: "POST",
+      body: form,
+    }
+  );
+  return handleResponse<RulebookSummary>(res);
+}
+
+export async function deleteRulebook(
+  profileId: string,
+  rulebookId: string
+): Promise<void> {
+  const res = await fetch(
+    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/${encodeURIComponent(rulebookId)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    await handleResponse<void>(res);
+  }
+}
+
+export async function searchRulebooks(
+  profileId: string,
+  query: string,
+  limit = 8
+): Promise<RulebookSearchResult[]> {
+  const params = new URLSearchParams({ q: query, limit: String(limit) });
+  const res = await fetch(
+    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/search?${params.toString()}`
+  );
+  return handleResponse<RulebookSearchResult[]>(res);
 }
