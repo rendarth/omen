@@ -47,7 +47,7 @@ def _render_campaign_markdown(
     return f"---\n{frontmatter}\n---\n\n{body}"
 
 
-def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
+def _split_frontmatter(raw: str) -> tuple[dict[str, object], str]:
     meta: dict[str, object] = {}
     body = raw
     if raw.startswith("---\n"):
@@ -57,6 +57,11 @@ def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
             if isinstance(loaded, dict):
                 meta = loaded
             body = parts[2].lstrip("\n")
+    return meta, body
+
+
+def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
+    meta, body = _split_frontmatter(raw)
 
     slug = str(meta.get("slug") or fallback_slug)
     name = str(meta.get("name") or slug)
@@ -148,15 +153,7 @@ class CampaignStore:
     def switch_system_profile(self, slug: str, system_profile: str) -> CampaignDetail:
         campaign_md = self._resolve_campaign_md(slug)
         raw = campaign_md.read_text(encoding="utf-8")
-        meta: dict[str, object] = {}
-        body = raw
-        if raw.startswith("---\n"):
-            parts = raw.split("---", 2)
-            if len(parts) == 3:
-                loaded = yaml.safe_load(parts[1])
-                if isinstance(loaded, dict):
-                    meta = loaded
-                body = parts[2].lstrip("\n")
+        meta, body = _split_frontmatter(raw)
 
         meta["system_profile"] = system_profile
         frontmatter = yaml.safe_dump(meta, sort_keys=False).strip()

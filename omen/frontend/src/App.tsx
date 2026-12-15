@@ -402,17 +402,23 @@ export function App() {
             <div className="grid gap-4 md:grid-cols-3">
               {[
                 {
-                  title: "Sessions",
+                  title: activeProfile?.terminology.session
+                    ? `${activeProfile.terminology.session}s`
+                    : "Sessions",
                   path: `${activeCampaign.slug}/sessions/`,
                   desc: "Pre-session prep, live play logs, and recaps.",
                 },
                 {
-                  title: "NPCs",
+                  title: activeProfile?.terminology.npc
+                    ? `${activeProfile.terminology.npc}s`
+                    : "NPCs",
                   path: `${activeCampaign.slug}/npcs/`,
                   desc: "Voice profiles, relationships, and Spoiler Gate notes.",
                 },
                 {
-                  title: "Plot Threads",
+                  title: activeProfile?.terminology.plot_thread
+                    ? `${activeProfile.terminology.plot_thread}s`
+                    : "Plot Threads",
                   path: `${activeCampaign.slug}/plot-threads/`,
                   desc: "Active tensions and possible future developments.",
                 },

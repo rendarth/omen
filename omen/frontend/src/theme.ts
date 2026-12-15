@@ -1,32 +1,25 @@
-const THEME_TOKENS = [
-  "--bg-canvas",
-  "--bg-surface",
-  "--bg-elevated",
-  "--border-subtle",
-  "--text-primary",
-  "--text-secondary",
-  "--text-muted",
-  "--accent-primary",
-  "--accent-hover",
-  "--accent-subtle",
-  "--danger",
-] as const;
+const appliedTokens = new Set<string>();
 
 export function applyTheme(resolvedTheme: Record<string, string>): void {
   const root = document.documentElement;
-  for (const token of THEME_TOKENS) {
-    const value = resolvedTheme[token];
-    if (value) {
-      root.style.setProperty(token, value);
-    } else {
+  for (const token of appliedTokens) {
+    if (!(token in resolvedTheme)) {
       root.style.removeProperty(token);
+      appliedTokens.delete(token);
+    }
+  }
+  for (const [token, value] of Object.entries(resolvedTheme)) {
+    if (token.startsWith("--") && value) {
+      root.style.setProperty(token, value);
+      appliedTokens.add(token);
     }
   }
 }
 
 export function resetTheme(): void {
   const root = document.documentElement;
-  for (const token of THEME_TOKENS) {
+  for (const token of appliedTokens) {
     root.style.removeProperty(token);
   }
+  appliedTokens.clear();
 }
