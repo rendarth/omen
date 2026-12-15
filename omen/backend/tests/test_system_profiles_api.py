@@ -17,14 +17,22 @@ def test_list_system_profiles_returns_builtin_profiles_with_resolved_themes(
     by_id = {p["id"]: p for p in profiles}
     generic = by_id["generic"]
     assert generic["theme_overrides"] == {}
-    assert generic["resolved_theme"]["--bg-canvas"] == "#0d0f14"
-    assert generic["resolved_theme"]["--accent-primary"] == "#d97706"
+    assert generic["resolved_theme"]["--bg-canvas"] == "#111110"
+    assert generic["resolved_theme"]["--accent-primary"] == "#c98a3a"
+    assert generic["resolved_theme"]["--radius-md"] == "4px"
+    assert "--font-display" in generic["resolved_theme"]
+    assert "--spoiler-dm-border" in generic["resolved_theme"]
+    assert "--spoiler-npc-border" in generic["resolved_theme"]
 
     mork_borg = by_id["mork-borg"]
     assert mork_borg["theme_overrides"] != {}
     assert mork_borg["resolved_theme"]["--accent-primary"] == mork_borg["theme_overrides"]["--accent-primary"]
-    # Falls back to base theme for tokens not overridden
-    assert mork_borg["resolved_theme"]["--danger"] == "#ef4444"
+    assert mork_borg["resolved_theme"]["--radius-sm"] == "0px"
+    assert mork_borg["resolved_theme"]["--radius-md"] == "0px"
+
+    dnd5e = by_id["dnd5e"]
+    # Falls back to base theme for tokens not overridden (e.g. --font-display)
+    assert dnd5e["resolved_theme"]["--font-display"] == generic["resolved_theme"]["--font-display"]
 
 
 def test_get_system_profile_by_id_and_404_for_unknown(client: TestClient) -> None:
