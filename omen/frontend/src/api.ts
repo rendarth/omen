@@ -330,6 +330,22 @@ export interface DialogueTurn {
   content: string;
 }
 
+export interface DialogueAudioChunk {
+  seq: number;
+  text: string;
+  media_type: string;
+  data_base64: string;
+  provider: string;
+  voice_id: string;
+}
+
+export interface StreamNPCDialogueOptions {
+  streamAudio?: boolean;
+  signal?: AbortSignal;
+  onAudioChunk?: (chunk: DialogueAudioChunk) => void;
+  onAudioError?: (message: string) => void;
+}
+
 export interface SynthesisResponse {
   target: string;
   model: string;
@@ -341,14 +357,20 @@ export async function streamNPCDialogue(
   npcSlug: string,
   prompt: string,
   history: DialogueTurn[],
-  onToken: (token: string) => void
+  onToken: (token: string) => void,
+  options?: StreamNPCDialogueOptions
 ): Promise<string> {
   const res = await fetch(
     `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/${encodeURIComponent(npcSlug)}/dialogue`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, history }),
+      body: JSON.stringify({
+        prompt,
+        history,
+        stream_audio: Boolean(options?.streamAudio),
+      }),
+      signal: options?.signal,
     }
   );
   if (!res.ok || !res.body) {
@@ -379,6 +401,8 @@ export async function streamNPCDialogue(
       if (!line) continue;
       const payload = JSON.parse(line.slice(6)) as {
         token?: string;
+        audio?: DialogueAudioChunk;
+        audio_error?: string;
         done?: boolean;
         model?: string;
         error?: string;
@@ -388,6 +412,12 @@ export async function streamNPCDialogue(
       }
       if (payload.token) {
         onToken(payload.token);
+      }
+      if (payload.audio) {
+        options?.onAudioChunk?.(payload.audio);
+      }
+      if (payload.audio_error) {
+        options?.onAudioError?.(payload.audio_error);
       }
       if (payload.model) {
         model = payload.model;

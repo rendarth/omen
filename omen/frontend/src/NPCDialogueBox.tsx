@@ -1,12 +1,26 @@
-import { FormEvent, useEffect, useState } from "react";
-import { Eye, Send } from "lucide-react";
-import { DialogueTurn, streamNPCDialogue } from "./api";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Eye, Send, Square, Volume2, VolumeX } from "lucide-react";
+import {
+  DialogueAudioChunk,
+  DialogueTurn,
+  streamNPCDialogue,
+} from "./api";
 import { MarkdownProse } from "./MarkdownProse";
 
 interface NPCDialogueBoxProps {
   campaignSlug: string;
   npcSlug: string;
   npcName: string;
+}
+
+function base64ToBlobUrl(base64: string, mediaType: string): string {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mediaType });
+  return URL.createObjectURL(blob);
 }
 
 export function NPCDialogueBox({
@@ -17,22 +31,123 @@ export function NPCDialogueBox({
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [modelUsed, setModelUsed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeUrlRef = useRef<string | null>(null);
+  const pendingChunksRef = useRef<Map<number, DialogueAudioChunk>>(new Map());
+  const nextSeqRef = useRef<number>(0);
+  const playingRef = useRef<boolean>(false);
+
+  const cleanupCurrentAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    if (activeUrlRef.current) {
+      URL.revokeObjectURL(activeUrlRef.current);
+      activeUrlRef.current = null;
+    }
+  }, []);
+
+  const stopPlayback = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    cleanupCurrentAudio();
+    pendingChunksRef.current.clear();
+    nextSeqRef.current = 0;
+    playingRef.current = false;
+    setIsPlayingAudio(false);
+    setStreaming(false);
+  }, [cleanupCurrentAudio]);
+
+  const playNextChunk = useCallback(() => {
+    if (playingRef.current) return;
+    const nextChunk = pendingChunksRef.current.get(nextSeqRef.current);
+    if (!nextChunk) {
+      setIsPlayingAudio(false);
+      return;
+    }
+    pendingChunksRef.current.delete(nextSeqRef.current);
+    nextSeqRef.current += 1;
+
+    try {
+      const url = base64ToBlobUrl(nextChunk.data_base64, nextChunk.media_type);
+      activeUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      playingRef.current = true;
+      setIsPlayingAudio(true);
+
+      const finishAndAdvance = () => {
+        cleanupCurrentAudio();
+        playingRef.current = false;
+        playNextChunk();
+      };
+
+      audio.onended = finishAndAdvance;
+      audio.onerror = () => {
+        setAudioError("Audio playback failed for a synthesized sentence.");
+        finishAndAdvance();
+      };
+      void audio.play().catch((err: unknown) => {
+        setAudioError(
+          err instanceof Error
+            ? `Audio playback blocked: ${err.message}`
+            : "Audio playback was blocked by the browser."
+        );
+        finishAndAdvance();
+      });
+    } catch (err) {
+      setAudioError(
+        err instanceof Error ? err.message : "Failed to decode audio chunk."
+      );
+      playingRef.current = false;
+      playNextChunk();
+    }
+  }, [cleanupCurrentAudio]);
+
+  const enqueueAudioChunk = useCallback(
+    (chunk: DialogueAudioChunk) => {
+      pendingChunksRef.current.set(chunk.seq, chunk);
+      playNextChunk();
+    },
+    [playNextChunk]
+  );
 
   useEffect(() => {
+    stopPlayback();
     setTurns([]);
     setPrompt("");
     setModelUsed(null);
     setError(null);
-  }, [campaignSlug, npcSlug]);
+    setAudioError(null);
+  }, [campaignSlug, npcSlug, stopPlayback]);
+
+  useEffect(() => {
+    return () => {
+      stopPlayback();
+    };
+  }, [stopPlayback]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = prompt.trim();
     if (!trimmed || streaming) return;
 
+    stopPlayback();
     setError(null);
+    setAudioError(null);
     setPrompt("");
     const historySnapshot = [...turns];
     setTurns((prev) => [
@@ -41,6 +156,9 @@ export function NPCDialogueBox({
       { role: "assistant", content: "" },
     ]);
     setStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const model = await streamNPCDialogue(
@@ -59,12 +177,27 @@ export function NPCDialogueBox({
             };
             return next;
           });
+        },
+        {
+          streamAudio: voiceEnabled,
+          signal: controller.signal,
+          onAudioChunk: enqueueAudioChunk,
+          onAudioError: (msg) => setAudioError(msg),
         }
       );
       if (model) setModelUsed(model);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to stream NPC dialogue.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        // DM interrupted playback; no error banner needed.
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Failed to stream NPC dialogue."
+        );
+      }
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setStreaming(false);
     }
   }
@@ -98,14 +231,63 @@ export function NPCDialogueBox({
             npc:{npcSlug}
           </span>
         </div>
-        {modelUsed && (
-          <span
-            className="font-mono text-[11px]"
-            style={{ color: "var(--text-muted)" }}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setVoiceEnabled((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 border px-2 py-1 text-xs font-medium"
+            style={{
+              borderColor: voiceEnabled
+                ? "var(--accent-primary)"
+                : "var(--border-subtle)",
+              backgroundColor: voiceEnabled
+                ? "var(--accent-subtle)"
+                : "var(--bg-surface)",
+              color: voiceEnabled
+                ? "var(--text-primary)"
+                : "var(--text-muted)",
+              borderRadius: "var(--radius-sm)",
+            }}
+            aria-pressed={voiceEnabled}
+            title={
+              voiceEnabled
+                ? "Disable live NPC voice audio"
+                : "Enable live NPC voice audio"
+            }
           >
-            {modelUsed}
-          </span>
-        )}
+            {voiceEnabled ? (
+              <Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            {voiceEnabled ? "Voice On" : "Voice Off"}
+          </button>
+          {(streaming || isPlayingAudio) && (
+            <button
+              type="button"
+              onClick={stopPlayback}
+              className="inline-flex items-center gap-1.5 border px-2 py-1 text-xs font-medium"
+              style={{
+                borderColor: "var(--danger)",
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--danger)",
+                borderRadius: "var(--radius-sm)",
+              }}
+              title="Stop streaming and interrupt audio playback"
+            >
+              <Square className="h-3 w-3" strokeWidth={1.5} />
+              Stop
+            </button>
+          )}
+          {modelUsed && (
+            <span
+              className="font-mono text-[11px]"
+              style={{ color: "var(--text-muted)" }}
+            >
+              {modelUsed}
+            </span>
+          )}
+        </div>
       </div>
 
       {turns.length > 0 && (
@@ -138,6 +320,11 @@ export function NPCDialogueBox({
       {error && (
         <p className="mb-2 text-xs" style={{ color: "var(--danger)" }}>
           {error}
+        </p>
+      )}
+      {audioError && (
+        <p className="mb-2 text-xs" style={{ color: "var(--text-muted)" }}>
+          TTS: {audioError}
         </p>
       )}
 

@@ -1,0 +1,302 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class TTSProviderError(RuntimeError):
+    """Raised when a TTS provider cannot synthesize audio."""
+
+
+@dataclass(frozen=True)
+class AudioChunk:
+    audio: bytes
+    media_type: str = "audio/wav"
+    sample_rate: int | None = None
+
+
+class TTSProvider(Protocol):
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk: ...
+
+
+class LocalTTSProvider:
+    """Fast local TTS adapter supporting Kokoro/Piper HTTP endpoints or Piper CLI.
+
+    Resolution order:
+    1. ``OMEN_LOCAL_TTS_URL`` (e.g. Kokoro-FastAPI or local OpenAI-compatible
+       ``/v1/audio/speech`` endpoint).
+    2. ``piper`` CLI binary on ``PATH`` (uses ``voice_id`` or ``OMEN_PIPER_MODEL``).
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str | None = None,
+        piper_model: str | None = None,
+        default_voice: str = "af_heart",
+        timeout: float = 30.0,
+    ) -> None:
+        self._base_url = base_url
+        self._piper_model = piper_model
+        self._default_voice = default_voice
+        self._timeout = timeout
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        cleaned = text.strip()
+        if not cleaned:
+            return AudioChunk(audio=b"", media_type="audio/wav")
+
+        url = self._base_url or os.environ.get("OMEN_LOCAL_TTS_URL", "").strip()
+        if url:
+            return self._synthesize_http(url, cleaned, voice_id or self._default_voice)
+
+        piper_bin = shutil.which("piper")
+        model = (
+            voice_id
+            or self._piper_model
+            or os.environ.get("OMEN_PIPER_MODEL", "").strip()
+        )
+        if piper_bin and model:
+            return self._synthesize_piper(piper_bin, model, cleaned)
+
+        raise TTSProviderError(
+            "Local TTS is not configured. Set OMEN_LOCAL_TTS_URL (e.g. Kokoro-FastAPI) "
+            "or install piper with OMEN_PIPER_MODEL."
+        )
+
+    def _synthesize_http(self, base_url: str, text: str, voice: str) -> AudioChunk:
+        endpoint = (
+            base_url
+            if base_url.rstrip("/").endswith("/audio/speech")
+            else f"{base_url.rstrip('/')}/v1/audio/speech"
+        )
+        body = json.dumps(
+            {
+                "model": "kokoro",
+                "input": text,
+                "voice": voice,
+                "response_format": "wav",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                audio = resp.read()
+                content_type = resp.headers.get("Content-Type", "audio/wav")
+                media_type = content_type.split(";")[0].strip() or "audio/wav"
+                return AudioChunk(audio=audio, media_type=media_type)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TTSProviderError(f"Local TTS HTTP request failed: {exc}") from exc
+
+    def _synthesize_piper(
+        self, piper_bin: str, model: str, text: str
+    ) -> AudioChunk:
+        try:
+            result = subprocess.run(
+                [piper_bin, "--model", model, "--output_raw"],
+                input=text.encode("utf-8"),
+                capture_output=True,
+                check=True,
+                timeout=self._timeout,
+            )
+            return AudioChunk(audio=result.stdout, media_type="audio/wav")
+        except (subprocess.SubprocessError, OSError) as exc:
+            raise TTSProviderError(f"Piper TTS synthesis failed: {exc}") from exc
+
+
+class OpenAITTSProvider:
+    """Optional cloud TTS adapter for OpenAI /v1/audio/speech."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str = "gpt-4o-mini-tts",
+        default_voice: str = "alloy",
+        timeout: float = 30.0,
+    ) -> None:
+        self._api_key = api_key
+        self._model = model
+        self._default_voice = default_voice
+        self._timeout = timeout
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        cleaned = text.strip()
+        if not cleaned:
+            return AudioChunk(audio=b"", media_type="audio/mpeg")
+        key = self._api_key or os.environ.get("OPENAI_API_KEY", "").strip()
+        if not key:
+            raise TTSProviderError("OPENAI_API_KEY is required for OpenAI TTS.")
+
+        body = json.dumps(
+            {
+                "model": self._model,
+                "input": cleaned,
+                "voice": voice_id or self._default_voice,
+                "response_format": "mp3",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.openai.com/v1/audio/speech",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {key}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                return AudioChunk(audio=resp.read(), media_type="audio/mpeg")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TTSProviderError(f"OpenAI TTS request failed: {exc}") from exc
+
+
+class ElevenLabsTTSProvider:
+    """Optional cloud TTS adapter for ElevenLabs text-to-speech."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model_id: str = "eleven_turbo_v2_5",
+        default_voice_id: str = "21m00Tcm4TlvDq8ikWAM",
+        timeout: float = 30.0,
+    ) -> None:
+        self._api_key = api_key
+        self._model_id = model_id
+        self._default_voice_id = default_voice_id
+        self._timeout = timeout
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        cleaned = text.strip()
+        if not cleaned:
+            return AudioChunk(audio=b"", media_type="audio/mpeg")
+        key = self._api_key or os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        if not key:
+            raise TTSProviderError("ELEVENLABS_API_KEY is required for ElevenLabs TTS.")
+
+        target_voice = voice_id or self._default_voice_id
+        body = json.dumps({"text": cleaned, "model_id": self._model_id}).encode(
+            "utf-8"
+        )
+        req = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{target_voice}",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+                "xi-api-key": key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                return AudioChunk(audio=resp.read(), media_type="audio/mpeg")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TTSProviderError(f"ElevenLabs TTS request failed: {exc}") from exc
+
+
+class TTSProviderRegistry:
+    """Routes per-NPC voice provider names to registered TTSProvider adapters."""
+
+    def __init__(
+        self,
+        providers: dict[str, TTSProvider] | None = None,
+        default_provider: str = "local",
+    ) -> None:
+        self._default_provider = default_provider
+        if providers is not None:
+            self._providers: dict[str, TTSProvider] = {
+                k.strip().lower(): v for k, v in providers.items()
+            }
+        else:
+            local = LocalTTSProvider()
+            self._providers = {
+                "local": local,
+                "kokoro": local,
+                "piper": local,
+                "openai": OpenAITTSProvider(),
+                "elevenlabs": ElevenLabsTTSProvider(),
+            }
+
+    def resolve(self, provider_name: str) -> tuple[str, TTSProvider]:
+        normalized = provider_name.strip().lower() or self._default_provider
+        provider = self._providers.get(normalized)
+        if provider is None:
+            available = ", ".join(sorted(self._providers))
+            raise TTSProviderError(
+                f"Unknown TTS provider '{normalized}'. Available: {available}"
+            )
+        return normalized, provider
+
+    def available_providers(self) -> list[str]:
+        return sorted(self._providers)
+
+
+_ABBREVIATIONS = frozenset(
+    {"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "capt", "lt", "sgt"}
+)
+_SENTENCE_BOUNDARY_RE = re.compile(r"([.!?]+(?:[\"')\]]+)?)(?=\s|$)|\n+")
+
+
+class SentenceChunker:
+    """Incrementally splits streamed LLM tokens into complete sentences."""
+
+    def __init__(self) -> None:
+        self._buffer = ""
+
+    def push(self, token: str) -> list[str]:
+        if not token:
+            return []
+        self._buffer += token
+        sentences: list[str] = []
+
+        while True:
+            match = self._find_next_boundary(self._buffer)
+            if match is None:
+                break
+            end = match.end()
+            candidate = self._buffer[:end].strip()
+            self._buffer = self._buffer[end:].lstrip()
+            if candidate:
+                sentences.append(candidate)
+
+        return sentences
+
+    def flush(self) -> str | None:
+        remaining = self._buffer.strip()
+        self._buffer = ""
+        return remaining or None
+
+    def _find_next_boundary(self, text: str) -> re.Match[str] | None:
+        for match in _SENTENCE_BOUNDARY_RE.finditer(text):
+            end = match.end()
+            matched_text = match.group(0)
+            if "\n" in matched_text:
+                return match
+            # Require trailing whitespace after terminal punctuation so we don't
+            # split mid-token (e.g., "3." followed by "14" or "..." still streaming).
+            if end >= len(text):
+                continue
+            if not text[end].isspace():
+                continue
+            if matched_text.startswith(".") and len(matched_text) == 1:
+                prefix = text[: match.start()]
+                word_match = re.search(r"([A-Za-z]+)$", prefix)
+                if word_match and word_match.group(1).lower() in _ABBREVIATIONS:
+                    continue
+            return match
+        return None
