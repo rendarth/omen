@@ -4,7 +4,7 @@ Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI
 
 ### Worktrees
 
-Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. See `omen/docs/agents/worktrees.md`.
+Parallel and Sandcastle runs implement each issue in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. Interactive runs may commit directly to `main`. See `omen/docs/agents/worktrees.md`.
 
 ### Triage labels
 

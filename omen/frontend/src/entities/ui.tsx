@@ -1,4 +1,4 @@
-import { CSSProperties } from "react";
+import { CSSProperties, ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { MarkdownProse } from "../MarkdownProse";
 
@@ -40,7 +40,15 @@ export function DMOnlyPill({ label = "DM Only" }: { label?: string }) {
   );
 }
 
-export function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel: string }) {
+export function SpoilerGateCallout({
+  pillLabel = "DM Only",
+  headerText,
+  children,
+}: {
+  pillLabel?: string;
+  headerText: string;
+  children: ReactNode;
+}) {
   return (
     <div
       className="border-l-2 px-4 py-3"
@@ -51,11 +59,19 @@ export function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel
       }}
     >
       <div className="mb-2 flex items-center gap-2">
-        <DMOnlyPill />
+        <DMOnlyPill label={pillLabel} />
         <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Hidden from AI {npcsLabel} by Spoiler Gate
+          {headerText}
         </span>
       </div>
+      {children}
+    </div>
+  );
+}
+
+export function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel: string }) {
+  return (
+    <SpoilerGateCallout headerText={`Hidden from AI ${npcsLabel} by Spoiler Gate`}>
       {content.trim() ? (
         <MarkdownProse content={content} />
       ) : (
@@ -63,7 +79,7 @@ export function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel
           No restricted DM-only notes.
         </p>
       )}
-    </div>
+    </SpoilerGateCallout>
   );
 }
 

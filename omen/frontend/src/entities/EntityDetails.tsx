@@ -1,7 +1,7 @@
 import { NPCDialogueBox } from "../NPCDialogueBox";
 import { SynthesisBox } from "../SynthesisBox";
 import type { NPCDetail, PlotThreadDetail, SessionDetail } from "../api";
-import { DMOnlyBlock, DMOnlyPill, EditorialSection } from "./ui";
+import { DMOnlyBlock, EditorialSection, SpoilerGateCallout } from "./ui";
 import type { DetailProps } from "./types";
 
 export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
@@ -90,20 +90,10 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
           npcLabel={ctx.labels.npcs.singular}
         />
       ) : (
-        <div
-          className="border-l-2 px-4 py-3"
-          style={{
-            backgroundColor: "var(--spoiler-dm-bg)",
-            borderLeftColor: "var(--spoiler-dm-border)",
-            borderRadius: "var(--radius-sm)",
-          }}
+        <SpoilerGateCallout
+          pillLabel="Spoiler Gate"
+          headerText={`Live ${ctx.labels.npcs.singular} Dialogue Unavailable`}
         >
-          <div className="mb-1.5 flex items-center gap-2">
-            <DMOnlyPill label="Spoiler Gate" />
-            <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
-              Live {ctx.labels.npcs.singular} Dialogue Unavailable
-            </span>
-          </div>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             This {ctx.labels.npcs.singular} has visibility{" "}
             <code className="font-mono text-xs">{detail.visibility}</code> and is hidden from
@@ -112,7 +102,7 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
             <code className="font-mono text-xs">{`npc:${detail.slug}`}</code> to enable live
             dialogue.
           </p>
-        </div>
+        </SpoilerGateCallout>
       )}
     </div>
   );
