@@ -4,6 +4,10 @@
 
 Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
+### Worktrees
+
+Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `issue-<number>-<slug>`. See `docs/agents/worktrees.md`.
+
 ### Triage labels
 
 Uses the five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
