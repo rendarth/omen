@@ -19,7 +19,6 @@ from omen.entities import (
     EntityStore,
 )
 from omen.llm import (
-    VALID_TASK_TIERS,
     LiteLLMProvider,
     LLMConfigStore,
     LLMMessage,
@@ -124,27 +123,9 @@ def create_app(
 
     @app.put("/api/llm/config", response_model=LLMConfigResponse)
     def update_llm_config(payload: LLMConfigUpdate) -> LLMConfigResponse:
-        if payload.mode is not None and payload.mode not in {"cloud", "local"}:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="LLM mode must be 'cloud' or 'local'.",
-            )
-        if payload.global_overrides:
-            unknown = set(payload.global_overrides) - VALID_TASK_TIERS
-            if unknown:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    detail=f"Unknown LLM task tier(s): {', '.join(sorted(unknown))}",
-                )
         if payload.profile_overrides:
-            for profile_id, overrides in payload.profile_overrides.items():
+            for profile_id in payload.profile_overrides:
                 _require_profile(profile_id)
-                unknown = set(overrides) - VALID_TASK_TIERS
-                if unknown:
-                    raise HTTPException(
-                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                        detail=f"Unknown LLM task tier(s) for '{profile_id}': {', '.join(sorted(unknown))}",
-                    )
         return llm_config.update(payload)
 
     @app.get("/api/llm/config/effective", response_model=EffectiveLLMConfig)

@@ -1,5 +1,6 @@
 import re
-from typing import Annotated
+from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import AfterValidator, BaseModel, Field
 
@@ -20,8 +21,34 @@ def _normalize_visibility(value: str) -> str:
 VisibilityTag = Annotated[str, AfterValidator(_normalize_visibility)]
 
 
+def _require_non_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("value must not be blank")
+    return value
+
+
+NonBlankStr = Annotated[str, AfterValidator(_require_non_blank)]
+
+
+def _validate_api_base(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return ""
+    parsed = urlparse(stripped)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("api_base must be an http:// or https:// URL")
+    return stripped
+
+
+ApiBaseUrl = Annotated[str | None, AfterValidator(_validate_api_base)]
+LLMMode = Literal["cloud", "local"]
+LLMTaskTier = Literal["npc_dialogue", "synthesis", "embeddings"]
+
+
 class CampaignCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=120)
+    name: NonBlankStr = Field(..., min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
 
 
@@ -49,7 +76,7 @@ class SystemProfile(BaseModel):
 
 
 class SystemProfileSwitchRequest(BaseModel):
-    system_profile: str = Field(..., min_length=1)
+    system_profile: NonBlankStr = Field(..., min_length=1)
     confirmed: bool = False
 
 
@@ -72,7 +99,7 @@ class RulebookSearchResult(BaseModel):
 
 
 class SessionWrite(BaseModel):
-    title: str = Field(..., min_length=1, max_length=200)
+    title: NonBlankStr = Field(..., min_length=1, max_length=200)
     session_number: int | None = Field(default=None, ge=0)
     visibility: VisibilityTag = Field(default="public", max_length=60)
     prep: str = Field(default="")
@@ -104,7 +131,7 @@ class NPCVoiceConfig(BaseModel):
 
 
 class NPCWrite(BaseModel):
-    name: str = Field(..., min_length=1, max_length=200)
+    name: NonBlankStr = Field(..., min_length=1, max_length=200)
     role: str = Field(default="", max_length=200)
     visibility: VisibilityTag = Field(default="public", max_length=60)
     voice: NPCVoiceConfig = Field(default_factory=NPCVoiceConfig)
@@ -131,7 +158,7 @@ class NPCDetail(NPCSummary):
 
 
 class PlotThreadWrite(BaseModel):
-    title: str = Field(..., min_length=1, max_length=200)
+    title: NonBlankStr = Field(..., min_length=1, max_length=200)
     status: str = Field(default="active", max_length=60)
     visibility: VisibilityTag = Field(default="public", max_length=60)
     what_happened: str = Field(default="")
@@ -172,10 +199,10 @@ class LLMConfigResponse(BaseModel):
 
 
 class LLMConfigUpdate(BaseModel):
-    mode: str | None = None
-    api_base: str | None = None
-    global_overrides: dict[str, str] | None = None
-    profile_overrides: dict[str, dict[str, str]] | None = None
+    mode: LLMMode | None = None
+    api_base: ApiBaseUrl = None
+    global_overrides: dict[LLMTaskTier, str] | None = None
+    profile_overrides: dict[str, dict[LLMTaskTier, str]] | None = None
 
 
 class EffectiveLLMConfig(BaseModel):
@@ -188,13 +215,13 @@ class EffectiveLLMConfig(BaseModel):
 
 
 class NPCDialogueRequest(BaseModel):
-    prompt: str = Field(..., min_length=1, max_length=4000)
+    prompt: NonBlankStr = Field(..., min_length=1, max_length=4000)
     history: list[dict[str, str]] = Field(default_factory=list)
     stream_audio: bool = Field(default=False)
 
 
 class SynthesisRequest(BaseModel):
-    target: str = Field(default="recap", max_length=40)
+    target: NonBlankStr = Field(default="recap", max_length=40)
     instructions: str = Field(default="", max_length=2000)
 
 

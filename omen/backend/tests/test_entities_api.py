@@ -621,3 +621,74 @@ def test_read_paths_do_not_create_entity_directories(
         == 201
     )
     assert (campaign_dir / "npcs" / "late-arrival.md").is_file()
+
+
+def test_whitespace_only_titles_and_names_are_rejected(client: TestClient) -> None:
+    campaign_slug = _create_campaign(client)
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/sessions",
+            json={"title": "   "},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "\t\n "},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/plot-threads",
+            json={"title": "   "},
+        ).status_code
+        == 422
+    )
+
+
+def test_session_zero_and_npc_voice_round_trip(client: TestClient, workspace_dir: Path) -> None:
+    campaign_slug = _create_campaign(client)
+
+    sess_zero = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={"title": "Session Zero", "session_number": 0, "prep": "Safety tools"},
+    )
+    assert sess_zero.status_code == 201
+    assert sess_zero.json()["session_number"] == 0
+    sess_loaded = client.get(f"/api/campaigns/{campaign_slug}/sessions/session-zero")
+    assert sess_loaded.status_code == 200
+    assert sess_loaded.json()["session_number"] == 0
+
+    npc = client.post(
+        f"/api/campaigns/{campaign_slug}/npcs",
+        json={
+            "name": "Captain Vael",
+            "role": "Harbor Master",
+            "visibility": "npc:captain-vael",
+            "voice": {"provider": "piper", "voice_id": "en_US-lessac-medium"},
+            "public_knowledge": "Knows the tide tables.",
+            "dm_only_notes": "Smuggles black lotus.",
+        },
+    )
+    assert npc.status_code == 201
+    npc_path = workspace_dir / campaign_slug / "npcs" / "captain-vael.md"
+    assert "provider: piper" in npc_path.read_text(encoding="utf-8")
+
+    updated = client.put(
+        f"/api/campaigns/{campaign_slug}/npcs/captain-vael",
+        json={
+            "name": "Captain Vael",
+            "role": "Harbor Master",
+            "visibility": "npc:captain-vael",
+            "voice": {"provider": "piper", "voice_id": "en_US-lessac-medium"},
+            "public_knowledge": "Knows the tide tables and reef passes.",
+            "dm_only_notes": "Smuggles black lotus.",
+        },
+    )
+    assert updated.status_code == 200
+    body = updated.json()
+    assert body["visibility"] == "npc:captain-vael"
+    assert body["voice"] == {"provider": "piper", "voice_id": "en_US-lessac-medium"}
+    assert body["dm_only_notes"] == "Smuggles black lotus."

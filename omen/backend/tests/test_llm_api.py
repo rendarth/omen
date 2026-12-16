@@ -106,6 +106,26 @@ def test_llm_recommended_presets_and_overrides(tmp_path: Path) -> None:
     )
     assert bad_tier.status_code == 422
 
+    bad_profile_tier = client.put(
+        "/api/llm/config",
+        json={"profile_overrides": {"mork-borg": {"bogus": "ollama/llama3.1:8b"}}},
+    )
+    assert bad_profile_tier.status_code == 422
+
+    # Invalid mode and non-http(s) api_base are rejected at the Pydantic boundary
+    assert client.put("/api/llm/config", json={"mode": "hybrid"}).status_code == 422
+    for invalid_base in ("not-a-url", "file:///etc/passwd", "ftp://localhost:11434"):
+        assert client.put("/api/llm/config", json={"api_base": invalid_base}).status_code == 422
+
+    # Blank api_base clears the override; valid https api_base is preserved
+    cleared = client.put("/api/llm/config", json={"api_base": "   "})
+    assert cleared.status_code == 200
+    assert cleared.json()["api_base"] is None
+
+    https_ok = client.put("/api/llm/config", json={"api_base": "https://llm.local:8080/v1"})
+    assert https_ok.status_code == 200
+    assert https_ok.json()["api_base"] == "https://llm.local:8080/v1"
+
 
 def test_npc_dialogue_streams_and_spoiler_gate_strips_dm_only_context(
     tmp_path: Path,
