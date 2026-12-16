@@ -87,15 +87,20 @@ export function useCampaignWorkspace() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on mount
-    void refreshCampaigns();
-    void listSystemProfiles()
-      .then(setSystemProfiles)
-      .catch((err) => {
-        setError(
-          err instanceof Error ? err.message : "Failed to load system profiles"
-        );
-      });
+    // Kick off the mount load asynchronously so no state is set synchronously
+    // inside the effect body (async-only state updates; no
+    // set-state-in-effect). refreshCampaigns is intentionally not a dependency:
+    // this is a one-off mount load.
+    void Promise.resolve().then(() => {
+      void refreshCampaigns();
+      void listSystemProfiles()
+        .then(setSystemProfiles)
+        .catch((err) => {
+          setError(
+            err instanceof Error ? err.message : "Failed to load system profiles"
+          );
+        });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load; refreshCampaigns is not stable
   }, []);
 

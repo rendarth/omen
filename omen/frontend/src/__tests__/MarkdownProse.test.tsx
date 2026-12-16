@@ -47,4 +47,27 @@ describe("MarkdownProse", () => {
     expect(rows[2]).toHaveTextContent("Lantern Guild");
     expect(rows[2]).toHaveTextContent("Allied");
   });
+
+  it("does not absorb a following pipe-containing paragraph into a table", () => {
+    const md = [
+      "| Faction | Leader |",
+      "| --- | --- |",
+      "| Iron Guard | Captain Hale |",
+      "public | dm-only | npc:123",
+      "Some trailing prose.",
+    ].join("\n");
+
+    render(<MarkdownProse content={md} />);
+
+    const table = screen.getByRole("table");
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(2); // header + 1 body row only
+
+    const paragraphs = screen.getAllByRole("paragraph");
+    expect(
+      paragraphs.some((p) =>
+        p.textContent?.includes("public | dm-only | npc:123 Some trailing prose.")
+      )
+    ).toBe(true);
+  });
 });

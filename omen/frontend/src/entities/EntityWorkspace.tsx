@@ -76,13 +76,15 @@ export function EntityWorkspace<
       } catch (err) {
         if (isCancelled()) return;
         setError(
-          err instanceof Error ? err.message : "Failed to load campaign entities"
+          err instanceof Error
+            ? err.message
+            : `Failed to load ${terms.campaign} entities`
         );
       } finally {
         if (!isCancelled()) setLoading(false);
       }
     },
-    [kind, campaignSlug]
+    [kind, campaignSlug, terms]
   );
 
   /** Handler-driven reloads announce themselves; the mount load starts silent. */

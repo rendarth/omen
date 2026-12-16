@@ -34,12 +34,18 @@ jobs:
             RANGE="-1 ${{ github.sha }}"
           fi
           PATTERN='^(feat|fix|refactor|docs|chore|test|build|ci)(\([a-z0-9._/-]+\))?(!)?: .+|^(Merge |Revert )'
+          BARE_ISSUE_RE='\(#([0-9]+)\)'
+          CLOSING_RE='([Cc]loses|[Ff]ixes|[Rr]esolves) #[0-9]+'
           FAILED=0
           while IFS= read -r line; do
             SHA="${line%% *}"
             SUBJECT="${line#* }"
             if ! [[ "$SUBJECT" =~ $PATTERN ]]; then
               echo "::error::Commit $SHA does not follow Conventional Commits: $SUBJECT"
+              FAILED=1
+            fi
+            if [[ "$SUBJECT" =~ $BARE_ISSUE_RE ]] && ! [[ "$SUBJECT" =~ $CLOSING_RE ]]; then
+              echo "::error::Commit $SHA uses bare (#N) instead of a closing keyword (Closes #N / Fixes #N): $SUBJECT"
               FAILED=1
             fi
           done < <(git log --format="%h %s" $RANGE)
