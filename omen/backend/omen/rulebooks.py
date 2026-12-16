@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -265,7 +265,7 @@ class RulebookStore:
         chunks = extract_rulebook_chunks(filename, data)
         embeddings = self._embedder.embed([c.content for c in chunks])
         rulebook_id = uuid.uuid4().hex[:12]
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
 
         # Persist source file on disk so SQLite remains a rebuildable index (ADR 0001)
         source_path = self._source_file_path(system_profile, rulebook_id, filename)
@@ -429,7 +429,7 @@ class RulebookStore:
                 SELECT id, rulebook_id, filename, page, chunk_index, content
                 FROM rulebook_chunks
                 WHERE id IN ({placeholders})
-                """,
+                """,  # noqa: S608 - placeholders are "?" only
                 ranked_ids,
             ).fetchall()
             by_id = {int(row["id"]): row for row in chunk_rows}

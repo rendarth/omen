@@ -233,7 +233,5 @@ class SystemProfileRegistry:
     def get(self, profile_id: str) -> SystemProfile:
         profile = self._by_id.get(profile_id)
         if profile is None:
-            raise SystemProfileNotFoundError(
-                f"System Profile '{profile_id}' not found."
-            )
+            raise SystemProfileNotFoundError(f"System Profile '{profile_id}' not found.")
         return profile

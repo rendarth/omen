@@ -50,7 +50,7 @@ class FakeTTSProvider:
 
     def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
         self.calls.append(RecordedTTSCall(text=text, voice_id=voice_id))
-        payload = f"{self.label}:{voice_id}:{text}".encode("utf-8")
+        payload = f"{self.label}:{voice_id}:{text}".encode()
         return AudioChunk(audio=payload, media_type=self.media_type)
 
 
@@ -118,9 +118,7 @@ def test_dialogue_streams_sentence_chunked_audio_immediately_in_order(
             tts_provider=registry,
         )
     )
-    slug, npc_slug = _seed_campaign_and_npc(
-        client, provider="local", voice_id="af_bella"
-    )
+    slug, npc_slug = _seed_campaign_and_npc(client, provider="local", voice_id="af_bella")
 
     res = client.post(
         f"/api/campaigns/{slug}/npcs/{npc_slug}/dialogue",
@@ -147,9 +145,7 @@ def test_dialogue_streams_sentence_chunked_audio_immediately_in_order(
 
     # First audio chunk must be emitted before tokens from the second sentence arrive
     first_audio_idx = next(i for i, e in enumerate(events) if "audio" in e)
-    second_sentence_token_idx = next(
-        i for i, e in enumerate(events) if e.get("token") == "The "
-    )
+    second_sentence_token_idx = next(i for i, e in enumerate(events) if e.get("token") == "The ")
     assert first_audio_idx < second_sentence_token_idx
 
     # Text tokens and done event remain intact
@@ -257,6 +253,7 @@ def test_piper_uses_configured_model_path_and_model_json_sample_rate(
     import json
     import subprocess
     import wave
+
     from omen.tts import LocalTTSProvider
 
     model_file = tmp_path / "en_US-lessac-low.onnx"
@@ -285,4 +282,3 @@ def test_piper_uses_configured_model_path_and_model_json_sample_rate(
         assert wf.getframerate() == 16000
         assert wf.getnchannels() == 1
         assert wf.getsampwidth() == 2
-

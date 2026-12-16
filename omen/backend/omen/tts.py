@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 import wave
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 
@@ -33,7 +34,7 @@ _PIPER_DEFAULT_SAMPLE_RATE = 22050
 def _read_piper_sample_rate(model_path: str) -> int:
     config_path = f"{model_path}.json"
     try:
-        with open(config_path, encoding="utf-8") as fh:
+        with Path(config_path).open(encoding="utf-8") as fh:
             data = json.load(fh)
         audio_cfg = data.get("audio")
         if isinstance(audio_cfg, dict):
@@ -69,14 +70,14 @@ def _post_json_audio(
 ) -> AudioChunk:
     body = json.dumps(payload).encode("utf-8")
     req_headers = {"Content-Type": "application/json", **(headers or {})}
-    req = urllib.request.Request(
+    req = urllib.request.Request(  # noqa: S310 - URL comes from local TTS config
         url,
         data=body,
         headers=req_headers,
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
             audio = resp.read()
             if use_response_content_type:
                 content_type = resp.headers.get("Content-Type", default_media_type)
@@ -120,10 +121,7 @@ class LocalTTSProvider:
             return self._synthesize_http(url, cleaned, voice_id or self._default_voice)
 
         piper_bin = shutil.which("piper")
-        model = (
-            self._piper_model
-            or os.environ.get("OMEN_PIPER_MODEL", "").strip()
-        )
+        model = self._piper_model or os.environ.get("OMEN_PIPER_MODEL", "").strip()
         if piper_bin and model:
             speaker = voice_id.strip() if voice_id.strip().isdigit() else None
             return self._synthesize_piper(piper_bin, model, cleaned, speaker=speaker)
@@ -165,7 +163,7 @@ class LocalTTSProvider:
         if speaker is not None:
             cmd.extend(["--speaker", speaker])
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
                 cmd,
                 input=text.encode("utf-8"),
                 capture_output=True,
@@ -284,9 +282,7 @@ class TTSProviderRegistry:
         provider = self._providers.get(normalized)
         if provider is None:
             available = ", ".join(sorted(self._providers))
-            raise TTSProviderError(
-                f"Unknown TTS provider '{normalized}'. Available: {available}"
-            )
+            raise TTSProviderError(f"Unknown TTS provider '{normalized}'. Available: {available}")
         return normalized, provider
 
     def available_providers(self) -> list[str]:

@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+
 import yaml
 from fastapi.testclient import TestClient
 
@@ -21,9 +22,7 @@ def _create_campaign(client: TestClient, name: str = "Sunken Crown") -> str:
     return str(res.json()["slug"])
 
 
-def test_session_crud_and_markdown_persistence(
-    client: TestClient, workspace_dir: Path
-) -> None:
+def test_session_crud_and_markdown_persistence(client: TestClient, workspace_dir: Path) -> None:
     campaign_slug = _create_campaign(client)
 
     # Initially empty
@@ -56,12 +55,7 @@ def test_session_crud_and_markdown_persistence(
     assert created["updated_at"]
 
     # Verify plain Markdown file on disk with YAML frontmatter and dm-only demarcation
-    md_path = (
-        workspace_dir
-        / campaign_slug
-        / "sessions"
-        / "session-1-the-flooded-gate.md"
-    )
+    md_path = workspace_dir / campaign_slug / "sessions" / "session-1-the-flooded-gate.md"
     assert md_path.is_file()
     raw = md_path.read_text(encoding="utf-8")
     assert raw.startswith("---\n")
@@ -86,9 +80,7 @@ def test_session_crud_and_markdown_persistence(
     assert items[0]["session_number"] == 1
 
     # Get returns full detail
-    get_res = client.get(
-        f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate"
-    )
+    get_res = client.get(f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate")
     assert get_res.status_code == 200
     assert get_res.json()["dm_only_notes"] == "The ferryman works for the Sunken Crown."
 
@@ -112,9 +104,7 @@ def test_session_crud_and_markdown_persistence(
     assert "Secret twist updated." in md_path.read_text(encoding="utf-8")
 
     # Delete removes the Markdown file
-    del_res = client.delete(
-        f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate"
-    )
+    del_res = client.delete(f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate")
     assert del_res.status_code == 204
     assert not md_path.exists()
     assert (
@@ -141,10 +131,7 @@ def test_session_duplicate_and_not_found_errors(client: TestClient) -> None:
     assert dup.status_code == 409
 
     assert client.get("/api/campaigns/missing-campaign/sessions").status_code == 404
-    assert (
-        client.get(f"/api/campaigns/{campaign_slug}/sessions/nonexistent").status_code
-        == 404
-    )
+    assert client.get(f"/api/campaigns/{campaign_slug}/sessions/nonexistent").status_code == 404
 
 
 def test_npc_crud_voice_config_and_dm_only_markdown(
@@ -178,14 +165,8 @@ def test_npc_crud_voice_config_and_dm_only_markdown(
         "Owes a debt to Captain Vane",
         "Distrusts the Lantern Guild",
     ]
-    assert (
-        created["public_knowledge"]
-        == "Knows the safe channels through the Black Marsh."
-    )
-    assert (
-        created["dm_only_notes"]
-        == "Secretly reports party movements to the Sunken Crown."
-    )
+    assert created["public_knowledge"] == "Knows the safe channels through the Black Marsh."
+    assert created["dm_only_notes"] == "Secretly reports party movements to the Sunken Crown."
 
     md_path = workspace_dir / campaign_slug / "npcs" / "mira-the-ferryman.md"
     assert md_path.is_file()
@@ -231,12 +212,7 @@ def test_npc_crud_voice_config_and_dm_only_markdown(
     del_res = client.delete(f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman")
     assert del_res.status_code == 204
     assert not md_path.exists()
-    assert (
-        client.get(
-            f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman"
-        ).status_code
-        == 404
-    )
+    assert client.get(f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman").status_code == 404
 
 
 def test_npc_duplicate_and_validation_errors(client: TestClient) -> None:
@@ -264,9 +240,7 @@ def test_npc_duplicate_and_validation_errors(client: TestClient) -> None:
     )
 
 
-def test_plot_thread_crud_and_dm_only_markdown(
-    client: TestClient, workspace_dir: Path
-) -> None:
+def test_plot_thread_crud_and_dm_only_markdown(client: TestClient, workspace_dir: Path) -> None:
     campaign_slug = _create_campaign(client)
 
     assert client.get(f"/api/campaigns/{campaign_slug}/plot-threads").json() == []
@@ -287,19 +261,10 @@ def test_plot_thread_crud_and_dm_only_markdown(
     assert created["slug"] == "the-sunken-crown"
     assert created["title"] == "The Sunken Crown"
     assert created["status"] == "active"
-    assert (
-        created["what_happened"]
-        == "An ancient reliquary vanished from the abbey vault."
-    )
+    assert created["what_happened"] == "An ancient reliquary vanished from the abbey vault."
     assert created["active_tensions"] == "The Lantern Guild blames the riverfolk."
-    assert (
-        created["what_might_happen"]
-        == "Flooding of the lower ward if the crown is submerged."
-    )
-    assert (
-        created["dm_only_notes"]
-        == "The abbot staged the theft to draw out the cult."
-    )
+    assert created["what_might_happen"] == "Flooding of the lower ward if the crown is submerged."
+    assert created["dm_only_notes"] == "The abbot staged the theft to draw out the cult."
 
     md_path = workspace_dir / campaign_slug / "plot-threads" / "the-sunken-crown.md"
     assert md_path.is_file()
@@ -335,22 +300,16 @@ def test_plot_thread_crud_and_dm_only_markdown(
     assert update_res.json()["status"] == "resolved"
     assert "status: resolved" in md_path.read_text(encoding="utf-8")
 
-    del_res = client.delete(
-        f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown"
-    )
+    del_res = client.delete(f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown")
     assert del_res.status_code == 204
     assert not md_path.exists()
     assert (
-        client.get(
-            f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown"
-        ).status_code
+        client.get(f"/api/campaigns/{campaign_slug}/plot-threads/the-sunken-crown").status_code
         == 404
     )
 
 
-def test_entities_preserve_external_markdown_edits(
-    client: TestClient, workspace_dir: Path
-) -> None:
+def test_entities_preserve_external_markdown_edits(client: TestClient, workspace_dir: Path) -> None:
     campaign_slug = _create_campaign(client)
     thread_path = workspace_dir / campaign_slug / "plot-threads" / "guild-schism.md"
     thread_path.write_text(
@@ -373,9 +332,7 @@ def test_entities_preserve_external_markdown_edits(
         encoding="utf-8",
     )
 
-    get_res = client.get(
-        f"/api/campaigns/{campaign_slug}/plot-threads/guild-schism"
-    )
+    get_res = client.get(f"/api/campaigns/{campaign_slug}/plot-threads/guild-schism")
     assert get_res.status_code == 200
     data = get_res.json()
     assert data["title"] == "Guild Schism"
@@ -457,8 +414,7 @@ def test_update_preserves_preamble_and_custom_heading(
     md_path = workspace_dir / campaign_slug / "sessions" / "opening-night.md"
     hand_edited = md_path.read_text(encoding="utf-8").replace(
         "# Opening Night",
-        "# Opening Night — Director's Cut\n\n"
-        "House rule reminder: roll attack dice in the open.",
+        "# Opening Night — Director's Cut\n\nHouse rule reminder: roll attack dice in the open.",
         1,
     )
     md_path.write_text(hand_edited, encoding="utf-8")
@@ -483,9 +439,7 @@ def test_dm_only_section_with_trailing_content_round_trips_cleanly(
     client: TestClient, workspace_dir: Path
 ) -> None:
     campaign_slug = _create_campaign(client)
-    thread_path = (
-        workspace_dir / campaign_slug / "plot-threads" / "smugglers-tithe.md"
-    )
+    thread_path = workspace_dir / campaign_slug / "plot-threads" / "smugglers-tithe.md"
     thread_path.write_text(
         "---\n"
         "slug: smugglers-tithe\n"
@@ -507,9 +461,7 @@ def test_dm_only_section_with_trailing_content_round_trips_cleanly(
         encoding="utf-8",
     )
 
-    loaded = client.get(
-        f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe"
-    )
+    loaded = client.get(f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe")
     assert loaded.status_code == 200
     notes = loaded.json()["dm_only_notes"]
     assert ":::" not in notes
@@ -532,9 +484,7 @@ def test_dm_only_section_with_trailing_content_round_trips_cleanly(
     raw = thread_path.read_text(encoding="utf-8")
     assert raw.count(":::dm-only") == 1
     assert ":::dm-only\n:::" not in raw
-    reread = client.get(
-        f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe"
-    )
+    reread = client.get(f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe")
     assert reread.json()["dm_only_notes"] == notes
 
 
@@ -658,9 +608,7 @@ def test_read_paths_do_not_create_entity_directories(
     assert client.get(f"/api/campaigns/{campaign_slug}/sessions").json() == []
     assert client.get(f"/api/campaigns/{campaign_slug}/npcs").json() == []
     assert client.get(f"/api/campaigns/{campaign_slug}/plot-threads").json() == []
-    assert (
-        client.get(f"/api/campaigns/{campaign_slug}/npcs/ghost").status_code == 404
-    )
+    assert client.get(f"/api/campaigns/{campaign_slug}/npcs/ghost").status_code == 404
     for subdir in ("sessions", "npcs", "plot-threads"):
         assert not (campaign_dir / subdir).exists()
 

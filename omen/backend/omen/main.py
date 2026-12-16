@@ -1,7 +1,7 @@
-from collections.abc import Iterator
 import base64
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, status
@@ -19,12 +19,12 @@ from omen.entities import (
     EntityStore,
 )
 from omen.llm import (
+    VALID_TASK_TIERS,
+    LiteLLMProvider,
     LLMConfigStore,
     LLMMessage,
     LLMProvider,
     LLMProviderError,
-    LiteLLMProvider,
-    VALID_TASK_TIERS,
     is_local_model,
 )
 from omen.models import (
@@ -89,9 +89,7 @@ def create_app(
     entities = EntityStore(store)
     profiles = SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
-    resolved_llm: LLMProvider = (
-        llm_provider if llm_provider is not None else LiteLLMProvider()
-    )
+    resolved_llm: LLMProvider = llm_provider if llm_provider is not None else LiteLLMProvider()
     if isinstance(tts_provider, TTSProviderRegistry):
         resolved_tts = tts_provider
     elif tts_provider is not None:
@@ -296,9 +294,7 @@ def create_app(
         )
 
     @app.exception_handler(EntityAlreadyExistsError)
-    def _handle_entity_conflict(
-        _request: Request, exc: EntityAlreadyExistsError
-    ) -> JSONResponse:
+    def _handle_entity_conflict(_request: Request, exc: EntityAlreadyExistsError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
             content={"detail": str(exc)},
@@ -336,9 +332,7 @@ def create_app(
         "/api/campaigns/{slug}/sessions/{session_slug}",
         response_model=SessionDetail,
     )
-    def update_session(
-        slug: str, session_slug: str, payload: SessionWrite
-    ) -> SessionDetail:
+    def update_session(slug: str, session_slug: str, payload: SessionWrite) -> SessionDetail:
         try:
             return entities.update_session(slug, session_slug, payload)
         except ValueError as exc:
@@ -414,9 +408,7 @@ def create_app(
         response_model=PlotThreadDetail,
         status_code=status.HTTP_201_CREATED,
     )
-    def create_plot_thread(
-        slug: str, payload: PlotThreadWrite
-    ) -> PlotThreadDetail:
+    def create_plot_thread(slug: str, payload: PlotThreadWrite) -> PlotThreadDetail:
         try:
             return entities.create_plot_thread(slug, payload)
         except ValueError as exc:
@@ -463,12 +455,9 @@ def create_app(
         campaign = store.get(slug)
         profile = _require_profile(campaign.system_profile)
         speaking_npc = entities.get_npc(slug, npc_slug)
-        all_sessions = [
-            entities.get_session(slug, s.slug) for s in entities.list_sessions(slug)
-        ]
+        all_sessions = [entities.get_session(slug, s.slug) for s in entities.list_sessions(slug)]
         all_threads = [
-            entities.get_plot_thread(slug, t.slug)
-            for t in entities.list_plot_threads(slug)
+            entities.get_plot_thread(slug, t.slug) for t in entities.list_plot_threads(slug)
         ]
         all_npcs = [entities.get_npc(slug, n.slug) for n in entities.list_npcs(slug)]
 
@@ -483,9 +472,7 @@ def create_app(
             history=payload.history,
         )
         effective = llm_config.resolve(campaign.system_profile)
-        dialogue_api_base = (
-            effective.api_base if is_local_model(effective.npc_dialogue) else None
-        )
+        dialogue_api_base = effective.api_base if is_local_model(effective.npc_dialogue) else None
 
         def _event_stream() -> Iterator[str]:
             chunker = SentenceChunker() if payload.stream_audio else None
@@ -506,17 +493,13 @@ def create_app(
                     return
                 provider_name, provider = active_tts
                 try:
-                    chunk = provider.synthesize(
-                        sentence, voice_id=speaking_npc.voice.voice_id
-                    )
+                    chunk = provider.synthesize(sentence, voice_id=speaking_npc.voice.voice_id)
                     if chunk.audio:
                         audio_payload = {
                             "seq": seq,
                             "text": sentence,
                             "media_type": chunk.media_type,
-                            "data_base64": base64.b64encode(chunk.audio).decode(
-                                "ascii"
-                            ),
+                            "data_base64": base64.b64encode(chunk.audio).decode("ascii"),
                             "provider": provider_name,
                             "voice_id": speaking_npc.voice.voice_id,
                         }
@@ -552,9 +535,7 @@ def create_app(
         messages: list[LLMMessage],
     ) -> SynthesisResponse:
         effective = llm_config.resolve(system_profile)
-        synth_api_base = (
-            effective.api_base if is_local_model(effective.synthesis) else None
-        )
+        synth_api_base = effective.api_base if is_local_model(effective.synthesis) else None
         try:
             content = resolved_llm.complete(
                 effective.synthesis,

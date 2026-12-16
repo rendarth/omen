@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import yaml
 from fastapi.testclient import TestClient
 
@@ -90,5 +91,3 @@ def test_create_duplicate_campaign_returns_409(client: TestClient) -> None:
 def test_create_campaign_with_blank_name_returns_422(client: TestClient) -> None:
     response = client.post("/api/campaigns", json={"name": "   "})
     assert response.status_code == 422
-
-

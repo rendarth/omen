@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Single quality gate: lint, typecheck, test for backend and frontend.
+# Run before handing work back. Pre-commit and CI run the same script.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PY="backend/.venv/bin"
+[ -x "$PY/ruff" ] || PY=""   # fall back to PATH (CI)
+run() { echo "==> $*"; "$@"; }
+
+( cd backend
+  run ${PY:+../$PY/}ruff check .
+  run ${PY:+../$PY/}ruff format --check .
+  run ${PY:+../$PY/}mypy
+  run ${PY:+../$PY/}pytest -q )
+( cd frontend
+  run npm run -s lint
+  run npm run -s typecheck
+  run npm test --silent )
+echo "check: all green"

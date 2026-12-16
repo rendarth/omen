@@ -1,8 +1,10 @@
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from pathlib import Path
 import re
-from typing import Callable, Generic, NamedTuple, TypeVar
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Generic, NamedTuple, TypeVar
+
 import yaml
 
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
@@ -24,9 +26,7 @@ _DM_FENCE_CLOSE_RE = re.compile(r"^:::\s*$")
 _LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 
 _SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
-_NPC_KNOWN_SECTIONS = frozenset(
-    {"relationships", "public knowledge", "dm-only notes"}
-)
+_NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only notes"})
 _PLOT_THREAD_KNOWN_SECTIONS = frozenset(
     {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
@@ -54,9 +54,7 @@ class ParsedBody(NamedTuple):
     heading: str
 
 
-def _parse_known_h2_sections(
-    body: str, known_headings: frozenset[str]
-) -> ParsedBody:
+def _parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> ParsedBody:
     """Parse known H2 sections while respecting :::dm-only fences.
 
     Unrecognized top-level H2 sections are preserved as extras, and every
@@ -133,8 +131,7 @@ def _unwrap_dm_only(text: str) -> str:
     content_lines = [
         line
         for line in stripped.splitlines()
-        if not _DM_FENCE_OPEN_RE.match(line.strip())
-        and not _DM_FENCE_CLOSE_RE.match(line.strip())
+        if not _DM_FENCE_OPEN_RE.match(line.strip()) and not _DM_FENCE_CLOSE_RE.match(line.strip())
     ]
     return "\n".join(content_lines).strip()
 
@@ -215,9 +212,7 @@ def _parse_bullet_list(section: str) -> list[str]:
 # --- Session serialization ---
 
 
-def _render_session_markdown(
-    slug: str, payload: SessionWrite, ctx: RenderContext
-) -> str:
+def _render_session_markdown(slug: str, payload: SessionWrite, ctx: RenderContext) -> str:
     meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
@@ -336,9 +331,7 @@ def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
 # --- Plot Thread serialization ---
 
 
-def _render_plot_thread_markdown(
-    slug: str, payload: PlotThreadWrite, ctx: RenderContext
-) -> str:
+def _render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: RenderContext) -> str:
     meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
@@ -441,9 +434,7 @@ _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
     render=_render_npc_markdown,
 )
 
-_PLOT_THREAD_SPEC: _EntitySpec[
-    PlotThreadWrite, PlotThreadSummary, PlotThreadDetail
-] = _EntitySpec(
+_PLOT_THREAD_SPEC: _EntitySpec[PlotThreadWrite, PlotThreadSummary, PlotThreadDetail] = _EntitySpec(
     subdir="plot-threads",
     label="Plot Thread",
     known_headings=_PLOT_THREAD_KNOWN_SECTIONS,
@@ -465,9 +456,7 @@ class EntityStore:
     def __init__(self, campaign_store: CampaignStore) -> None:
         self._campaigns = campaign_store
 
-    def _entity_dir(
-        self, campaign_slug: str, subdir: str, *, create: bool = False
-    ) -> Path:
+    def _entity_dir(self, campaign_slug: str, subdir: str, *, create: bool = False) -> Path:
         campaign_dir = self._campaigns.get_campaign_dir(campaign_slug)
         entity_dir = campaign_dir / subdir
         if create:
@@ -509,7 +498,7 @@ class EntityStore:
         target = entity_dir / f"{slug}.md"
         if target.exists():
             raise EntityAlreadyExistsError(f"{spec.label} '{slug}' already exists.")
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         raw = spec.render(slug, payload, RenderContext(created_at=now, updated_at=now))
         target.write_text(raw, encoding="utf-8")
         return spec.parse(raw, slug)
@@ -547,7 +536,7 @@ class EntityStore:
             if parsed_body.heading and parsed_body.heading != previous_heading
             else None
         )
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         slug = str(existing_meta.get("slug") or entity_slug)
         created_at = str(existing_meta.get("created_at") or now)
         ctx = RenderContext(
@@ -576,9 +565,7 @@ class EntityStore:
     def list_sessions(self, campaign_slug: str) -> list[SessionSummary]:
         return self._list(campaign_slug, _SESSION_SPEC)
 
-    def create_session(
-        self, campaign_slug: str, payload: SessionWrite
-    ) -> SessionDetail:
+    def create_session(self, campaign_slug: str, payload: SessionWrite) -> SessionDetail:
         return self._create(campaign_slug, _SESSION_SPEC, payload)
 
     def get_session(self, campaign_slug: str, session_slug: str) -> SessionDetail:
@@ -601,9 +588,7 @@ class EntityStore:
     def get_npc(self, campaign_slug: str, npc_slug: str) -> NPCDetail:
         return self._get(campaign_slug, _NPC_SPEC, npc_slug)
 
-    def update_npc(
-        self, campaign_slug: str, npc_slug: str, payload: NPCWrite
-    ) -> NPCDetail:
+    def update_npc(self, campaign_slug: str, npc_slug: str, payload: NPCWrite) -> NPCDetail:
         return self._update(campaign_slug, _NPC_SPEC, npc_slug, payload)
 
     def delete_npc(self, campaign_slug: str, npc_slug: str) -> None:
@@ -612,14 +597,10 @@ class EntityStore:
     def list_plot_threads(self, campaign_slug: str) -> list[PlotThreadSummary]:
         return self._list(campaign_slug, _PLOT_THREAD_SPEC)
 
-    def create_plot_thread(
-        self, campaign_slug: str, payload: PlotThreadWrite
-    ) -> PlotThreadDetail:
+    def create_plot_thread(self, campaign_slug: str, payload: PlotThreadWrite) -> PlotThreadDetail:
         return self._create(campaign_slug, _PLOT_THREAD_SPEC, payload)
 
-    def get_plot_thread(
-        self, campaign_slug: str, thread_slug: str
-    ) -> PlotThreadDetail:
+    def get_plot_thread(self, campaign_slug: str, thread_slug: str) -> PlotThreadDetail:
         return self._get(campaign_slug, _PLOT_THREAD_SPEC, thread_slug)
 
     def update_plot_thread(

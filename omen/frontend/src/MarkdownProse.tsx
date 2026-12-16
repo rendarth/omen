@@ -284,8 +284,8 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
   return blocks;
 }
 
-const SPOILER_BLOCK_RE =
-  /(?:<!--\s*dm-only\s*-->([\s\S]*?)<!--\s*\/dm-only\s*-->|:::\s*dm-only\s*\n([\s\S]*?):::|<!--\s*npc:([a-zA-Z0-9_-]+)\s*-->([\s\S]*?)<!--\s*\/npc:\3\s*-->|:::\s*npc:([a-zA-Z0-9_-]+)\s*\n([\s\S]*?):::)/gi;
+const SPOILER_BLOCK_SOURCE =
+  String.raw`(?:<!--\s*dm-only\s*-->([\s\S]*?)<!--\s*\/dm-only\s*-->|:::\s*dm-only\s*\n([\s\S]*?):::|<!--\s*npc:([a-zA-Z0-9_-]+)\s*-->([\s\S]*?)<!--\s*\/npc:\3\s*-->|:::\s*npc:([a-zA-Z0-9_-]+)\s*\n([\s\S]*?):::)`;
 
 function SpoilerCallout({
   variant,
@@ -354,8 +354,8 @@ export function MarkdownProse({
   let match: RegExpExecArray | null;
   let blockIndex = 0;
 
-  SPOILER_BLOCK_RE.lastIndex = 0;
-  while ((match = SPOILER_BLOCK_RE.exec(cleaned)) !== null) {
+  const spoilerBlockRe = new RegExp(SPOILER_BLOCK_SOURCE, "gi");
+  while ((match = spoilerBlockRe.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
       const before = cleaned.slice(lastIndex, match.index);
       segments.push(...renderStandardBlocks(before, `std-${blockIndex++}`));
@@ -391,7 +391,7 @@ export function MarkdownProse({
       );
     }
 
-    lastIndex = SPOILER_BLOCK_RE.lastIndex;
+    lastIndex = spoilerBlockRe.lastIndex;
   }
 
   if (lastIndex < cleaned.length) {

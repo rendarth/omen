@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 
@@ -28,7 +29,10 @@ def test_list_system_profiles_returns_builtin_profiles_with_resolved_themes(
 
     mork_borg = by_id["mork-borg"]
     assert mork_borg["theme_overrides"] != {}
-    assert mork_borg["resolved_theme"]["--accent-primary"] == mork_borg["theme_overrides"]["--accent-primary"]
+    assert (
+        mork_borg["resolved_theme"]["--accent-primary"]
+        == mork_borg["theme_overrides"]["--accent-primary"]
+    )
     assert "--danger-subtle" in mork_borg["theme_overrides"]
     assert mork_borg["resolved_theme"]["--radius-sm"] == "0px"
     assert mork_borg["resolved_theme"]["--radius-md"] == "0px"

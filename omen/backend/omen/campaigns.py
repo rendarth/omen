@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
-from pathlib import Path
 import re
+from datetime import UTC, datetime
+from pathlib import Path
+
 import yaml
 
 from omen.models import CampaignCreate, CampaignDetail, CampaignSummary
@@ -97,7 +98,7 @@ class CampaignStore:
         if campaign_dir.exists():
             raise CampaignAlreadyExistsError(f"Campaign '{slug}' already exists.")
 
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         campaign_dir.mkdir(parents=True, exist_ok=False)
         for subdir in CAMPAIGN_SUBDIRS:
             (campaign_dir / subdir).mkdir(exist_ok=True)

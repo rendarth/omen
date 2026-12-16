@@ -19,3 +19,7 @@ Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `doc
 ### UI design system
 
 All frontend work must follow `docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language).
+
+### Checks and standards
+
+Run `./check` (ruff, mypy, pytest, eslint, tsc, vitest) until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `CODING_STANDARDS.md`.

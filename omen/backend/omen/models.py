@@ -13,9 +13,7 @@ def _normalize_visibility(value: str) -> str:
     if not normalized:
         return "public"
     if not _VISIBILITY_TAG_RE.fullmatch(normalized):
-        raise ValueError(
-            "visibility must be 'public', 'dm-only', or 'npc:<npc-slug>'"
-        )
+        raise ValueError("visibility must be 'public', 'dm-only', or 'npc:<npc-slug>'")
     return normalized
 
 

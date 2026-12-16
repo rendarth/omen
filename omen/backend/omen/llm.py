@@ -1,5 +1,5 @@
-from collections.abc import Iterator
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypedDict
 
@@ -171,11 +171,7 @@ class LLMConfigStore:
         profile_overrides: dict[str, dict[str, str]] = {}
         for profile_id, overrides in (raw.get("profile_overrides") or {}).items():
             if isinstance(overrides, dict):
-                cleaned = {
-                    str(k): str(v).strip()
-                    for k, v in overrides.items()
-                    if str(v).strip()
-                }
+                cleaned = {str(k): str(v).strip() for k, v in overrides.items() if str(v).strip()}
                 if cleaned:
                     profile_overrides[str(profile_id)] = cleaned
         return LLMConfigResponse(
@@ -217,9 +213,9 @@ class LLMConfigStore:
         profile_ov = config.profile_overrides.get(system_profile, {})
 
         def _pick(tier: TaskTier) -> str:
-            if tier in profile_ov and profile_ov[tier]:
+            if profile_ov.get(tier):
                 return profile_ov[tier]
-            if tier in config.global_overrides and config.global_overrides[tier]:
+            if config.global_overrides.get(tier):
                 return config.global_overrides[tier]
             preset = RECOMMENDED_PRESETS[tier]
             return preset.local if config.mode == "local" else preset.cloud

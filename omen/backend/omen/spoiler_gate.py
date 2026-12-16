@@ -105,9 +105,7 @@ def build_npc_dialogue_messages(
         npc_lines.append(f"Role: {speaking_npc.role.strip()}")
     if speaking_npc.relationships:
         npc_lines.append(f"Relationships: {', '.join(speaking_npc.relationships)}")
-    safe_public_knowledge = strip_restricted_markdown(
-        speaking_npc.public_knowledge, npc_slug
-    )
+    safe_public_knowledge = strip_restricted_markdown(speaking_npc.public_knowledge, npc_slug)
     if safe_public_knowledge:
         npc_lines.append(f"What you know:\n{safe_public_knowledge}")
     context_parts.append("Your Character Profile:\n" + "\n".join(npc_lines))
@@ -124,9 +122,7 @@ def build_npc_dialogue_messages(
         ]
         context_parts.append("Other Known Figures:\n" + "\n".join(other_lines))
 
-    visible_sessions = [
-        s for s in sessions if is_visible_to_npc(s.visibility, npc_slug)
-    ]
+    visible_sessions = [s for s in sessions if is_visible_to_npc(s.visibility, npc_slug)]
     if visible_sessions:
         session_lines: list[str] = []
         for s in visible_sessions:
@@ -138,9 +134,7 @@ def build_npc_dialogue_messages(
         if session_lines:
             context_parts.append("Recent Events:\n" + "\n".join(session_lines))
 
-    visible_threads = [
-        t for t in plot_threads if is_visible_to_npc(t.visibility, npc_slug)
-    ]
+    visible_threads = [t for t in plot_threads if is_visible_to_npc(t.visibility, npc_slug)]
     if visible_threads:
         thread_lines: list[str] = []
         for t in visible_threads:
@@ -152,9 +146,7 @@ def build_npc_dialogue_messages(
         if thread_lines:
             context_parts.append("Active Rumors & Plot Threads:\n" + "\n".join(thread_lines))
 
-    messages: list[LLMMessage] = [
-        {"role": "system", "content": "\n\n".join(context_parts)}
-    ]
+    messages: list[LLMMessage] = [{"role": "system", "content": "\n\n".join(context_parts)}]
     for turn in history or []:
         role = turn.get("role", "")
         content = turn.get("content", "").strip()

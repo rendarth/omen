@@ -295,4 +295,3 @@ def test_session_and_plot_thread_synthesis(tmp_path: Path) -> None:
     assert thread_res.status_code == 200
     assert thread_res.json()["content"] == "Synthesized notes."
     assert len(fake_llm.calls) == 2
-

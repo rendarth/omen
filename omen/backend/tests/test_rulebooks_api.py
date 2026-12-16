@@ -41,11 +41,11 @@ def test_upload_and_search_markdown_rulebook(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
 
     md_content = (
-        "# Combat Rules\n\n"
-        "To grapple a creature, make a contested Strength (Athletics) check.\n\n"
-        "# Magic\n\n"
-        "Casting a spell requires verbal, somatic, or material components."
-    ).encode("utf-8")
+        b"# Combat Rules\n\n"
+        b"To grapple a creature, make a contested Strength (Athletics) check.\n\n"
+        b"# Magic\n\n"
+        b"Casting a spell requires verbal, somatic, or material components."
+    )
 
     upload = client.post(
         "/api/system-profiles/generic/rulebooks",
