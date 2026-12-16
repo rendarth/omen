@@ -1,27 +1,17 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Eye, Send, Square, Volume2, VolumeX } from "lucide-react";
 import {
-  DialogueAudioChunk,
   DialogueTurn,
   streamNPCDialogue,
 } from "./api";
 import { MarkdownProse } from "./MarkdownProse";
+import { useAudioQueue } from "./useAudioQueue";
 
 interface NPCDialogueBoxProps {
   campaignSlug: string;
   npcSlug: string;
   npcName: string;
   npcLabel: string;
-}
-
-function base64ToBlobUrl(base64: string, mediaType: string): string {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: mediaType });
-  return URL.createObjectURL(blob);
 }
 
 export function NPCDialogueBox({
@@ -34,99 +24,23 @@ export function NPCDialogueBox({
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [modelUsed, setModelUsed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const activeUrlRef = useRef<string | null>(null);
-  const pendingChunksRef = useRef<Map<number, DialogueAudioChunk>>(new Map());
-  const nextSeqRef = useRef<number>(0);
-  const playingRef = useRef<boolean>(false);
-
-  const cleanupCurrentAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
-    }
-    if (activeUrlRef.current) {
-      URL.revokeObjectURL(activeUrlRef.current);
-      activeUrlRef.current = null;
-    }
-  }, []);
+  const audio = useAudioQueue(setAudioError);
+  const { stop: stopAudio, enqueue: enqueueAudioChunk } = audio;
+  const isPlayingAudio = audio.isPlaying;
 
   const stopPlayback = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
     }
-    cleanupCurrentAudio();
-    pendingChunksRef.current.clear();
-    nextSeqRef.current = 0;
-    playingRef.current = false;
-    setIsPlayingAudio(false);
+    stopAudio();
     setStreaming(false);
-  }, [cleanupCurrentAudio]);
-
-  const playNextChunk = useCallback(() => {
-    if (playingRef.current) return;
-    const nextChunk = pendingChunksRef.current.get(nextSeqRef.current);
-    if (!nextChunk) {
-      setIsPlayingAudio(false);
-      return;
-    }
-    pendingChunksRef.current.delete(nextSeqRef.current);
-    nextSeqRef.current += 1;
-
-    try {
-      const url = base64ToBlobUrl(nextChunk.data_base64, nextChunk.media_type);
-      activeUrlRef.current = url;
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      playingRef.current = true;
-      setIsPlayingAudio(true);
-
-      const finishAndAdvance = () => {
-        cleanupCurrentAudio();
-        playingRef.current = false;
-        // eslint-disable-next-line react-hooks/immutability -- self-referencing useCallback predates the lint
-        playNextChunk();
-      };
-
-      audio.onended = finishAndAdvance;
-      audio.onerror = () => {
-        setAudioError("Audio playback failed for a synthesized sentence.");
-        finishAndAdvance();
-      };
-      void audio.play().catch((err: unknown) => {
-        setAudioError(
-          err instanceof Error
-            ? `Audio playback blocked: ${err.message}`
-            : "Audio playback was blocked by the browser."
-        );
-        finishAndAdvance();
-      });
-    } catch (err) {
-      setAudioError(
-        err instanceof Error ? err.message : "Failed to decode audio chunk."
-      );
-      playingRef.current = false;
-      playNextChunk();
-    }
-  }, [cleanupCurrentAudio]);
-
-  const enqueueAudioChunk = useCallback(
-    (chunk: DialogueAudioChunk) => {
-      pendingChunksRef.current.set(chunk.seq, chunk);
-      playNextChunk();
-    },
-    [playNextChunk]
-  );
+  }, [stopAudio]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
