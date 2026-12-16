@@ -87,6 +87,7 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
       <DMOnlyBlock content={detail.dm_only_notes} />
       {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
         <NPCDialogueBox
+          key={`${ctx.campaignSlug}:${detail.slug}`}
           campaignSlug={ctx.campaignSlug}
           npcSlug={detail.slug}
           npcName={detail.name}

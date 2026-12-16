@@ -44,16 +44,6 @@ export function NPCDialogueBox({
   }, [stopAudio]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
-    stopPlayback();
-    setTurns([]);
-    setPrompt("");
-    setModelUsed(null);
-    setError(null);
-    setAudioError(null);
-  }, [campaignSlug, npcSlug, stopPlayback]);
-
-  useEffect(() => {
     return () => {
       stopPlayback();
     };
