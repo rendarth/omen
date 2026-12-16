@@ -1,4 +1,4 @@
-## Agent skills
+/resuent skills
 
 ### Issue tracker
 
