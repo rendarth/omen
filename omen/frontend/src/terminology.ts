@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+
 export type CanonicalTermKey =
   | "campaign"
   | "dm"
@@ -41,4 +43,24 @@ export function resolveTerm(
   }
 
   return CANONICAL_GLOSSARY_TERMS[key];
+}
+
+export type Terms = Record<CanonicalTermKey, string>;
+
+const TERM_KEYS = Object.keys(CANONICAL_GLOSSARY_TERMS) as CanonicalTermKey[];
+
+/** Every term for a profile's terminology map, with canonical fallbacks. */
+export function resolveTerms(
+  terminology: Record<string, string> | null | undefined
+): Terms {
+  const terms = {} as Terms;
+  for (const key of TERM_KEYS) terms[key] = resolveTerm(terminology, key);
+  return terms;
+}
+
+/** Provided once by App from the active profile; defaults to canonical terms. */
+export const TerminologyContext = createContext<Terms>(resolveTerms(null));
+
+export function useTerms(): Terms {
+  return useContext(TerminologyContext);
 }

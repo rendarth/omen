@@ -1,7 +1,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BookOpen, Code2, Pencil, Plus, Trash2 } from "lucide-react";
 import type { EntityKind } from "./entityKinds";
-import type { EntityContext } from "./types";
+import { useTerms } from "../terminology";
+import { entityLabels } from "./types";
+import type { EntityContext, EntityContextInput } from "./types";
 import {
   DMOnlyPill,
   EntityListItem,
@@ -17,7 +19,7 @@ interface EntityWorkspaceProps<
   F,
 > {
   kind: EntityKind<S, D, F>;
-  ctx: EntityContext;
+  ctx: EntityContextInput;
 }
 
 /**
@@ -30,9 +32,12 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
   F,
->({ kind, ctx }: EntityWorkspaceProps<S, D, F>) {
-  const { campaignSlug, labels } = ctx;
+>({ kind, ctx: input }: EntityWorkspaceProps<S, D, F>) {
+  const terms = useTerms();
+  const { campaignSlug } = input;
+  const labels = entityLabels(terms);
   const tabLabels = labels[kind.tab];
+  const ctx: EntityContext = { ...input, labels };
 
   const [items, setItems] = useState<S[]>([]);
   const [selected, setSelected] = useState<D | null>(null);

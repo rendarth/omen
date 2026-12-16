@@ -1,4 +1,4 @@
-import { resolveTerm } from "./terminology";
+import { useTerms } from "./terminology";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import {
   RulebookSearchResult,
@@ -12,11 +12,10 @@ import {
 interface RulebookPanelProps {
   profileId: string;
   profileName: string;
-  terminology?: Record<string, string>;
 }
 
-export function RulebookPanel({ profileId, profileName, terminology }: RulebookPanelProps) {
-  const rulebooksLabel = resolveTerm(terminology, "rulebooks");
+export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
+  const { rulebooks: rulebooksLabel } = useTerms();
   const [rulebooks, setRulebooks] = useState<RulebookSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);

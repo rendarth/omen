@@ -27,7 +27,7 @@ import {
   switchCampaignSystemProfile,
 } from "./api";
 import { applyTheme, resetTheme } from "./theme";
-import { resolveTerm } from "./terminology";
+import { resolveTerms, TerminologyContext } from "./terminology";
 import { MarkdownProse } from "./MarkdownProse";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { RulebookPanel } from "./RulebookPanel";
@@ -295,12 +295,13 @@ export function App() {
   }
 
   const terminology = activeProfile?.terminology;
-  const campaignLabel = resolveTerm(terminology, "campaign");
-  const dmLabel = resolveTerm(terminology, "dm");
-  const sessionsLabel = resolveTerm(terminology, "sessions");
-  const npcsLabel = resolveTerm(terminology, "npcs");
-  const threadsLabel = resolveTerm(terminology, "plot_threads");
-  const rulebooksLabel = resolveTerm(terminology, "rulebooks");
+  const terms = resolveTerms(terminology);
+  const campaignLabel = terms.campaign;
+  const dmLabel = terms.dm;
+  const sessionsLabel = terms.sessions;
+  const npcsLabel = terms.npcs;
+  const threadsLabel = terms.plot_threads;
+  const rulebooksLabel = terms.rulebooks;
 
   const navItems: Array<{
     id: WorkspaceSection;
@@ -322,6 +323,7 @@ export function App() {
   const activeThreads = threads.filter((t) => t.status === "active");
 
   return (
+    <TerminologyContext.Provider value={terms}>
     <div
       className="flex min-h-screen"
       style={{
@@ -775,7 +777,6 @@ export function App() {
             section === "threads" ? (
             <CampaignEntitiesPanel
               campaignSlug={activeCampaign.slug}
-              terminology={activeProfile?.terminology}
               controlledTab={
                 section === "threads" ? "plot-threads" : section
               }
@@ -851,8 +852,7 @@ export function App() {
               </section>
 
               <RulebookPanel
-                terminology={activeProfile?.terminology}
-                profileId={activeCampaign.system_profile}
+                  profileId={activeCampaign.system_profile}
                 profileName={
                   activeProfile?.name ?? activeCampaign.system_profile
                 }
@@ -1099,5 +1099,6 @@ export function App() {
         </div>
       )}
     </div>
+    </TerminologyContext.Provider>
   );
 }

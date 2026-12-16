@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { listTTSProviders } from "./api";
-import { resolveTerm } from "./terminology";
 import { EntityWorkspace } from "./entities/EntityWorkspace";
 import { npcKind, sessionKind, threadKind } from "./entities/entityKinds";
-import type { EntityContext, EntityTab } from "./entities/types";
+import type { EntityContextInput, EntityTab } from "./entities/types";
 
 interface CampaignEntitiesPanelProps {
   campaignSlug: string;
-  terminology?: Record<string, string>;
   controlledTab?: EntityTab;
 }
 
@@ -15,7 +13,6 @@ const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
 
 export function CampaignEntitiesPanel({
   campaignSlug,
-  terminology,
   controlledTab,
 }: CampaignEntitiesPanelProps) {
   const tab: EntityTab = controlledTab ?? "sessions";
@@ -31,23 +28,9 @@ export function CampaignEntitiesPanel({
       });
   }, []);
 
-  const ctx: EntityContext = {
+  const ctx: EntityContextInput = {
     campaignSlug,
     voiceProviders,
-    labels: {
-      sessions: {
-        singular: resolveTerm(terminology, "session"),
-        plural: resolveTerm(terminology, "sessions"),
-      },
-      npcs: {
-        singular: resolveTerm(terminology, "npc"),
-        plural: resolveTerm(terminology, "npcs"),
-      },
-      "plot-threads": {
-        singular: resolveTerm(terminology, "plot_thread"),
-        plural: resolveTerm(terminology, "plot_threads"),
-      },
-    },
   };
 
   // `key` resets all workspace state when the campaign or tab changes.
