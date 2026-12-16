@@ -2,7 +2,7 @@
 
 Worktrees symlink `backend/.venv` from the main checkout, whose editable install
 maps `omen` to the main tree. `./check` must prepend this tree's `backend/` to
-`PYTHONPATH` so pytest, mypy and check_standards.py resolve the tree being checked.
+`PYTHONPATH` so pytest and mypy resolve the tree being checked.
 """
 
 from pathlib import Path
