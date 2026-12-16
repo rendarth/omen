@@ -92,6 +92,8 @@ def parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> Parsed
             # ``:::dm-only`` fence (open, content, or close) must not consume
             # the H1 slot, otherwise the real heading gets buried in the
             # preamble and re-emitted above it on update (#43).
+            # Leading/trailing blank lines enter ``preamble_lines`` and are
+            # trimmed by ``.strip()`` when building ``ParsedBody.preamble``.
             if not found_h1 and not in_dm_only_fence and line.startswith("# "):
                 found_h1 = True
                 heading = line[2:].strip()
@@ -153,7 +155,7 @@ def _parse_optional_int(value: object) -> int | None:
     return None
 
 
-def _parse_bullet_list(section: str) -> list[str]:
+def _parse_list_items(section: str) -> list[str]:
     """Parse relationship entries, tolerating hand-edited bullet styles.
 
     Bullets (``-``, ``*``, ``+``), numbered items, plain lines, and indented
@@ -284,7 +286,7 @@ def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         role=role,
         visibility=visibility,
         voice=voice,
-        relationships=_parse_bullet_list(parsed.sections.get("relationships", "")),
+        relationships=_parse_list_items(parsed.sections.get("relationships", "")),
         public_knowledge=parsed.sections.get("public knowledge", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
