@@ -66,4 +66,22 @@ describe("RulebookPanel", () => {
     expect(screen.getByRole("textbox")).toHaveValue("grapple");
     expect(screen.getByText(/escape DC/i)).toBeTruthy();
   });
+
+  it("clears a stale load error when a terminology refetch succeeds", async () => {
+    vi.mocked(api.listRulebooks)
+      .mockRejectedValueOnce(new Error("temporary outage"))
+      .mockResolvedValueOnce([RULEBOOK]);
+
+    const { rerender } = renderPanel("Rulebooks");
+    expect(await screen.findByText(/temporary outage/i)).toBeTruthy();
+
+    rerender(
+      <TerminologyContext.Provider value={resolveTerms({ rulebooks: "Scrolls" })}>
+        <RulebookPanel profileId="generic" profileName="Generic (Default)" />
+      </TerminologyContext.Provider>
+    );
+
+    expect(await screen.findByText("phb.pdf")).toBeTruthy();
+    expect(screen.queryByText(/temporary outage/i)).toBeNull();
+  });
 });
