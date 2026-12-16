@@ -1,4 +1,6 @@
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
+import { OllamaModelManager } from "./OllamaModelManager";
+import { SettingsPanel } from "./SettingsPanel";
 import { TerminologyContext } from "./terminology";
 import { CampaignLedger } from "./workspace/CampaignLedger";
 import { CampaignOverview } from "./workspace/CampaignOverview";
@@ -23,6 +25,12 @@ export function App() {
           onError={ws.reportError}
         />
       );
+    }
+    if (section === "settings") {
+      return <SettingsPanel key="settings" />;
+    }
+    if (section === "ollama") {
+      return <OllamaModelManager key="ollama" />;
     }
     if (!activeCampaign) {
       return <WelcomeEmpty onCreate={() => ws.setCreating(true)} />;

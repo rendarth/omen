@@ -1,0 +1,233 @@
+export interface CampaignSummary {
+  slug: string;
+  name: string;
+  description: string;
+  system_profile: string;
+  created_at: string;
+}
+
+export interface CampaignDetail extends CampaignSummary {
+  markdown: string;
+}
+
+export interface CampaignCreateInput {
+  name: string;
+  description: string;
+}
+
+export interface SystemProfile {
+  id: string;
+  name: string;
+  description: string;
+  tone: string;
+  terminology: Record<string, string>;
+  templates: Record<string, string>;
+  theme_overrides: Record<string, string>;
+  resolved_theme: Record<string, string>;
+  polarity: "dark" | "light";
+}
+
+export interface EffectiveLLMConfig {
+  system_profile: string;
+  mode: string;
+  api_base: string | null;
+  npc_dialogue: string;
+  synthesis: string;
+  embeddings: string;
+}
+
+export interface GenerateNextSessionInput {
+  previous_session_slug: string;
+  model?: string | null;
+  instructions: string;
+}
+
+export interface RulebookSummary {
+  id: string;
+  system_profile: string;
+  filename: string;
+  content_type: string;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface RulebookSearchResult {
+  rulebook_id: string;
+  filename: string;
+  page: number | null;
+  chunk_index: number;
+  content: string;
+  score: number;
+}
+
+export interface SessionWriteInput {
+  title: string;
+  session_number: number | null;
+  visibility?: string;
+  prep: string;
+  play_log: string;
+  recap: string;
+  dm_only_notes: string;
+}
+
+export interface SessionSummary {
+  slug: string;
+  title: string;
+  session_number: number | null;
+  visibility: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionDetail extends SessionSummary {
+  prep: string;
+  play_log: string;
+  recap: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export interface NPCVoiceConfig {
+  provider: string;
+  voice_id: string;
+}
+
+export interface NPCWriteInput {
+  name: string;
+  role: string;
+  visibility?: string;
+  voice: NPCVoiceConfig;
+  relationships: string[];
+  public_knowledge: string;
+  dm_only_notes: string;
+}
+
+export interface NPCSummary {
+  slug: string;
+  name: string;
+  role: string;
+  visibility: string;
+  voice: NPCVoiceConfig;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NPCDetail extends NPCSummary {
+  relationships: string[];
+  public_knowledge: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export interface PlotThreadWriteInput {
+  title: string;
+  status: string;
+  visibility?: string;
+  what_happened: string;
+  active_tensions: string;
+  what_might_happen: string;
+  dm_only_notes: string;
+}
+
+export interface PlotThreadSummary {
+  slug: string;
+  title: string;
+  status: string;
+  visibility: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlotThreadDetail extends PlotThreadSummary {
+  what_happened: string;
+  active_tensions: string;
+  what_might_happen: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export interface CredentialsConfigured {
+  providers: Record<string, boolean>;
+  api_bases?: Record<string, string>;
+}
+
+export interface CredentialsTestResponse {
+  ok: boolean;
+  provider: string;
+  detail: string | null;
+}
+
+export const CREDENTIAL_PROVIDERS: Array<{
+  id: string;
+  label: string;
+  hint: string;
+  supportsApiBase?: boolean;
+}> = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    hint: "sk-...",
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    hint: "sk-ant-...",
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    hint: "sk-or-...",
+  },
+  {
+    id: "gemini",
+    label: "Gemini",
+    hint: "AIza...",
+  },
+  {
+    id: "custom-openai-compatible",
+    label: "Custom OpenAI-compatible",
+    hint: "API key + custom api_base URL",
+    supportsApiBase: true,
+  },
+  {
+    id: "elevenlabs",
+    label: "ElevenLabs",
+    hint: "sk_...",
+  },
+];
+
+export interface OllamaModel {
+  name: string;
+  size: number | null;
+  digest: string | null;
+}
+
+export interface OllamaStatus {
+  available: boolean;
+  base_url: string;
+}
+
+export interface OllamaPullProgress {
+  status: string;
+  completed?: number;
+  total?: number;
+  percent?: number;
+  digest?: string;
+  done?: boolean;
+  model?: string;
+  error?: string;
+}
+
+export interface LLMTaskPreset {
+  cloud: string;
+  local: string;
+  alternatives: string[];
+}
+
+export interface LLMConfigResponse {
+  mode: string;
+  api_base: string | null;
+  presets: Record<string, LLMTaskPreset>;
+  global_overrides: Record<string, string>;
+  profile_overrides: Record<string, Record<string, string>>;
+}

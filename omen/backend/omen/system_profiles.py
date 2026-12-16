@@ -1,3 +1,5 @@
+from typing import Literal
+
 from omen.models import SystemProfile
 
 BASE_DARK_THEME: dict[str, str] = {
@@ -57,6 +59,7 @@ def _build_profile(
     terminology: dict[str, str],
     templates: dict[str, str],
     theme_overrides: dict[str, str],
+    polarity: Literal["dark", "light"] = "dark",
 ) -> SystemProfile:
     return SystemProfile(
         id=id,
@@ -67,6 +70,7 @@ def _build_profile(
         templates=templates,
         theme_overrides=theme_overrides,
         resolved_theme=resolve_theme(theme_overrides),
+        polarity=polarity,
     )
 
 

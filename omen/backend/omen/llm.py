@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypedDict
@@ -62,6 +63,11 @@ RECOMMENDED_PRESETS: dict[TaskTier, LLMTaskPreset] = {
 }
 
 DEFAULT_LOCAL_API_BASE = "http://localhost:11434"
+_TIER_DEFAULT_ENV: dict[TaskTier, str] = {
+    "npc_dialogue": "OMEN_DEFAULT_NPC_DIALOGUE_MODEL",
+    "synthesis": "OMEN_DEFAULT_SYNTHESIS_MODEL",
+    "embeddings": "OMEN_DEFAULT_EMBEDDINGS_MODEL",
+}
 
 
 VALID_TASK_TIERS: frozenset[str] = frozenset({"npc_dialogue", "synthesis", "embeddings"})
@@ -158,7 +164,7 @@ class LLMConfigStore:
 
     def get(self) -> LLMConfigResponse:
         raw = self._read_raw()
-        mode_val = raw.get("mode", "cloud")
+        mode_val = raw.get("mode", os.environ.get("OMEN_LLM_MODE", "cloud"))
         mode: LLMMode = "local" if mode_val == "local" else "cloud"
         api_base = raw.get("api_base")
         if api_base is not None:
@@ -217,12 +223,17 @@ class LLMConfigStore:
                 return profile_ov[tier]
             if config.global_overrides.get(tier):
                 return config.global_overrides[tier]
+            env_default = os.environ.get(_TIER_DEFAULT_ENV[tier], "").strip()
+            if env_default:
+                return env_default
             preset = RECOMMENDED_PRESETS[tier]
             return preset.local if config.mode == "local" else preset.cloud
 
         effective_api_base = config.api_base
         if config.mode == "local" and not effective_api_base:
-            effective_api_base = DEFAULT_LOCAL_API_BASE
+            effective_api_base = (
+                os.environ.get("OMEN_OLLAMA_BASE_URL", "").strip() or DEFAULT_LOCAL_API_BASE
+            )
 
         return EffectiveLLMConfig(
             system_profile=system_profile,

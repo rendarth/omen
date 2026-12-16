@@ -15,6 +15,8 @@
   --accent-subtle: rgba(201, 138, 58, 0.12);
   --danger: #c45c5c;
   --danger-subtle: rgba(196, 92, 92, 0.1);
+  --success: #22c55e;
+  --success-subtle: rgba(34, 197, 94, 0.1);
   --bg-scrim: rgba(0, 0, 0, 0.72);
   --spoiler-dm-bg: rgba(196, 92, 92, 0.08);
   --spoiler-dm-border: #b85454;

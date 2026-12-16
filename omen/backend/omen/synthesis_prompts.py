@@ -1,7 +1,13 @@
 """DM-facing synthesis prompts. Not gated: the DM may see everything, including DM-only notes."""
 
 from omen.llm import LLMMessage
-from omen.models import CampaignDetail, PlotThreadDetail, SessionDetail, SystemProfile
+from omen.models import (
+    CampaignDetail,
+    PlotThreadDetail,
+    PlotThreadSummary,
+    SessionDetail,
+    SystemProfile,
+)
 
 
 def build_session_synthesis_messages(
@@ -25,6 +31,43 @@ def build_session_synthesis_messages(
         f"Play Log:\n{session.play_log or '(none)'}",
         f"Current Recap:\n{session.recap or '(none)'}",
         f"DM-Only Notes:\n{session.dm_only_notes or '(none)'}",
+    ]
+    if instructions.strip():
+        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": "\n\n".join(user_parts)},
+    ]
+
+
+def build_next_session_messages(
+    *,
+    campaign: CampaignDetail,
+    profile: SystemProfile,
+    previous: SessionDetail,
+    threads: list[PlotThreadSummary],
+    instructions: str = "",
+) -> list[LLMMessage]:
+    """Build a DM-facing prompt to draft the next Session's Prep section.
+
+    Pulls context from the previous Session's recap/play log plus the active
+    Plot Threads, so the generated Prep continues the story where it left off.
+    """
+    thread_lines = (
+        "\n".join(f"- {t.title} (status: {t.status})" for t in threads if t.status == "active")
+        or "(none)"
+    )
+    system_prompt = (
+        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
+        f"System Profile: {profile.name} (Tone: {profile.tone}). "
+        "Draft the Prep section for the next Session: clear, structured Markdown "
+        "ready to paste into the DM's notebook."
+    )
+    user_parts = [
+        f"Draft the 'prep' section for the next Session in '{campaign.name}', continuing from Session '{previous.title}'.",
+        f"Previous Session Recap:\n{previous.recap or '(none)'}",
+        f"Previous Session Play Log:\n{previous.play_log or '(none)'}",
+        f"Active Plot Threads:\n{thread_lines}",
     ]
     if instructions.strip():
         user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")

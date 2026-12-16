@@ -46,6 +46,16 @@ def test_list_system_profiles_returns_builtin_profiles_with_resolved_themes(
     assert "--danger-subtle" in cy_borg["theme_overrides"]
 
 
+def test_system_profiles_expose_polarity_defaulting_to_dark(
+    client: TestClient,
+) -> None:
+    response = client.get("/api/system-profiles")
+    assert response.status_code == 200
+    for profile in response.json():
+        assert "polarity" in profile
+        assert profile["polarity"] == "dark"
+
+
 def test_get_system_profile_by_id_and_404_for_unknown(client: TestClient) -> None:
     response = client.get("/api/system-profiles/cy-borg")
     assert response.status_code == 200
