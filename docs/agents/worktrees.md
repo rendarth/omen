@@ -4,9 +4,17 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 
 ## Conventions
 
-- **Location**: `.worktrees/<branch>` at the repo root (gitignored).
-- **Branch name**: `issue-<number>-<slug>` (lowercase kebab-case, e.g. `issue-42-fix-tts`).
-- **One issue per worktree**: keep each worktree scoped to a single issue so multiple issues can be developed, reviewed, or tested in parallel without switching branches or stashing.
+- **Branch name**: `<type>/issue-<number>-<slug>` (lowercase kebab-case), where `<type>` is one of:
+  - `fix` — bug fixes (e.g. `fix/issue-42-tts-crash`)
+  - `feat` — new features (e.g. `feat/issue-43-audio-queue`)
+  - `refactor` — behavior-preserving restructuring
+  - `docs` — documentation only
+  - `chore` — tooling, deps, config, maintenance
+- **Worktree location**: `.worktrees/issue-<number>-<slug>` at the repo root (gitignored). Keeping the directory flat avoids nested folders inside `.worktrees/`.
+- **Commit messages**: Use [Conventional Commits](https://www.conventionalcommits.org/) with the issue number so `git log` is easy to scan during code review:
+  - `<type>(<scope>): <short summary> (#<number>)`
+  - Examples: `fix(tts): handle empty audio buffer (#42)`, `feat(ui): add spoiler gate toggle (#43)`
+- **One issue per worktree**: keep each worktree scoped to a single issue, and remove it as soon as the branch is merged so old trees never pile up.
 
 ## Lifecycle
 
@@ -15,19 +23,19 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 From the repo root, branch off the current integration/main branch (e.g. `HEAD` or `main`):
 
 ```bash
-git worktree add -b issue-<number>-<slug> .worktrees/issue-<number>-<slug>
+git worktree add -b <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug>
 ```
 
 To base it on a specific branch or ref:
 
 ```bash
-git worktree add -b issue-<number>-<slug> .worktrees/issue-<number>-<slug> <base-ref>
+git worktree add -b <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> <base-ref>
 ```
 
 If the branch already exists:
 
 ```bash
-git worktree add .worktrees/issue-<number>-<slug> issue-<number>-<slug>
+git worktree add .worktrees/issue-<number>-<slug> <type>/issue-<number>-<slug>
 ```
 
 ### 2. Work inside the worktree
@@ -37,18 +45,28 @@ Run all edits, builds, tests, and commits inside `.worktrees/issue-<number>-<slu
 - Untracked local files (such as `.env`, `omen/backend/.venv`, or `omen/frontend/node_modules`) are not copied automatically by `git worktree add` — install or link them in the worktree as needed for the issue.
 - Always verify you are in the worktree (`pwd` / `git branch --show-current`) before committing.
 
-### 3. Inspect active worktrees
+### 3. Review changes for an issue
+
+From inside the worktree (replace `main` with your target base branch if different):
+
+```bash
+git log --oneline main..HEAD      # commits for this issue only
+git diff --stat main...HEAD       # summary of changed files
+git diff main...HEAD              # full diff for this issue
+```
+
+### 4. Inspect active worktrees
 
 ```bash
 git worktree list
 ```
 
-### 4. Clean up after merge
+### 5. Clean up after merge
 
 Once the issue branch is merged and closed, remove the worktree and delete the local branch from the repo root:
 
 ```bash
 git worktree remove .worktrees/issue-<number>-<slug>
-git branch -d issue-<number>-<slug>
+git branch -d <type>/issue-<number>-<slug>
 git worktree prune
 ```

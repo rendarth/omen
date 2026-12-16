@@ -6,7 +6,7 @@ Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI
 
 ### Worktrees
 
-Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `issue-<number>-<slug>`. See `docs/agents/worktrees.md`.
+Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. See `docs/agents/worktrees.md`.
 
 ### Triage labels
 
