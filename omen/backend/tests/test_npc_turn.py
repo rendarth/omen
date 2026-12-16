@@ -23,7 +23,7 @@ from omen.npc_turn import (
     start_npc_turn,
 )
 from omen.system_profiles import SystemProfileRegistry
-from omen.tts import AudioChunk, TTSProviderError, TTSProviderRegistry
+from omen.tts import AudioChunk, TTSProvider, TTSProviderError, TTSProviderRegistry
 
 
 class FakeLLM:
@@ -57,7 +57,9 @@ class FakeTTS:
 
 
 class Rig:
-    def __init__(self, tmp_path: Path, llm: FakeLLM, tts: FakeTTS, provider: str = "local") -> None:
+    def __init__(
+        self, tmp_path: Path, llm: FakeLLM, tts: TTSProvider, provider: str = "local"
+    ) -> None:
         self.store = CampaignStore(tmp_path / "workspace")
         self.entities = EntityStore(self.store)
         self.profiles = SystemProfileRegistry()
@@ -126,7 +128,7 @@ class BlockingTTS:
 
 def test_slow_tts_does_not_block_token_streaming(tmp_path: Path) -> None:
     tts = BlockingTTS()
-    rig = Rig(tmp_path, FakeLLM(["One.", " Two.", " Three."]), tts)  # type: ignore[arg-type]
+    rig = Rig(tmp_path, FakeLLM(["One.", " Two.", " Three."]), tts)
     stream = start_npc_turn(
         store=rig.store,
         entities=rig.entities,

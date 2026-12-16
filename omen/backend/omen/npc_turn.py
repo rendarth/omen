@@ -121,7 +121,7 @@ def start_npc_turn(
                 item = tts_q.get()
                 if item is None:
                     break
-                sentence, done_evt = item
+                sentence, synthesized = item
                 try:
                     if cancel.is_set() or tts_failed.is_set():
                         continue
@@ -145,7 +145,7 @@ def start_npc_turn(
                         )
                         seq += 1
                 finally:
-                    done_evt.set()
+                    synthesized.set()
 
         tts_thread = threading.Thread(target=_tts_worker, daemon=True)
 
@@ -158,9 +158,11 @@ def start_npc_turn(
                     out_q.put(TokenEvent(token))
                     if not tts_failed.is_set():
                         for sentence in chunker.push(token):
-                            done_evt = threading.Event()
-                            tts_q.put((sentence, done_evt))
-                            done_evt.wait(timeout=0.01)
+                            synthesized = threading.Event()
+                            tts_q.put((sentence, synthesized))
+                            # Brief grace window so fast TTS interleaves audio right after its
+                            # sentence, while slow/blocking synthesis never stalls text tokens.
+                            synthesized.wait(timeout=0.01)
                 if not cancel.is_set() and not tts_failed.is_set():
                     tail = chunker.flush()
                     if tail:
