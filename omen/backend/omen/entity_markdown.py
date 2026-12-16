@@ -1,0 +1,346 @@
+import re
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import yaml
+
+from omen.campaigns import split_frontmatter
+from omen.models import (
+    NPCDetail,
+    NPCVoiceConfig,
+    NPCWrite,
+    PlotThreadDetail,
+    PlotThreadWrite,
+    SessionDetail,
+    SessionWrite,
+)
+from omen.spoiler_gate import (
+    is_dm_fence_close,
+    is_dm_fence_open,
+    normalize_visibility,
+    unwrap_dm_only,
+    wrap_dm_only,
+)
+
+_LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
+
+_SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
+_NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only notes"})
+_PLOT_THREAD_KNOWN_SECTIONS = frozenset(
+    {"what happened", "active tensions", "what might happen", "dm-only notes"}
+)
+
+
+class ParsedBody(NamedTuple):
+    """An entity Markdown body split into known sections and preserved regions.
+
+    ``preamble`` and ``heading`` capture everything outside the recognized H2
+    sections so the update path can re-serialize the document without
+    clobbering manual edits (ADR-0001).
+    """
+
+    sections: dict[str, str]
+    extra_sections: list[tuple[str, str]]
+    preamble: str
+    heading: str
+
+
+def parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> ParsedBody:
+    """Parse known H2 sections while respecting :::dm-only fences.
+
+    Unrecognized top-level H2 sections are preserved as extras, and every
+    line before the first H2 (an optional ``# `` title line plus any preamble
+    prose, including fenced blocks) is captured verbatim instead of dropped.
+    """
+    sections: dict[str, list[str]] = {}
+    extra_sections: list[tuple[str, list[str]]] = []
+    preamble_lines: list[str] = []
+    heading = ""
+    found_h1 = False
+    current_known: str | None = None
+    current_extra_idx: int | None = None
+    in_dm_only_fence = False
+
+    for line in body.splitlines():
+        stripped = line.strip()
+        if is_dm_fence_open(stripped):
+            in_dm_only_fence = True
+        elif is_dm_fence_close(stripped) and in_dm_only_fence:
+            in_dm_only_fence = False
+
+        if not in_dm_only_fence and line.startswith("## "):
+            raw_heading = line[3:].strip()
+            lower_heading = raw_heading.lower()
+            if lower_heading in known_headings:
+                current_known = lower_heading
+                current_extra_idx = None
+                sections.setdefault(lower_heading, [])
+                continue
+            # Preserve unrecognized top-level H2 sections externally added to Markdown
+            current_known = None
+            extra_sections.append((raw_heading, []))
+            current_extra_idx = len(extra_sections) - 1
+            continue
+
+        if current_known is not None:
+            sections[current_known].append(line)
+        elif current_extra_idx is not None:
+            extra_sections[current_extra_idx][1].append(line)
+        else:
+            # Before the first section: optional title H1, then preamble prose.
+            if not found_h1 and not in_dm_only_fence:
+                if not stripped:
+                    continue
+                if line.startswith("# "):
+                    found_h1 = True
+                    heading = line[2:].strip()
+                    continue
+                found_h1 = True
+            preamble_lines.append(line)
+
+    parsed_known = {k: "\n".join(v).strip() for k, v in sections.items()}
+    parsed_extra = [(h, "\n".join(v).strip()) for h, v in extra_sections]
+    return ParsedBody(
+        sections=parsed_known,
+        extra_sections=parsed_extra,
+        preamble="\n".join(preamble_lines).strip(),
+        heading=heading,
+    )
+
+
+@dataclass(frozen=True)
+class RenderContext:
+    """State the renderers need to re-serialize a document losslessly."""
+
+    created_at: str
+    updated_at: str
+    existing_meta: dict[str, object] | None = None
+    extra_sections: list[tuple[str, str]] | None = None
+    preamble: str = ""
+    heading_override: str | None = None
+
+
+def _render_markdown_document(
+    *,
+    frontmatter_data: dict[str, object],
+    heading: str,
+    sections: list[tuple[str, str]],
+    extra_sections: list[tuple[str, str]] | None = None,
+    preamble: str = "",
+) -> str:
+    frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False).strip()
+    parts: list[str] = [f"# {heading}"]
+    if preamble.strip():
+        parts.append(preamble.strip())
+    all_sections = list(sections) + (extra_sections or [])
+    for section_title, section_body in all_sections:
+        cleaned = section_body.strip()
+        if cleaned:
+            parts.append(f"## {section_title}\n\n{cleaned}")
+        else:
+            parts.append(f"## {section_title}")
+    body = "\n\n".join(parts) + "\n"
+    return f"---\n{frontmatter}\n---\n\n{body}"
+
+
+def _parse_optional_int(value: object) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _parse_bullet_list(section: str) -> list[str]:
+    """Parse relationship entries, tolerating hand-edited bullet styles.
+
+    Bullets (``-``, ``*``, ``+``), numbered items, plain lines, and indented
+    continuation lines all survive the round-trip instead of being dropped.
+    """
+    items: list[str] = []
+    for raw_line in section.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        marker = _LIST_ITEM_MARKER_RE.match(stripped)
+        if marker:
+            items.append(stripped[marker.end() :].strip())
+        elif items and raw_line[0].isspace():
+            items[-1] = f"{items[-1]} {stripped}"
+        else:
+            items.append(stripped)
+    return items
+
+
+# --- Session serialization ---
+
+
+def render_session_markdown(slug: str, payload: SessionWrite, ctx: RenderContext) -> str:
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "title": payload.title.strip(),
+            "session_number": payload.session_number,
+            "visibility": payload.visibility.strip() or "public",
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return _render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.title.strip(),
+        sections=[
+            ("Prep", payload.prep),
+            ("Play Log", payload.play_log),
+            ("Recap", payload.recap),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
+        ],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
+    meta, body = split_frontmatter(raw)
+    parsed = parse_known_h2_sections(body, _SESSION_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    title = str(meta.get("title") or slug)
+    session_number = _parse_optional_int(meta.get("session_number"))
+    visibility = normalize_visibility(meta.get("visibility"))
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return SessionDetail(
+        slug=slug,
+        title=title,
+        session_number=session_number,
+        visibility=visibility,
+        prep=parsed.sections.get("prep", ""),
+        play_log=parsed.sections.get("play log", ""),
+        recap=parsed.sections.get("recap", ""),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
+
+
+# --- NPC serialization ---
+
+
+def render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> str:
+    cleaned_relationships = [r.strip() for r in payload.relationships if r.strip()]
+    relationships_md = "\n".join(f"- {rel}" for rel in cleaned_relationships)
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "name": payload.name.strip(),
+            "role": payload.role.strip(),
+            "voice": {
+                "provider": payload.voice.provider.strip() or "local",
+                "voice_id": payload.voice.voice_id.strip(),
+            },
+            "visibility": payload.visibility.strip() or "public",
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return _render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.name.strip(),
+        sections=[
+            ("Relationships", relationships_md),
+            ("Public Knowledge", payload.public_knowledge),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
+        ],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
+    meta, body = split_frontmatter(raw)
+    parsed = parse_known_h2_sections(body, _NPC_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    name = str(meta.get("name") or slug)
+    role = str(meta.get("role") or "")
+    visibility = normalize_visibility(meta.get("visibility"))
+    raw_voice = meta.get("voice")
+    if isinstance(raw_voice, dict):
+        voice = NPCVoiceConfig(
+            provider=str(raw_voice.get("provider") or "local"),
+            voice_id=str(raw_voice.get("voice_id") or ""),
+        )
+    else:
+        voice = NPCVoiceConfig()
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return NPCDetail(
+        slug=slug,
+        name=name,
+        role=role,
+        visibility=visibility,
+        voice=voice,
+        relationships=_parse_bullet_list(parsed.sections.get("relationships", "")),
+        public_knowledge=parsed.sections.get("public knowledge", ""),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
+
+
+# --- Plot Thread serialization ---
+
+
+def render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: RenderContext) -> str:
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "title": payload.title.strip(),
+            "status": payload.status.strip() or "active",
+            "visibility": payload.visibility.strip() or "public",
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return _render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.title.strip(),
+        sections=[
+            ("What Happened", payload.what_happened),
+            ("Active Tensions", payload.active_tensions),
+            ("What Might Happen", payload.what_might_happen),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
+        ],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail:
+    meta, body = split_frontmatter(raw)
+    parsed = parse_known_h2_sections(body, _PLOT_THREAD_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    title = str(meta.get("title") or slug)
+    status_val = str(meta.get("status") or "active")
+    visibility = normalize_visibility(meta.get("visibility"))
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return PlotThreadDetail(
+        slug=slug,
+        title=title,
+        status=status_val,
+        visibility=visibility,
+        what_happened=parsed.sections.get("what happened", ""),
+        active_tensions=parsed.sections.get("active tensions", ""),
+        what_might_happen=parsed.sections.get("what might happen", ""),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
