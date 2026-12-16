@@ -5,21 +5,22 @@ import {
   streamNPCDialogue,
 } from "./api";
 import { MarkdownProse } from "./MarkdownProse";
+import { useTerms } from "./terminology";
 import { useAudioQueue } from "./useAudioQueue";
 
 interface NPCDialogueBoxProps {
   campaignSlug: string;
   npcSlug: string;
   npcName: string;
-  npcLabel: string;
 }
 
 export function NPCDialogueBox({
   campaignSlug,
   npcSlug,
   npcName,
-  npcLabel,
 }: NPCDialogueBoxProps) {
+  const terms = useTerms();
+  const npcLabel = terms.npc;
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
   const [streaming, setStreaming] = useState(false);
@@ -41,16 +42,6 @@ export function NPCDialogueBox({
     stopAudio();
     setStreaming(false);
   }, [stopAudio]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
-    stopPlayback();
-    setTurns([]);
-    setPrompt("");
-    setModelUsed(null);
-    setError(null);
-    setAudioError(null);
-  }, [campaignSlug, npcSlug, stopPlayback]);
 
   useEffect(() => {
     return () => {

@@ -1,6 +1,7 @@
 import { CSSProperties, ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { MarkdownProse } from "../MarkdownProse";
+import { useTerms } from "../terminology";
 
 const VISIBILITY_OPTIONS = ["public", "dm-only"];
 
@@ -69,9 +70,10 @@ export function SpoilerGateCallout({
   );
 }
 
-export function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel: string }) {
+export function DMOnlyBlock({ content }: { content: string }) {
+  const terms = useTerms();
   return (
-    <SpoilerGateCallout headerText={`Hidden from AI ${npcsLabel} by Spoiler Gate`}>
+    <SpoilerGateCallout headerText={`Hidden from AI ${terms.npcs} by Spoiler Gate`}>
       {content.trim() ? (
         <MarkdownProse content={content} />
       ) : (
@@ -207,24 +209,13 @@ export function VisibilityField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium">
-        Visibility
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full border px-3 py-1.5 text-sm outline-none"
-        style={INPUT_STYLE}
-      >
-        {optionsWithCurrent(VISIBILITY_OPTIONS, value).map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      id={id}
+      label="Visibility"
+      value={value}
+      options={VISIBILITY_OPTIONS}
+      onChange={onChange}
+    />
   );
 }
 

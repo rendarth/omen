@@ -1,9 +1,10 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { BookOpen, Code2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { DocumentViewToggle } from "../DocumentViewToggle";
 import type { EntityKind } from "./entityKinds";
 import { useTerms } from "../terminology";
 import { entityLabels } from "./types";
-import type { EntityContext, EntityContextInput } from "./types";
+import type { EntityContext } from "./types";
 import {
   DMOnlyPill,
   EntityListItem,
@@ -13,13 +14,18 @@ import {
 
 type Mode = "view" | "create" | "edit";
 
+interface LoadOptions {
+  selectSlug?: string;
+  autoSelectFirst?: boolean;
+}
+
 interface EntityWorkspaceProps<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
   F,
 > {
   kind: EntityKind<S, D, F>;
-  ctx: EntityContextInput;
+  ctx: EntityContext;
 }
 
 /**
@@ -32,12 +38,10 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
   F,
->({ kind, ctx: input }: EntityWorkspaceProps<S, D, F>) {
+>({ kind, ctx }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
-  const { campaignSlug } = input;
-  const labels = entityLabels(terms);
-  const tabLabels = labels[kind.tab];
-  const ctx: EntityContext = { ...input, labels };
+  const { campaignSlug } = ctx;
+  const tabLabels = entityLabels(terms)[kind.tab];
 
   const [items, setItems] = useState<S[]>([]);
   const [selected, setSelected] = useState<D | null>(null);
@@ -45,41 +49,63 @@ export function EntityWorkspace<
   const [mode, setMode] = useState<Mode>("view");
   const [showSource, setShowSource] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(
-    async (options?: { selectSlug?: string; autoSelectFirst?: boolean }) => {
-      setLoading(true);
-      setError(null);
+  /**
+   * Loads the list (and optionally one entry). All state updates happen in
+   * async callbacks guarded by `isCancelled`, so the mount effect below stays
+   * free of synchronous setState.
+   */
+  const load = useCallback(
+    async (options: LoadOptions = {}, isCancelled: () => boolean = () => false) => {
       try {
         const list = await kind.list(campaignSlug);
+        if (isCancelled()) return;
         setItems(list);
-        if (options?.selectSlug) {
-          setSelected(await kind.get(campaignSlug, options.selectSlug));
+        if (options.selectSlug) {
+          const detail = await kind.get(campaignSlug, options.selectSlug);
+          if (!isCancelled()) setSelected(detail);
         } else if (list.length === 0) {
           setSelected(null);
-        } else if (options?.autoSelectFirst) {
-          setSelected(await kind.get(campaignSlug, list[0].slug));
+        } else if (options.autoSelectFirst) {
+          const detail = await kind.get(campaignSlug, list[0].slug);
+          if (!isCancelled()) setSelected(detail);
         }
       } catch (err) {
+        if (isCancelled()) return;
         setError(
           err instanceof Error
             ? err.message
             : `Failed to load ${terms.campaign} entities`
         );
       } finally {
-        setLoading(false);
+        if (!isCancelled()) setLoading(false);
       }
     },
     [kind, campaignSlug, terms]
   );
 
+  /** Handler-driven reloads announce themselves; the mount load starts silent. */
+  const refresh = useCallback(
+    async (options: LoadOptions = {}) => {
+      setLoading(true);
+      setError(null);
+      await load(options);
+    },
+    [load]
+  );
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount; migrate to a data-loading hook
-    void refresh({ autoSelectFirst: true });
-  }, [refresh]);
+    let cancelled = false;
+    void (async () => {
+      await load({ autoSelectFirst: true }, () => cancelled);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   function resetTransient() {
     setError(null);
@@ -129,7 +155,9 @@ export function EntityWorkspace<
       setMode("view");
       await refresh({ selectSlug: saved.slug });
     } catch (err) {
-      setError(err instanceof Error ? err.message : kind.saveError(ctx));
+      setError(
+        err instanceof Error ? err.message : `Failed to save ${tabLabels.singular}`
+      );
     } finally {
       setSaving(false);
     }
@@ -270,61 +298,7 @@ export function EntityWorkspace<
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div
-                    role="group"
-                    aria-label="Document view mode"
-                    className="inline-flex border p-0.5"
-                    style={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      borderRadius: "var(--radius-sm)",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={!showSource}
-                      onClick={() => setShowSource(false)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
-                      style={{
-                        borderRadius: "var(--radius-sm)",
-                        backgroundColor: !showSource
-                          ? "var(--bg-elevated)"
-                          : "transparent",
-                        color: !showSource
-                          ? "var(--text-primary)"
-                          : "var(--text-muted)",
-                      }}
-                    >
-                      <BookOpen
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                      Prose
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={showSource}
-                      onClick={() => setShowSource(true)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
-                      style={{
-                        borderRadius: "var(--radius-sm)",
-                        backgroundColor: showSource
-                          ? "var(--bg-elevated)"
-                          : "transparent",
-                        color: showSource
-                          ? "var(--text-primary)"
-                          : "var(--text-muted)",
-                      }}
-                    >
-                      <Code2
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                      Source
-                    </button>
-                  </div>
+                  <DocumentViewToggle showSource={showSource} onChange={setShowSource} />
                   <button
                     type="button"
                     onClick={openEditForm}

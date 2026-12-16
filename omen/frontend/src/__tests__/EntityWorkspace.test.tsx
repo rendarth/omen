@@ -12,6 +12,8 @@ vi.mock("../api", async () => {
     getNPC: vi.fn(),
     createNPC: vi.fn(),
     deleteNPC: vi.fn(),
+    listSessions: vi.fn(),
+    createSession: vi.fn(),
     listTTSProviders: vi.fn(),
   };
 });
@@ -30,7 +32,7 @@ const NPC: api.NPCDetail = {
   updated_at: "",
 };
 
-describe("entity workspace (NPC tab)", () => {
+describe("entity workspace", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.listTTSProviders).mockResolvedValue(["local"]);
@@ -62,6 +64,17 @@ describe("entity workspace (NPC tab)", () => {
       )
     );
     expect(await screen.findByRole("heading", { name: "Vane" })).toBeTruthy();
+  });
+
+  it("falls back to the resolved Session term when a save fails without an error object", async () => {
+    vi.mocked(api.listSessions).mockResolvedValue([]);
+    vi.mocked(api.createSession).mockRejectedValue("no backend");
+    const user = userEvent.setup();
+    render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="sessions" />);
+    await user.click(screen.getByRole("button", { name: /new session/i }));
+    await user.type(screen.getByLabelText("Title"), "The Sunken Chapel");
+    await user.click(screen.getByRole("button", { name: /save markdown/i }));
+    expect(await screen.findByText("Failed to save Session")).toBeTruthy();
   });
 
   it("deletes after confirmation", async () => {

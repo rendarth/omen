@@ -10,12 +10,8 @@ export interface EntityLabels {
 /** Campaign-wide context every entity form and detail view may need. */
 export interface EntityContext {
   campaignSlug: string;
-  labels: Record<EntityTab, EntityLabels>;
   voiceProviders: string[];
 }
-
-/** What the panel supplies; the workspace adds the labels from `useTerms()`. */
-export type EntityContextInput = Omit<EntityContext, "labels">;
 
 export interface FormProps<F> {
   form: F;

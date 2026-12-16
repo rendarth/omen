@@ -31,12 +31,7 @@ import {
   ThreadForm,
 } from "./EntityForms";
 import { NpcView, SessionView, ThreadView } from "./EntityDetails";
-import type {
-  DetailProps,
-  EntityContext,
-  EntityTab,
-  FormProps,
-} from "./types";
+import type { DetailProps, EntityTab, FormProps } from "./types";
 
 export interface ListItemView {
   title: string;
@@ -64,7 +59,6 @@ export interface EntityKind<
   toForm(detail: D): F;
   heading(detail: D): string;
   listItem(summary: S): ListItemView;
-  saveError(ctx: EntityContext): string;
   Fields: ComponentType<FormProps<F>>;
   View: ComponentType<DetailProps<D>>;
 }
@@ -121,7 +115,6 @@ export const sessionKind: EntityKind<SessionSummary, SessionDetail, SessionForm>
     subtitle: `${s.session_number !== null ? `#${s.session_number} · ` : ""}${s.slug}.md`,
     isDmOnly: s.visibility === "dm-only",
   }),
-  saveError: () => "Failed to save session",
   Fields: SessionFields,
   View: SessionView,
 };
@@ -177,7 +170,6 @@ export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
     subtitle: n.role || n.voice.provider,
     isDmOnly: n.visibility === "dm-only",
   }),
-  saveError: (ctx) => `Failed to save ${ctx.labels.npcs.singular}`,
   Fields: NpcFields,
   View: NpcView,
 };
@@ -225,7 +217,6 @@ export const threadKind: EntityKind<PlotThreadSummary, PlotThreadDetail, ThreadF
     subtitle: t.status.toUpperCase(),
     isDmOnly: t.visibility === "dm-only",
   }),
-  saveError: () => "Failed to save plot thread",
   Fields: ThreadFields,
   View: ThreadView,
 };

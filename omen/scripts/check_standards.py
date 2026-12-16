@@ -53,27 +53,8 @@ FORBIDDEN_ROUTE_IMPORTS = ("omen.npc_context", "litellm", "httpx")
 NOQA_S101_DEBT: dict[str, int] = {
     "backend/omen/npc_context.py": 2,  # _text/_items allow-list invariants
 }
-EFFECT_SUPPRESSION_DEBT: dict[str, int] = {
-    "frontend/src/NPCDialogueBox.tsx": 1,  # #37
-    "frontend/src/RulebookPanel.tsx": 1,  # #37
-    "frontend/src/entities/EntityWorkspace.tsx": 1,  # #37
-}
-TERM_DEBT = {
-    ("frontend/src/entities/entityKinds.tsx", "Failed to save session"),  # #38
-    ("frontend/src/entities/entityKinds.tsx", "Failed to save plot thread"),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to load campaigns",
-    ),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to open campaign",
-    ),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to create campaign",
-    ),  # #38
-}
+EFFECT_SUPPRESSION_DEBT: dict[str, int] = {}
+TERM_DEBT: set[tuple[str, str]] = set()
 
 
 def py_files() -> list[Path]:
