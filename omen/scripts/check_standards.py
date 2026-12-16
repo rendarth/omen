@@ -54,17 +54,11 @@ NOQA_S101_DEBT: dict[str, int] = {
     "backend/omen/npc_context.py": 2,  # _text/_items allow-list invariants
 }
 EFFECT_SUPPRESSION_DEBT: dict[str, int] = {
-    "frontend/src/SynthesisBox.tsx": 1,  # #37
     "frontend/src/NPCDialogueBox.tsx": 1,  # #37
     "frontend/src/RulebookPanel.tsx": 1,  # #37
     "frontend/src/entities/EntityWorkspace.tsx": 1,  # #37
-    "frontend/src/workspace/useCampaignWorkspace.ts": 1,  # #37
 }
 TERM_DEBT = {
-    (
-        "frontend/src/entities/EntityWorkspace.tsx",
-        "Failed to load campaign entities",
-    ),  # #38
     ("frontend/src/entities/entityKinds.tsx", "Failed to save session"),  # #38
     ("frontend/src/entities/entityKinds.tsx", "Failed to save plot thread"),  # #38
     (

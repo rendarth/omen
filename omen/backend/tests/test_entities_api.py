@@ -435,6 +435,63 @@ def test_update_preserves_preamble_and_custom_heading(
     assert "Original prep." not in raw
 
 
+def test_update_keeps_heading_when_dm_only_block_precedes_it(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    """A :::dm-only block before the H1 must not bury or displace the heading.
+
+    Regression test for #43: parsing a hand-edited file whose ``:::dm-only``
+    block precedes the ``# `` title must capture the title as ``heading`` and
+    preserve it as the document's first line on update, instead of leaving a
+    dangling empty heading and burying the real H1 in the preamble.
+    """
+    campaign_slug = _create_campaign(client)
+    npc_path = workspace_dir / campaign_slug / "npcs" / "key-master.md"
+    npc_path.write_text(
+        "---\n"
+        "slug: key-master\n"
+        "name: The Key Master\n"
+        "role: Gatekeeper\n"
+        "---\n\n"
+        ":::dm-only\n"
+        "The key is hidden behind the third shelf.\n"
+        ":::\n\n"
+        "# The Key Master\n\n"
+        "A grim gatekeeper.\n\n"
+        "## Relationships\n\n"
+        "- Knows where the bodies are buried\n\n",
+        encoding="utf-8",
+    )
+
+    loaded = client.get(f"/api/campaigns/{campaign_slug}/npcs/key-master")
+    assert loaded.status_code == 200
+    assert loaded.json()["name"] == "The Key Master"
+
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/npcs/key-master",
+        json={
+            "name": "The Key Master",
+            "role": "Gatekeeper",
+            "visibility": "public",
+            "voice": {"provider": "kokoro", "voice_id": "af_heart"},
+            "relationships": ["Knows where the bodies are buried"],
+            "public_knowledge": "A grim gatekeeper.",
+            "dm_only_notes": "The key is hidden behind the third shelf.",
+        },
+    )
+    assert update_res.status_code == 200
+    raw = npc_path.read_text(encoding="utf-8")
+
+    # The H1 must remain the first line of the document body (right after the
+    # frontmatter separator), not a dangling empty heading.
+    assert "---\n\n# The Key Master" in raw
+    assert "---\n\n# \n" not in raw
+
+    # The dm-only block and its content survive the update.
+    assert "The key is hidden behind the third shelf." in raw
+    assert raw.count("# The Key Master") == 1
+
+
 def test_dm_only_section_with_trailing_content_round_trips_cleanly(
     client: TestClient, workspace_dir: Path
 ) -> None:

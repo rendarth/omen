@@ -88,14 +88,14 @@ def parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> Parsed
             extra_sections[current_extra_idx][1].append(line)
         else:
             # Before the first section: optional title H1, then preamble prose.
-            if not found_h1 and not in_dm_only_fence:
-                if not stripped:
-                    continue
-                if line.startswith("# "):
-                    found_h1 = True
-                    heading = line[2:].strip()
-                    continue
+            # Only an actual ``# `` title line claims the heading; a preceding
+            # ``:::dm-only`` fence (open, content, or close) must not consume
+            # the H1 slot, otherwise the real heading gets buried in the
+            # preamble and re-emitted above it on update (#43).
+            if not found_h1 and not in_dm_only_fence and line.startswith("# "):
                 found_h1 = True
+                heading = line[2:].strip()
+                continue
             preamble_lines.append(line)
 
     parsed_known = {k: "\n".join(v).strip() for k, v in sections.items()}

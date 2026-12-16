@@ -25,6 +25,7 @@ export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
       />
       <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
       <SynthesisBox
+        key={`session-${ctx.campaignSlug}-${detail.slug}`}
         campaignSlug={ctx.campaignSlug}
         entityType="session"
         entitySlug={detail.slug}
@@ -141,6 +142,7 @@ export function ThreadView({ detail, ctx }: DetailProps<PlotThreadDetail>) {
       />
       <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
       <SynthesisBox
+        key={`thread-${ctx.campaignSlug}-${detail.slug}`}
         campaignSlug={ctx.campaignSlug}
         entityType="plot-thread"
         entitySlug={detail.slug}

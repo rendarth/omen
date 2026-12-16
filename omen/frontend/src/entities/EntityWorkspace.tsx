@@ -65,13 +65,15 @@ export function EntityWorkspace<
         }
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Failed to load campaign entities"
+          err instanceof Error
+            ? err.message
+            : `Failed to load ${terms.campaign} entities`
         );
       } finally {
         setLoading(false);
       }
     },
-    [kind, campaignSlug]
+    [kind, campaignSlug, terms]
   );
 
   useEffect(() => {

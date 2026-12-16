@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
   SynthesisResponse,
@@ -22,12 +22,9 @@ export function SynthesisBox({
   const [result, setResult] = useState<SynthesisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
-    setResult(null);
-    setError(null);
-  }, [campaignSlug, entityType, entitySlug]);
-
+  // The parent remounts this component (via a `key` derived from the entity
+  // identity) whenever the entity changes, which resets synthesis state.
+  // No effect-driven set state is needed (#48).
   async function runSynthesis(target: "prep" | "recap" | "what_might_happen") {
     if (loading) return;
     setLoading(true);
