@@ -2,7 +2,7 @@
 
 Read by the reviewer agent against a diff. Mechanical rules live in `./check`; a red check is a blocking finding. This file holds only the judgement calls.
 
-`./check` enforces: ruff, mypy, pytest (incl. `test_read_purity.py`: GET routes never write), eslint (suppressions need a `--` reason; effect-reset rules are errors), tsc, vitest, `jscpd` (any 8-line clone fails), and `scripts/check_standards.py` (`noqa` reasons, hard-coded glossary terms in the frontend, file-length warnings). Extend the check when a rule becomes mechanical.
+`./check` enforces: ruff, mypy, pytest (incl. `test_read_purity.py`: GET routes never write), eslint (suppressions need a `--` reason; effect-reset rules are errors), tsc, vitest, `jscpd` (any 8-line clone fails), and `scripts/check_standards.py` (`noqa` reasons, no `# noqa: S101` in `backend/omen/`, hard-coded glossary terms including lowercase prose, gitignored source files, `set-state-in-effect` suppression ratchet, file-length warnings). Extend the check when a rule becomes mechanical.
 
 ## Review checklist
 
@@ -16,7 +16,8 @@ Every item is a **blocking** finding unless marked otherwise.
 - Paths, slugs, `api_base`, and tier keys from requests are validated before use. Each validator has a test for the rejected case.
 
 ### Reuse
-- Before adding a helper, search for one that does the same job in different words (frontmatter parsing, CRUD, guards, response handling, HTTP/LLM call setup). `jscpd` catches textual clones; the reviewer catches the paraphrased ones. Extend the original.
+- Before adding a helper, constant table, or UI primitive, search for one that does the same job in different words (frontmatter parsing, section lists, CRUD, guards, response handling, HTTP/LLM call setup, form fields). `jscpd` catches textual clones; the reviewer catches paraphrased ones and single-use wrapper aliases. Extend the original.
+- When a refactor introduces a replacement (a context like `useTerms()`, a shared module, a new hook), remove the superseded prop-threading, dead constants, and single-use escape hatches in the same diff.
 - Frontend calls go through `src/api.ts`, which owns status handling (including 204).
 
 ### Routes
