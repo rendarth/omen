@@ -1,61 +1,9 @@
-from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
+from fakes import FakeLLMProvider
 from fastapi.testclient import TestClient
 
-from omen.llm import LLMMessage
 from omen.main import create_app
-
-
-@dataclass
-class RecordedCall:
-    model: str
-    messages: list[LLMMessage]
-    api_base: str | None
-    streamed: bool
-
-
-class FakeLLMProvider:
-    def __init__(self, tokens: list[str] | None = None) -> None:
-        self.tokens = tokens or ["Hello", " traveler", "."]
-        self.calls: list[RecordedCall] = []
-
-    def complete(
-        self,
-        model: str,
-        messages: list[LLMMessage],
-        *,
-        api_base: str | None = None,
-        temperature: float = 0.7,
-    ) -> str:
-        self.calls.append(
-            RecordedCall(
-                model=model,
-                messages=list(messages),
-                api_base=api_base,
-                streamed=False,
-            )
-        )
-        return "".join(self.tokens)
-
-    def stream(
-        self,
-        model: str,
-        messages: list[LLMMessage],
-        *,
-        api_base: str | None = None,
-        temperature: float = 0.7,
-    ) -> Iterator[str]:
-        self.calls.append(
-            RecordedCall(
-                model=model,
-                messages=list(messages),
-                api_base=api_base,
-                streamed=True,
-            )
-        )
-        yield from self.tokens
 
 
 def test_llm_recommended_presets_and_overrides(tmp_path: Path) -> None:

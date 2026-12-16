@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listTTSProviders } from "./api";
 import { EntityWorkspace } from "./entities/EntityWorkspace";
 import { npcKind, sessionKind, threadKind } from "./entities/entityKinds";
-import type { EntityContextInput, EntityTab } from "./entities/types";
+import type { EntityContext, EntityTab } from "./entities/types";
 
 interface CampaignEntitiesPanelProps {
   campaignSlug: string;
@@ -28,7 +28,7 @@ export function CampaignEntitiesPanel({
       });
   }, []);
 
-  const ctx: EntityContextInput = {
+  const ctx: EntityContext = {
     campaignSlug,
     voiceProviders,
   };

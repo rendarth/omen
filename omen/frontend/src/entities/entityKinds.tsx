@@ -30,10 +30,10 @@ import {
   ThreadFields,
   ThreadForm,
 } from "./EntityForms";
+import type { Terms } from "../terminology";
 import { NpcView, SessionView, ThreadView } from "./EntityDetails";
 import type {
   DetailProps,
-  EntityContext,
   EntityTab,
   FormProps,
 } from "./types";
@@ -64,7 +64,7 @@ export interface EntityKind<
   toForm(detail: D): F;
   heading(detail: D): string;
   listItem(summary: S): ListItemView;
-  saveError(ctx: EntityContext): string;
+  saveError(terms: Terms): string;
   Fields: ComponentType<FormProps<F>>;
   View: ComponentType<DetailProps<D>>;
 }
@@ -177,7 +177,7 @@ export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
     subtitle: n.role || n.voice.provider,
     isDmOnly: n.visibility === "dm-only",
   }),
-  saveError: (ctx) => `Failed to save ${ctx.labels.npcs.singular}`,
+  saveError: (terms) => `Failed to save ${terms.npc}`,
   Fields: NpcFields,
   View: NpcView,
 };
