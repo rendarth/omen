@@ -1,11 +1,13 @@
 import { NPCDialogueBox } from "../NPCDialogueBox";
 import { SynthesisBox } from "../SynthesisBox";
 import type { NPCDetail, PlotThreadDetail, SessionDetail } from "../api";
+import { useTerms } from "../terminology";
 import { DMOnlyBlock, EditorialSection, SpoilerGateCallout } from "./ui";
 import type { DetailProps } from "./types";
 
 export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
-  const label = ctx.labels.sessions.singular;
+  const terms = useTerms();
+  const label = terms.session;
   return (
     <div className="space-y-5">
       <EditorialSection
@@ -23,7 +25,7 @@ export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
         content={detail.recap}
         emptyLabel="No recap written yet."
       />
-      <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
+      <DMOnlyBlock content={detail.dm_only_notes} />
       <SynthesisBox
         campaignSlug={ctx.campaignSlug}
         entityType="session"
@@ -34,6 +36,7 @@ export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
 }
 
 export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
+  const terms = useTerms();
   return (
     <div className="space-y-5">
       <div
@@ -81,22 +84,21 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
         content={detail.public_knowledge}
         emptyLabel="No public knowledge recorded."
       />
-      <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
+      <DMOnlyBlock content={detail.dm_only_notes} />
       {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
         <NPCDialogueBox
           key={`${ctx.campaignSlug}:${detail.slug}`}
           campaignSlug={ctx.campaignSlug}
           npcSlug={detail.slug}
           npcName={detail.name}
-          npcLabel={ctx.labels.npcs.singular}
         />
       ) : (
         <SpoilerGateCallout
           pillLabel="Spoiler Gate"
-          headerText={`Live ${ctx.labels.npcs.singular} Dialogue Unavailable`}
+          headerText={`Live ${terms.npc} Dialogue Unavailable`}
         >
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            This {ctx.labels.npcs.singular} has visibility{" "}
+            This {terms.npc} has visibility{" "}
             <code className="font-mono text-xs">{detail.visibility}</code> and is hidden from
             itself by the Spoiler Gate. Set visibility to{" "}
             <code className="font-mono text-xs">public</code> or{" "}
@@ -140,7 +142,7 @@ export function ThreadView({ detail, ctx }: DetailProps<PlotThreadDetail>) {
         content={detail.what_might_happen}
         emptyLabel="No future developments drafted."
       />
-      <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
+      <DMOnlyBlock content={detail.dm_only_notes} />
       <SynthesisBox
         campaignSlug={ctx.campaignSlug}
         entityType="plot-thread"

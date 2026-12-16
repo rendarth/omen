@@ -22,10 +22,8 @@ from omen.entities import (
 from omen.llm import (
     LiteLLMProvider,
     LLMConfigStore,
-    LLMMessage,
     LLMProvider,
     LLMProviderError,
-    is_local_model,
 )
 from omen.models import (
     CampaignCreate,
@@ -67,9 +65,9 @@ from omen.rulebooks import (
     RulebookStore,
     UnsupportedRulebookError,
 )
-from omen.synthesis_prompts import (
-    build_plot_thread_synthesis_messages,
-    build_session_synthesis_messages,
+from omen.synthesis_turn import (
+    run_plot_thread_synthesis,
+    run_session_synthesis,
 )
 from omen.system_profiles import (
     SystemProfileNotFoundError,
@@ -385,6 +383,13 @@ def create_app(
             content={"detail": str(exc)},
         )
 
+    @app.exception_handler(LLMProviderError)
+    def _handle_llm_provider_error(_request: Request, exc: LLMProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            content={"detail": str(exc)},
+        )
+
     _register_entity_routes(
         app,
         path="sessions",
@@ -441,30 +446,6 @@ def create_app(
         )
         return StreamingResponse(_sse(turn), media_type="text/event-stream")
 
-    def _run_synthesis(
-        system_profile: str,
-        target: str,
-        messages: list[LLMMessage],
-    ) -> SynthesisResponse:
-        effective = llm_config.resolve(system_profile)
-        synth_api_base = effective.api_base if is_local_model(effective.synthesis) else None
-        try:
-            content = resolved_llm.complete(
-                effective.synthesis,
-                messages,
-                api_base=synth_api_base,
-            )
-        except LLMProviderError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=str(exc),
-            ) from exc
-        return SynthesisResponse(
-            target=target,
-            model=effective.synthesis,
-            content=content,
-        )
-
     @app.post(
         "/api/campaigns/{slug}/sessions/{session_slug}/synthesize",
         response_model=SynthesisResponse,
@@ -474,17 +455,16 @@ def create_app(
         session_slug: str,
         payload: SynthesisRequest,
     ) -> SynthesisResponse:
-        campaign = store.get(slug)
-        profile = _require_profile(campaign.system_profile)
-        session = entities.get_session(slug, session_slug)
-        messages = build_session_synthesis_messages(
-            campaign=campaign,
-            profile=profile,
-            session=session,
-            target=payload.target,
-            instructions=payload.instructions,
+        return run_session_synthesis(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            session_slug=session_slug,
+            request=payload,
         )
-        return _run_synthesis(campaign.system_profile, payload.target, messages)
 
     @app.post(
         "/api/campaigns/{slug}/plot-threads/{thread_slug}/synthesize",
@@ -495,17 +475,16 @@ def create_app(
         thread_slug: str,
         payload: SynthesisRequest,
     ) -> SynthesisResponse:
-        campaign = store.get(slug)
-        profile = _require_profile(campaign.system_profile)
-        thread = entities.get_plot_thread(slug, thread_slug)
-        messages = build_plot_thread_synthesis_messages(
-            campaign=campaign,
-            profile=profile,
-            thread=thread,
-            target=payload.target,
-            instructions=payload.instructions,
+        return run_plot_thread_synthesis(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            thread_slug=thread_slug,
+            request=payload,
         )
-        return _run_synthesis(campaign.system_profile, payload.target, messages)
 
     return app
 

@@ -89,7 +89,29 @@ def _post_json_audio(
         raise TTSProviderError(f"{error_prefix}: {exc}") from exc
 
 
-class LocalTTSProvider:
+def _require_api_key(configured: str | None, env_var: str, provider_label: str) -> str:
+    key = configured or os.environ.get(env_var, "").strip()
+    if not key:
+        raise TTSProviderError(f"{env_var} is required for {provider_label} TTS.")
+    return key
+
+
+class _BaseTTSProvider:
+    """Shared empty-input guard for concrete TTS providers."""
+
+    _empty_media_type: str = "audio/wav"
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        cleaned = text.strip()
+        if not cleaned:
+            return AudioChunk(audio=b"", media_type=self._empty_media_type)
+        return self._synthesize_cleaned(cleaned, voice_id=voice_id)
+
+    def _synthesize_cleaned(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        raise NotImplementedError
+
+
+class LocalTTSProvider(_BaseTTSProvider):
     """Fast local TTS adapter supporting Kokoro/Piper HTTP endpoints or Piper CLI.
 
     Resolution order:
@@ -97,6 +119,8 @@ class LocalTTSProvider:
        ``/v1/audio/speech`` endpoint).
     2. ``piper`` CLI binary on ``PATH`` (uses ``voice_id`` or ``OMEN_PIPER_MODEL``).
     """
+
+    _empty_media_type = "audio/wav"
 
     def __init__(
         self,
@@ -111,20 +135,16 @@ class LocalTTSProvider:
         self._default_voice = default_voice
         self._timeout = timeout
 
-    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
-        cleaned = text.strip()
-        if not cleaned:
-            return AudioChunk(audio=b"", media_type="audio/wav")
-
+    def _synthesize_cleaned(self, text: str, *, voice_id: str = "") -> AudioChunk:
         url = self._base_url or os.environ.get("OMEN_LOCAL_TTS_URL", "").strip()
         if url:
-            return self._synthesize_http(url, cleaned, voice_id or self._default_voice)
+            return self._synthesize_http(url, text, voice_id or self._default_voice)
 
         piper_bin = shutil.which("piper")
         model = self._piper_model or os.environ.get("OMEN_PIPER_MODEL", "").strip()
         if piper_bin and model:
             speaker = voice_id.strip() if voice_id.strip().isdigit() else None
-            return self._synthesize_piper(piper_bin, model, cleaned, speaker=speaker)
+            return self._synthesize_piper(piper_bin, model, text, speaker=speaker)
 
         raise TTSProviderError(
             "Local TTS is not configured. Set OMEN_LOCAL_TTS_URL (e.g. Kokoro-FastAPI) "
@@ -180,8 +200,10 @@ class LocalTTSProvider:
             raise TTSProviderError(f"Piper TTS synthesis failed: {exc}") from exc
 
 
-class OpenAITTSProvider:
+class OpenAITTSProvider(_BaseTTSProvider):
     """Optional cloud TTS adapter for OpenAI /v1/audio/speech."""
+
+    _empty_media_type = "audio/mpeg"
 
     def __init__(
         self,
@@ -196,19 +218,14 @@ class OpenAITTSProvider:
         self._default_voice = default_voice
         self._timeout = timeout
 
-    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
-        cleaned = text.strip()
-        if not cleaned:
-            return AudioChunk(audio=b"", media_type="audio/mpeg")
-        key = self._api_key or os.environ.get("OPENAI_API_KEY", "").strip()
-        if not key:
-            raise TTSProviderError("OPENAI_API_KEY is required for OpenAI TTS.")
+    def _synthesize_cleaned(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        key = _require_api_key(self._api_key, "OPENAI_API_KEY", "OpenAI")
 
         return _post_json_audio(
             "https://api.openai.com/v1/audio/speech",
             {
                 "model": self._model,
-                "input": cleaned,
+                "input": text,
                 "voice": voice_id or self._default_voice,
                 "response_format": "mp3",
             },
@@ -219,8 +236,10 @@ class OpenAITTSProvider:
         )
 
 
-class ElevenLabsTTSProvider:
+class ElevenLabsTTSProvider(_BaseTTSProvider):
     """Optional cloud TTS adapter for ElevenLabs text-to-speech."""
+
+    _empty_media_type = "audio/mpeg"
 
     def __init__(
         self,
@@ -235,18 +254,13 @@ class ElevenLabsTTSProvider:
         self._default_voice_id = default_voice_id
         self._timeout = timeout
 
-    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
-        cleaned = text.strip()
-        if not cleaned:
-            return AudioChunk(audio=b"", media_type="audio/mpeg")
-        key = self._api_key or os.environ.get("ELEVENLABS_API_KEY", "").strip()
-        if not key:
-            raise TTSProviderError("ELEVENLABS_API_KEY is required for ElevenLabs TTS.")
+    def _synthesize_cleaned(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        key = _require_api_key(self._api_key, "ELEVENLABS_API_KEY", "ElevenLabs")
 
         target_voice = voice_id or self._default_voice_id
         return _post_json_audio(
             f"https://api.elevenlabs.io/v1/text-to-speech/{target_voice}",
-            {"text": cleaned, "model_id": self._model_id},
+            {"text": text, "model_id": self._model_id},
             headers={"Accept": "audio/mpeg", "xi-api-key": key},
             timeout=self._timeout,
             default_media_type="audio/mpeg",

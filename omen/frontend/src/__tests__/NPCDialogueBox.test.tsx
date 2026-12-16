@@ -3,8 +3,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NpcView } from "../entities/EntityDetails";
 import * as api from "../api";
-import { resolveTerms } from "../terminology";
-import { entityLabels } from "../entities/types";
 import type { EntityContext } from "../entities/types";
 
 vi.mock("../api", async () => {
@@ -33,7 +31,6 @@ const VEX: api.NPCDetail = { ...MIRA, slug: "vex", name: "Vex" };
 
 const ctx: EntityContext = {
   campaignSlug: "c",
-  labels: entityLabels(resolveTerms(null)),
   voiceProviders: ["local"],
 };
 
