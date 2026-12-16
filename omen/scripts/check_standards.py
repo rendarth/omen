@@ -64,21 +64,7 @@ TERM_DEBT = {
     (
         "frontend/src/entities/EntityWorkspace.tsx",
         "Failed to load campaign entities",
-    ),  # #38
-    ("frontend/src/entities/entityKinds.tsx", "Failed to save session"),  # #38
-    ("frontend/src/entities/entityKinds.tsx", "Failed to save plot thread"),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to load campaigns",
-    ),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to open campaign",
-    ),  # #38
-    (
-        "frontend/src/workspace/useCampaignWorkspace.ts",
-        "Failed to create campaign",
-    ),  # #38
+    ),  # #47
 }
 
 
