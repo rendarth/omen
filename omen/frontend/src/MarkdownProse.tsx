@@ -287,20 +287,22 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
 const SPOILER_BLOCK_SOURCE =
   String.raw`(?:<!--\s*dm-only\s*-->([\s\S]*?)<!--\s*\/dm-only\s*-->|:::\s*dm-only\s*\n([\s\S]*?):::|<!--\s*npc:([a-zA-Z0-9_-]+)\s*-->([\s\S]*?)<!--\s*\/npc:\3\s*-->|:::\s*npc:([a-zA-Z0-9_-]+)\s*\n([\s\S]*?):::)`;
 
+type SpoilerScope = { kind: "dm" } | { kind: "npc"; npcId: string };
+
 function SpoilerCallout({
-  variant,
-  ariaLabel,
-  badgeLabel,
+  scope,
   body,
   keyPrefix,
 }: {
-  variant: "dm" | "npc";
-  ariaLabel: string;
-  badgeLabel: string;
+  scope: SpoilerScope;
   body: string;
   keyPrefix: string;
 }) {
-  const isDm = variant === "dm";
+  const isDm = scope.kind === "dm";
+  const ariaLabel = isDm
+    ? "DM Only Spoiler Gate"
+    : `Spoiler Gate, visible to ${scope.npcId}`;
+  const badgeLabel = isDm ? "DM Only" : `npc:${scope.npcId}`;
   const bgVar = isDm ? "var(--spoiler-dm-bg)" : "var(--spoiler-npc-bg)";
   const borderVar = isDm
     ? "var(--spoiler-dm-border)"
@@ -370,9 +372,7 @@ export function MarkdownProse({
       segments.push(
         <SpoilerCallout
           key={`dm-${idx}`}
-          variant="dm"
-          ariaLabel="DM Only Spoiler Gate"
-          badgeLabel="DM Only"
+          scope={{ kind: "dm" }}
           body={dmBody}
           keyPrefix={`dm-inner-${idx}`}
         />
@@ -382,9 +382,7 @@ export function MarkdownProse({
       segments.push(
         <SpoilerCallout
           key={`npc-${idx}`}
-          variant="npc"
-          ariaLabel={`Spoiler Gate, visible to ${npcId}`}
-          badgeLabel={`npc:${npcId}`}
+          scope={{ kind: "npc", npcId }}
           body={npcBody}
           keyPrefix={`npc-inner-${idx}`}
         />
