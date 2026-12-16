@@ -453,15 +453,19 @@ class EntityStore:
             raise EntityNotFoundError(f"{spec.label} '{entity_slug}' not found.")
         return target
 
+    def _list_details(
+        self, campaign_slug: str, spec: _EntitySpec[TWrite, TSummary, TDetail]
+    ) -> list[TDetail]:
+        entity_dir = self._entity_dir(campaign_slug, spec.subdir)
+        return [
+            spec.parse(path.read_text(encoding="utf-8"), path.stem)
+            for path in sorted(entity_dir.glob("*.md"))
+        ]
+
     def _list(
         self, campaign_slug: str, spec: _EntitySpec[TWrite, TSummary, TDetail]
     ) -> list[TSummary]:
-        entity_dir = self._entity_dir(campaign_slug, spec.subdir)
-        items: list[TSummary] = []
-        for path in sorted(entity_dir.glob("*.md")):
-            detail = spec.parse(path.read_text(encoding="utf-8"), path.stem)
-            items.append(spec.to_summary(detail))
-        return items
+        return [spec.to_summary(d) for d in self._list_details(campaign_slug, spec)]
 
     def _create(
         self,
@@ -589,3 +593,14 @@ class EntityStore:
 
     def delete_plot_thread(self, campaign_slug: str, thread_slug: str) -> None:
         self._delete(campaign_slug, _PLOT_THREAD_SPEC, thread_slug)
+
+    # --- Full-detail reads (one pass, no per-item re-read) ---
+
+    def list_session_details(self, campaign_slug: str) -> list[SessionDetail]:
+        return self._list_details(campaign_slug, _SESSION_SPEC)
+
+    def list_npc_details(self, campaign_slug: str) -> list[NPCDetail]:
+        return self._list_details(campaign_slug, _NPC_SPEC)
+
+    def list_plot_thread_details(self, campaign_slug: str) -> list[PlotThreadDetail]:
+        return self._list_details(campaign_slug, _PLOT_THREAD_SPEC)

@@ -1,7 +1,9 @@
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TypeVar
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -102,6 +104,68 @@ def _event_payload(event: TurnEvent) -> dict[str, object]:
 def _sse(events: Iterator[TurnEvent]) -> Iterator[str]:
     for event in events:
         yield f"data: {json.dumps(_event_payload(event))}\n\n"
+
+
+_S = TypeVar("_S")
+_D = TypeVar("_D")
+_W = TypeVar("_W")
+
+
+@contextmanager
+def _unprocessable() -> Iterator[None]:
+    """Report a ``ValueError`` from the store as a 422 response."""
+    try:
+        yield
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+def _register_entity_routes(
+    app: FastAPI,
+    *,
+    path: str,
+    summary: type[_S],
+    detail: type[_D],
+    write: type[_W],
+    list_: Callable[[str], list[_S]],
+    create: Callable[[str, _W], _D],
+    get: Callable[[str, str], _D],
+    update: Callable[[str, str, _W], _D],
+    delete: Callable[[str, str], None],
+) -> None:
+    """Register list/create/get/update/delete routes for one Entity kind."""
+    base = f"/api/campaigns/{{slug}}/{path}"
+    item = f"{base}/{{item_slug}}"
+
+    def list_route(slug: str) -> list[_S]:
+        return list_(slug)
+
+    def create_route(slug: str, payload: _W) -> _D:
+        with _unprocessable():
+            return create(slug, payload)
+
+    def get_route(slug: str, item_slug: str) -> _D:
+        return get(slug, item_slug)
+
+    def update_route(slug: str, item_slug: str, payload: _W) -> _D:
+        with _unprocessable():
+            return update(slug, item_slug, payload)
+
+    def delete_route(slug: str, item_slug: str) -> None:
+        delete(slug, item_slug)
+
+    # FastAPI reads the payload type from annotations; set it per kind.
+    create_route.__annotations__["payload"] = write
+    update_route.__annotations__["payload"] = write
+
+    app.get(base, response_model=list[summary])(list_route)  # type: ignore[valid-type]  # model chosen per Entity kind
+    app.post(base, response_model=detail, status_code=status.HTTP_201_CREATED)(create_route)
+    app.get(item, response_model=detail)(get_route)
+    app.put(item, response_model=detail)(update_route)
+    app.delete(item, status_code=status.HTTP_204_NO_CONTENT)(delete_route)
 
 
 def create_app(
@@ -257,7 +321,7 @@ def create_app(
             return store.create(payload)
         except ValueError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=str(exc),
             ) from exc
         except CampaignAlreadyExistsError as exc:
@@ -313,151 +377,42 @@ def create_app(
             content={"detail": str(exc)},
         )
 
-    @app.get(
-        "/api/campaigns/{slug}/sessions",
-        response_model=list[SessionSummary],
+    _register_entity_routes(
+        app,
+        path="sessions",
+        summary=SessionSummary,
+        detail=SessionDetail,
+        write=SessionWrite,
+        list_=entities.list_sessions,
+        create=entities.create_session,
+        get=entities.get_session,
+        update=entities.update_session,
+        delete=entities.delete_session,
     )
-    def list_sessions(slug: str) -> list[SessionSummary]:
-        return entities.list_sessions(slug)
-
-    @app.post(
-        "/api/campaigns/{slug}/sessions",
-        response_model=SessionDetail,
-        status_code=status.HTTP_201_CREATED,
+    _register_entity_routes(
+        app,
+        path="npcs",
+        summary=NPCSummary,
+        detail=NPCDetail,
+        write=NPCWrite,
+        list_=entities.list_npcs,
+        create=entities.create_npc,
+        get=entities.get_npc,
+        update=entities.update_npc,
+        delete=entities.delete_npc,
     )
-    def create_session(slug: str, payload: SessionWrite) -> SessionDetail:
-        try:
-            return entities.create_session(slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.get(
-        "/api/campaigns/{slug}/sessions/{session_slug}",
-        response_model=SessionDetail,
+    _register_entity_routes(
+        app,
+        path="plot-threads",
+        summary=PlotThreadSummary,
+        detail=PlotThreadDetail,
+        write=PlotThreadWrite,
+        list_=entities.list_plot_threads,
+        create=entities.create_plot_thread,
+        get=entities.get_plot_thread,
+        update=entities.update_plot_thread,
+        delete=entities.delete_plot_thread,
     )
-    def get_session(slug: str, session_slug: str) -> SessionDetail:
-        return entities.get_session(slug, session_slug)
-
-    @app.put(
-        "/api/campaigns/{slug}/sessions/{session_slug}",
-        response_model=SessionDetail,
-    )
-    def update_session(slug: str, session_slug: str, payload: SessionWrite) -> SessionDetail:
-        try:
-            return entities.update_session(slug, session_slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.delete(
-        "/api/campaigns/{slug}/sessions/{session_slug}",
-        status_code=status.HTTP_204_NO_CONTENT,
-    )
-    def delete_session(slug: str, session_slug: str) -> None:
-        entities.delete_session(slug, session_slug)
-
-    @app.get(
-        "/api/campaigns/{slug}/npcs",
-        response_model=list[NPCSummary],
-    )
-    def list_npcs(slug: str) -> list[NPCSummary]:
-        return entities.list_npcs(slug)
-
-    @app.post(
-        "/api/campaigns/{slug}/npcs",
-        response_model=NPCDetail,
-        status_code=status.HTTP_201_CREATED,
-    )
-    def create_npc(slug: str, payload: NPCWrite) -> NPCDetail:
-        try:
-            return entities.create_npc(slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.get(
-        "/api/campaigns/{slug}/npcs/{npc_slug}",
-        response_model=NPCDetail,
-    )
-    def get_npc(slug: str, npc_slug: str) -> NPCDetail:
-        return entities.get_npc(slug, npc_slug)
-
-    @app.put(
-        "/api/campaigns/{slug}/npcs/{npc_slug}",
-        response_model=NPCDetail,
-    )
-    def update_npc(slug: str, npc_slug: str, payload: NPCWrite) -> NPCDetail:
-        try:
-            return entities.update_npc(slug, npc_slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.delete(
-        "/api/campaigns/{slug}/npcs/{npc_slug}",
-        status_code=status.HTTP_204_NO_CONTENT,
-    )
-    def delete_npc(slug: str, npc_slug: str) -> None:
-        entities.delete_npc(slug, npc_slug)
-
-    @app.get(
-        "/api/campaigns/{slug}/plot-threads",
-        response_model=list[PlotThreadSummary],
-    )
-    def list_plot_threads(slug: str) -> list[PlotThreadSummary]:
-        return entities.list_plot_threads(slug)
-
-    @app.post(
-        "/api/campaigns/{slug}/plot-threads",
-        response_model=PlotThreadDetail,
-        status_code=status.HTTP_201_CREATED,
-    )
-    def create_plot_thread(slug: str, payload: PlotThreadWrite) -> PlotThreadDetail:
-        try:
-            return entities.create_plot_thread(slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.get(
-        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
-        response_model=PlotThreadDetail,
-    )
-    def get_plot_thread(slug: str, thread_slug: str) -> PlotThreadDetail:
-        return entities.get_plot_thread(slug, thread_slug)
-
-    @app.put(
-        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
-        response_model=PlotThreadDetail,
-    )
-    def update_plot_thread(
-        slug: str, thread_slug: str, payload: PlotThreadWrite
-    ) -> PlotThreadDetail:
-        try:
-            return entities.update_plot_thread(slug, thread_slug, payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-    @app.delete(
-        "/api/campaigns/{slug}/plot-threads/{thread_slug}",
-        status_code=status.HTTP_204_NO_CONTENT,
-    )
-    def delete_plot_thread(slug: str, thread_slug: str) -> None:
-        entities.delete_plot_thread(slug, thread_slug)
 
     @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
     def stream_npc_dialogue(

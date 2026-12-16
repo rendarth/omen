@@ -77,17 +77,9 @@ def start_npc_turn(
         campaign=campaign,
         profile=profile,
         speaking_npc=speaking_npc,
-        sessions=[
-            entities.get_session(campaign_slug, s.slug)
-            for s in entities.list_sessions(campaign_slug)
-        ],
-        plot_threads=[
-            entities.get_plot_thread(campaign_slug, t.slug)
-            for t in entities.list_plot_threads(campaign_slug)
-        ],
-        other_npcs=[
-            entities.get_npc(campaign_slug, n.slug) for n in entities.list_npcs(campaign_slug)
-        ],
+        sessions=entities.list_session_details(campaign_slug),
+        plot_threads=entities.list_plot_thread_details(campaign_slug),
+        other_npcs=entities.list_npc_details(campaign_slug),
         prompt=request.prompt,
         history=request.history,
     )

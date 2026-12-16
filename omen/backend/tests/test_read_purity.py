@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 PARAMS = {
     "profile_id": "dnd-5e",
     "slug": "missing-campaign",
+    "item_slug": "missing",
     "session_slug": "missing",
     "npc_slug": "missing",
     "thread_slug": "missing",
