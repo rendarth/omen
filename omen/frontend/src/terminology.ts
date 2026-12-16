@@ -21,11 +21,24 @@ const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
   rulebooks: "Rulebooks",
 };
 
+const SINGULAR_TO_PLURAL: Partial<Record<CanonicalTermKey, CanonicalTermKey>> = {
+  session: "sessions",
+  npc: "npcs",
+  plot_thread: "plot_threads",
+};
+
 export function resolveTerm(
   terminology: Record<string, string> | null | undefined,
   key: CanonicalTermKey
 ): string {
   const custom = terminology?.[key]?.trim();
   if (custom) return custom;
+
+  const pluralKey = SINGULAR_TO_PLURAL[key];
+  if (pluralKey) {
+    const customPlural = terminology?.[pluralKey]?.trim();
+    if (customPlural) return customPlural;
+  }
+
   return CANONICAL_GLOSSARY_TERMS[key];
 }

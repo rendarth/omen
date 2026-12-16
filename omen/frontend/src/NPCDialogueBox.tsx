@@ -11,6 +11,7 @@ interface NPCDialogueBoxProps {
   campaignSlug: string;
   npcSlug: string;
   npcName: string;
+  npcLabel?: string;
 }
 
 function base64ToBlobUrl(base64: string, mediaType: string): string {
@@ -27,11 +28,12 @@ export function NPCDialogueBox({
   campaignSlug,
   npcSlug,
   npcName,
+  npcLabel = "NPC",
 }: NPCDialogueBoxProps) {
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
   const [streaming, setStreaming] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [modelUsed, setModelUsed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -251,8 +253,8 @@ export function NPCDialogueBox({
             aria-pressed={voiceEnabled}
             title={
               voiceEnabled
-                ? "Disable live NPC voice audio"
-                : "Enable live NPC voice audio"
+                ? `Disable live ${npcLabel} voice audio`
+                : `Enable live ${npcLabel} voice audio`
             }
           >
             {voiceEnabled ? (

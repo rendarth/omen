@@ -13,6 +13,8 @@ BASE_DARK_THEME: dict[str, str] = {
     "--accent-hover": "#dca052",
     "--accent-subtle": "rgba(201, 138, 58, 0.12)",
     "--danger": "#c45c5c",
+    "--danger-subtle": "rgba(196, 92, 92, 0.10)",
+    "--bg-scrim": "rgba(0, 0, 0, 0.72)",
     "--spoiler-dm-bg": "rgba(196, 92, 92, 0.08)",
     "--spoiler-dm-border": "#b85454",
     "--spoiler-npc-bg": "rgba(116, 158, 132, 0.08)",
@@ -27,6 +29,19 @@ BASE_DARK_THEME: dict[str, str] = {
 
 class SystemProfileNotFoundError(Exception):
     pass
+
+
+CANONICAL_TERMINOLOGY: dict[str, str] = {
+    "dm": "Dungeon Master",
+    "campaign": "Campaign",
+    "npc": "NPC",
+    "npcs": "NPCs",
+    "session": "Session",
+    "sessions": "Sessions",
+    "plot_thread": "Plot Thread",
+    "plot_threads": "Plot Threads",
+    "rulebooks": "Rulebooks",
+}
 
 
 def resolve_theme(overrides: dict[str, str]) -> dict[str, str]:
@@ -48,7 +63,7 @@ def _build_profile(
         name=name,
         description=description,
         tone=tone,
-        terminology=terminology,
+        terminology={**CANONICAL_TERMINOLOGY, **terminology},
         templates=templates,
         theme_overrides=theme_overrides,
         resolved_theme=resolve_theme(theme_overrides),
@@ -113,6 +128,7 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--accent-hover": "#dfb057",
             "--accent-subtle": "rgba(201, 151, 62, 0.13)",
             "--danger": "#b84242",
+            "--danger-subtle": "rgba(184, 66, 66, 0.12)",
             "--spoiler-dm-bg": "rgba(168, 56, 56, 0.10)",
             "--spoiler-dm-border": "#a83838",
             "--spoiler-npc-bg": "rgba(201, 151, 62, 0.08)",
@@ -155,6 +171,7 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--accent-hover": "#fff04d",
             "--accent-subtle": "rgba(255, 232, 0, 0.12)",
             "--danger": "#ff3b5c",
+            "--danger-subtle": "rgba(255, 59, 92, 0.12)",
             "--spoiler-dm-bg": "rgba(255, 59, 92, 0.10)",
             "--spoiler-dm-border": "#ff3b5c",
             "--spoiler-npc-bg": "rgba(255, 232, 0, 0.07)",
@@ -200,6 +217,7 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--accent-hover": "#5cefff",
             "--accent-subtle": "rgba(0, 229, 255, 0.12)",
             "--danger": "#ff2a85",
+            "--danger-subtle": "rgba(255, 42, 133, 0.12)",
             "--spoiler-dm-bg": "rgba(255, 42, 133, 0.10)",
             "--spoiler-dm-border": "#ff2a85",
             "--spoiler-npc-bg": "rgba(0, 229, 255, 0.08)",

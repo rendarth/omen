@@ -19,6 +19,7 @@ import {
   listNPCs,
   listPlotThreads,
   listSessions,
+  listTTSProviders,
   updateNPC,
   updatePlotThread,
   updateSession,
@@ -310,14 +311,11 @@ export function CampaignEntitiesPanel({
     },
   };
 
-  const [internalTab, setInternalTab] = useState<EntityTab>(
-    controlledTab ?? "sessions"
-  );
-  const tab = controlledTab ?? internalTab;
-  const setTab = setInternalTab;
+  const tab: EntityTab = controlledTab ?? "sessions";
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
   const [threads, setThreads] = useState<PlotThreadSummary[]>([]);
+  const [voiceProviders, setVoiceProviders] = useState<string[]>(VOICE_PROVIDERS);
 
   const [selectedSession, setSelectedSession] = useState<SessionDetail | null>(
     null
@@ -409,6 +407,16 @@ export function CampaignEntitiesPanel({
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    void listTTSProviders()
+      .then((providers) => {
+        if (providers.length > 0) setVoiceProviders(providers);
+      })
+      .catch(() => {
+        // Keep fallback VOICE_PROVIDERS if endpoint is unreachable
+      });
+  }, []);
 
   useEffect(() => {
     setSelectedSession(null);
@@ -691,39 +699,17 @@ export function CampaignEntitiesPanel({
         borderRadius: "var(--radius-md)",
       }}
     >
-      {/* Tab Navigation Bar */}
+      {/* Section Header Bar */}
       <div
         className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <div className="flex items-center gap-1">
-          {(["sessions", "npcs", "plot-threads"] as EntityTab[]).map((key) => {
-            const isActive = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setTab(key)}
-                className="px-3 py-1.5 text-xs font-medium tracking-wide transition-colors"
-                style={{
-                  backgroundColor: isActive
-                    ? "var(--accent-subtle)"
-                    : "transparent",
-                  color: isActive
-                    ? "var(--accent-hover)"
-                    : "var(--text-secondary)",
-                  borderBottom: isActive
-                    ? "2px solid var(--accent-primary)"
-                    : "2px solid transparent",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                {labels[key].plural}
-              </button>
-            );
-          })}
-        </div>
+        <h2
+          className="text-lg font-medium tracking-tight"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {labels[tab].plural}
+        </h2>
 
         <button
           type="button"
@@ -957,7 +943,7 @@ export function CampaignEntitiesPanel({
                       className="w-full border px-3 py-1.5 text-sm outline-none"
                       style={INPUT_STYLE}
                     >
-                      {optionsWithCurrent(VOICE_PROVIDERS, npcVoiceProvider).map(
+                      {optionsWithCurrent(voiceProviders, npcVoiceProvider).map(
                         (provider) => (
                           <option key={provider} value={provider}>
                             {provider}
@@ -1374,6 +1360,7 @@ export function CampaignEntitiesPanel({
                     campaignSlug={campaignSlug}
                     npcSlug={selectedNpc.slug}
                     npcName={selectedNpc.name}
+                    npcLabel={labels.npcs.singular}
                   />
                 </div>
               ) : tab === "plot-threads" && selectedThread ? (

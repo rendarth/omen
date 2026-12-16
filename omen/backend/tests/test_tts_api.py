@@ -249,3 +249,40 @@ def test_unknown_tts_provider_emits_audio_error_without_breaking_text_stream(
     assert "".join(str(e["token"]) for e in events if "token" in e) == "Still speaking."
     assert events[-1].get("done") is True
 
+
+def test_piper_uses_configured_model_path_and_model_json_sample_rate(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import io
+    import json
+    import subprocess
+    import wave
+    from omen.tts import LocalTTSProvider
+
+    model_file = tmp_path / "en_US-lessac-low.onnx"
+    model_file.write_bytes(b"fake-onnx")
+    config_file = tmp_path / "en_US-lessac-low.onnx.json"
+    config_file.write_text(json.dumps({"audio": {"sample_rate": 16000}}), encoding="utf-8")
+
+    captured_cmd: list[str] = []
+
+    def fake_run(cmd, **kwargs):
+        captured_cmd.extend(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=b"\x00\x01" * 16, stderr=b"")
+
+    monkeypatch.delenv("OMEN_LOCAL_TTS_URL", raising=False)
+    monkeypatch.setenv("OMEN_PIPER_MODEL", str(model_file))
+    monkeypatch.setattr("omen.tts.shutil.which", lambda name: "/usr/bin/piper")
+    monkeypatch.setattr("omen.tts.subprocess.run", fake_run)
+
+    provider = LocalTTSProvider()
+    # Passing a Kokoro-style voice_id must NOT override the Piper model path
+    chunk = provider.synthesize("Greetings, traveler.", voice_id="af_heart")
+
+    assert captured_cmd[:3] == ["/usr/bin/piper", "--model", str(model_file)]
+    assert chunk.media_type == "audio/wav"
+    with wave.open(io.BytesIO(chunk.audio), "rb") as wf:
+        assert wf.getframerate() == 16000
+        assert wf.getnchannels() == 1
+        assert wf.getsampwidth() == 2
+

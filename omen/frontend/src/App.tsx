@@ -56,6 +56,7 @@ export function App() {
   const [submitting, setSubmitting] = useState(false);
   const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [switchingProfile, setSwitchingProfile] = useState(false);
+  const [switchProfileError, setSwitchProfileError] = useState<string | null>(null);
 
   const switcherContainerRef = useRef<HTMLDivElement | null>(null);
   const switcherButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -224,7 +225,7 @@ export function App() {
 
   async function handleConfirmSwitchProfile() {
     if (!activeCampaign || !pendingProfileId) return;
-    setError(null);
+    setSwitchProfileError(null);
     setSwitchingProfile(true);
     try {
       const updated = await switchCampaignSystemProfile(
@@ -241,8 +242,9 @@ export function App() {
         )
       );
       setPendingProfileId(null);
+      setSwitchProfileError(null);
     } catch (err) {
-      setError(
+      setSwitchProfileError(
         err instanceof Error ? err.message : "Failed to switch System Profile"
       );
     } finally {
@@ -293,6 +295,7 @@ export function App() {
 
   const terminology = activeProfile?.terminology;
   const campaignLabel = resolveTerm(terminology, "campaign");
+  const dmLabel = resolveTerm(terminology, "dm");
   const sessionsLabel = resolveTerm(terminology, "sessions");
   const npcsLabel = resolveTerm(terminology, "npcs");
   const threadsLabel = resolveTerm(terminology, "plot_threads");
@@ -343,7 +346,7 @@ export function App() {
           <button
             ref={switcherButtonRef}
             type="button"
-            aria-label={`Switch campaign: ${activeCampaign?.name ?? "None selected"}`}
+            aria-label={`Switch ${campaignLabel.toLowerCase()}: ${activeCampaign?.name ?? "None selected"}`}
             aria-haspopup="menu"
             aria-expanded={switcherOpen}
             onClick={() => setSwitcherOpen((open) => !open)}
@@ -365,7 +368,7 @@ export function App() {
                 {campaignLabel}
               </div>
               <div className="truncate text-sm font-medium">
-                {activeCampaign ? activeCampaign.name : "Select Campaign"}
+                {activeCampaign ? activeCampaign.name : `Select ${campaignLabel}`}
               </div>
               {activeProfile && (
                 <div
@@ -388,7 +391,7 @@ export function App() {
             <div
               ref={switcherMenuRef}
               role="menu"
-              aria-label="Campaign switcher"
+              aria-label={`${campaignLabel} switcher`}
               className="absolute left-3 right-3 top-[74px] z-20 border p-1.5"
               style={{
                 backgroundColor: "var(--bg-elevated)",
@@ -447,7 +450,7 @@ export function App() {
 
         {/* Active Campaign Sections */}
         <nav
-          aria-label="Campaign sections"
+          aria-label={`${campaignLabel} sections`}
           className="flex-1 space-y-0.5 overflow-y-auto p-3"
         >
           {activeCampaign ? (
@@ -501,7 +504,9 @@ export function App() {
             })
           ) : (
             <p className="px-2 py-4 text-xs" style={{ color: "var(--text-muted)" }}>
-              {loadingList ? "Loading workspace..." : "No active campaign."}
+              {loadingList
+                ? "Loading workspace..."
+                : `No active ${campaignLabel.toLowerCase()}.`}
             </p>
           )}
         </nav>
@@ -514,7 +519,7 @@ export function App() {
             fontFamily: "var(--font-mono)",
           }}
         >
-          OMEN · Local-First DM Companion
+          OMEN · Local-First {dmLabel} Companion
         </div>
       </aside>
 
@@ -647,7 +652,7 @@ export function App() {
                 className="mx-auto mt-2 max-w-md text-sm"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Create a Campaign to initialize its local Markdown notebook on
+                Create a {campaignLabel} to initialize its local Markdown notebook on
                 disk.
               </p>
               <button
@@ -661,7 +666,7 @@ export function App() {
                 }}
               >
                 <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                Create Your First Campaign
+                Create Your First {campaignLabel}
               </button>
             </div>
           ) : section === "overview" ? (
@@ -858,7 +863,7 @@ export function App() {
       {/* Right Margin Rail (256px, xl+) */}
       {activeCampaign && (
         <aside
-          aria-label="Campaign ledger"
+          aria-label={`${campaignLabel} ledger`}
           className="hidden w-64 shrink-0 flex-col gap-6 border-l p-5 xl:flex"
           style={{
             backgroundColor: "var(--bg-surface)",
@@ -1041,11 +1046,28 @@ export function App() {
               to <strong>{pendingProfile.name}</strong>? This updates the
               campaign theme, terminology, and ruleset identity.
             </p>
+            {switchProfileError && (
+              <div
+                role="alert"
+                className="mt-4 border px-3 py-2 text-xs"
+                style={{
+                  borderColor: "var(--danger)",
+                  backgroundColor: "var(--danger-subtle)",
+                  color: "var(--danger)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                {switchProfileError}
+              </div>
+            )}
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 disabled={switchingProfile}
-                onClick={() => setPendingProfileId(null)}
+                onClick={() => {
+                  setPendingProfileId(null);
+                  setSwitchProfileError(null);
+                }}
                 className="cursor-pointer border px-3.5 py-1.5 text-sm"
                 style={{
                   borderColor: "var(--border-subtle)",

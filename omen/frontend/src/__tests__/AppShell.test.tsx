@@ -395,4 +395,51 @@ describe("Rendered App Shell Seam", () => {
       within(marginRail).getByText("No active plot threads.")
     ).toBeInTheDocument();
   });
+
+  it("shows System Profile switch errors inside the confirmation dialog", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.switchCampaignSystemProfile).mockRejectedValue(
+      new Error("Backend rejected profile switch")
+    );
+
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    await user.click(
+      screen.getByRole("button", { name: /system profile & rulebooks/i })
+    );
+    const select = await screen.findByRole("combobox", {
+      name: /system profile/i,
+    });
+    await user.selectOptions(select, "mork-borg");
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: /confirm switch/i })
+    );
+
+    expect(
+      await within(dialog).findByRole("alert")
+    ).toHaveTextContent("Backend rejected profile switch");
+  });
+
+  it("switches entity sections via sidebar without rendering redundant in-panel tabs", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    await user.click(within(nav).getByRole("button", { name: /sessions/i }));
+
+    const main = screen.getByRole("main");
+    expect(
+      await within(main).findByRole("heading", { level: 2, name: "Sessions" })
+    ).toBeInTheDocument();
+    expect(
+      within(main).queryByRole("button", { name: /^npcs$/i })
+    ).not.toBeInTheDocument();
+    expect(
+      within(main).queryByRole("button", { name: /^plot threads$/i })
+    ).not.toBeInTheDocument();
+  });
 });

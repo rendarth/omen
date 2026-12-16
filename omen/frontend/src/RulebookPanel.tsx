@@ -108,10 +108,11 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
 
   return (
     <section
-      className="mt-6 rounded-lg border p-5"
+      className="mt-6 border p-5"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-subtle)",
+        borderRadius: "var(--radius-md)",
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -126,10 +127,11 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
         </div>
 
         <label
-          className="cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium"
+          className="cursor-pointer px-3 py-1.5 text-xs font-medium"
           style={{
             backgroundColor: "var(--accent-primary)",
-            color: "#0d0f14",
+            color: "var(--bg-canvas)",
+            borderRadius: "var(--radius-sm)",
             opacity: uploading ? 0.6 : 1,
           }}
         >
@@ -146,11 +148,12 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
 
       {error && (
         <div
-          className="mt-3 rounded-md border px-3 py-2 text-xs"
+          className="mt-3 border px-3 py-2 text-xs"
           style={{
             borderColor: "var(--danger)",
             color: "var(--danger)",
-            backgroundColor: "rgba(239, 68, 68, 0.08)",
+            backgroundColor: "var(--danger-subtle)",
+            borderRadius: "var(--radius-sm)",
           }}
         >
           {error}
@@ -172,10 +175,11 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
             {rulebooks.map((rb) => (
               <li
                 key={rb.id}
-                className="flex items-center justify-between rounded-md border px-3 py-2 text-xs"
+                className="flex items-center justify-between border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: "var(--bg-elevated)",
                   borderColor: "var(--border-subtle)",
+                  borderRadius: "var(--radius-sm)",
                 }}
               >
                 <div className="min-w-0 truncate">
@@ -208,21 +212,23 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search attached Rulebooks (e.g. grapple, spell components, initiative)..."
-          className="flex-1 rounded-md border px-3 py-1.5 text-sm outline-none"
+          className="flex-1 border px-3 py-1.5 text-sm outline-none"
           style={{
             backgroundColor: "var(--bg-canvas)",
             borderColor: "var(--border-subtle)",
             color: "var(--text-primary)",
+            borderRadius: "var(--radius-sm)",
           }}
         />
         <button
           type="submit"
           disabled={searching || !query.trim()}
-          className="rounded-md border px-4 py-1.5 text-xs font-medium"
+          className="border px-4 py-1.5 text-xs font-medium"
           style={{
             borderColor: "var(--border-subtle)",
             backgroundColor: "var(--bg-elevated)",
             color: "var(--text-primary)",
+            borderRadius: "var(--radius-sm)",
             opacity: searching || !query.trim() ? 0.5 : 1,
           }}
         >
@@ -241,10 +247,11 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
             results.map((hit) => (
               <article
                 key={`${hit.rulebook_id}-${hit.chunk_index}`}
-                className="rounded-md border p-3"
+                className="border p-3"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-subtle)",
+                  borderRadius: "var(--radius-sm)",
                 }}
               >
                 <div className="flex items-center justify-between text-xs">

@@ -23,16 +23,23 @@ def test_list_system_profiles_returns_builtin_profiles_with_resolved_themes(
     assert "--font-display" in generic["resolved_theme"]
     assert "--spoiler-dm-border" in generic["resolved_theme"]
     assert "--spoiler-npc-border" in generic["resolved_theme"]
+    assert "--danger-subtle" in generic["resolved_theme"]
+    assert "--bg-scrim" in generic["resolved_theme"]
 
     mork_borg = by_id["mork-borg"]
     assert mork_borg["theme_overrides"] != {}
     assert mork_borg["resolved_theme"]["--accent-primary"] == mork_borg["theme_overrides"]["--accent-primary"]
+    assert "--danger-subtle" in mork_borg["theme_overrides"]
     assert mork_borg["resolved_theme"]["--radius-sm"] == "0px"
     assert mork_borg["resolved_theme"]["--radius-md"] == "0px"
 
     dnd5e = by_id["dnd5e"]
+    assert "--danger-subtle" in dnd5e["theme_overrides"]
     # Falls back to base theme for tokens not overridden (e.g. --font-display)
     assert dnd5e["resolved_theme"]["--font-display"] == generic["resolved_theme"]["--font-display"]
+
+    cy_borg = by_id["cy-borg"]
+    assert "--danger-subtle" in cy_borg["theme_overrides"]
 
 
 def test_get_system_profile_by_id_and_404_for_unknown(client: TestClient) -> None:

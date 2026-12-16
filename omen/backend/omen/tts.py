@@ -21,7 +21,6 @@ class TTSProviderError(RuntimeError):
 class AudioChunk:
     audio: bytes
     media_type: str = "audio/wav"
-    sample_rate: int | None = None
 
 
 class TTSProvider(Protocol):
@@ -29,6 +28,21 @@ class TTSProvider(Protocol):
 
 
 _PIPER_DEFAULT_SAMPLE_RATE = 22050
+
+
+def _read_piper_sample_rate(model_path: str) -> int:
+    config_path = f"{model_path}.json"
+    try:
+        with open(config_path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        audio_cfg = data.get("audio")
+        if isinstance(audio_cfg, dict):
+            rate = audio_cfg.get("sample_rate")
+            if isinstance(rate, int) and rate > 0:
+                return rate
+    except (OSError, ValueError, TypeError):
+        pass
+    return _PIPER_DEFAULT_SAMPLE_RATE
 
 
 def _pcm16_to_wav(pcm: bytes, *, sample_rate: int = _PIPER_DEFAULT_SAMPLE_RATE) -> bytes:
@@ -107,12 +121,12 @@ class LocalTTSProvider:
 
         piper_bin = shutil.which("piper")
         model = (
-            voice_id
-            or self._piper_model
+            self._piper_model
             or os.environ.get("OMEN_PIPER_MODEL", "").strip()
         )
         if piper_bin and model:
-            return self._synthesize_piper(piper_bin, model, cleaned)
+            speaker = voice_id.strip() if voice_id.strip().isdigit() else None
+            return self._synthesize_piper(piper_bin, model, cleaned, speaker=speaker)
 
         raise TTSProviderError(
             "Local TTS is not configured. Set OMEN_LOCAL_TTS_URL (e.g. Kokoro-FastAPI) "
@@ -140,21 +154,29 @@ class LocalTTSProvider:
         )
 
     def _synthesize_piper(
-        self, piper_bin: str, model: str, text: str
+        self,
+        piper_bin: str,
+        model: str,
+        text: str,
+        *,
+        speaker: str | None = None,
     ) -> AudioChunk:
+        cmd = [piper_bin, "--model", model, "--output_raw"]
+        if speaker is not None:
+            cmd.extend(["--speaker", speaker])
         try:
             result = subprocess.run(
-                [piper_bin, "--model", model, "--output_raw"],
+                cmd,
                 input=text.encode("utf-8"),
                 capture_output=True,
                 check=True,
                 timeout=self._timeout,
             )
-            wav_bytes = _pcm16_to_wav(result.stdout)
+            sample_rate = _read_piper_sample_rate(model)
+            wav_bytes = _pcm16_to_wav(result.stdout, sample_rate=sample_rate)
             return AudioChunk(
                 audio=wav_bytes,
                 media_type="audio/wav",
-                sample_rate=_PIPER_DEFAULT_SAMPLE_RATE,
             )
         except (subprocess.SubprocessError, OSError) as exc:
             raise TTSProviderError(f"Piper TTS synthesis failed: {exc}") from exc

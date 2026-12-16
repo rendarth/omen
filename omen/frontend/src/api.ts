@@ -463,3 +463,9 @@ export async function synthesizePlotThread(
   );
   return handleResponse<SynthesisResponse>(res);
 }
+
+export async function listTTSProviders(): Promise<string[]> {
+  const res = await fetch("/api/tts/providers");
+  const data = await handleResponse<{ providers: string[] }>(res);
+  return data.providers;
+}
