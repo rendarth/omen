@@ -64,18 +64,21 @@ export function useCampaignWorkspace() {
     }
   }
 
+  async function fetchCampaignsAndActive(selectSlug?: string) {
+    const items = await listCampaigns();
+    const targetSlug = selectSlug ?? items[0]?.slug;
+    const detail = targetSlug ? await getCampaign(targetSlug) : null;
+    return { items, detail };
+  }
+
   async function refreshCampaigns(selectSlug?: string) {
     setLoadingList(true);
     try {
-      const items = await listCampaigns();
+      const { items, detail } = await fetchCampaignsAndActive(selectSlug);
       setCampaigns(items);
-      const targetSlug = selectSlug ?? items[0]?.slug;
-      if (targetSlug) {
-        const detail = await getCampaign(targetSlug);
-        setActiveCampaign(detail);
+      setActiveCampaign(detail);
+      if (detail) {
         void loadCampaignLedger(detail.slug);
-      } else {
-        setActiveCampaign(null);
       }
     } catch (err) {
       setError(
@@ -87,21 +90,45 @@ export function useCampaignWorkspace() {
   }
 
   useEffect(() => {
-    // Kick off the mount load asynchronously so no state is set synchronously
-    // inside the effect body (async-only state updates; no
-    // set-state-in-effect). refreshCampaigns is intentionally not a dependency:
-    // this is a one-off mount load.
-    void Promise.resolve().then(() => {
-      void refreshCampaigns();
-      void listSystemProfiles()
-        .then(setSystemProfiles)
-        .catch((err) => {
+    let cancelled = false;
+    void fetchCampaignsAndActive()
+      .then(({ items, detail }) => {
+        if (cancelled) return;
+        setCampaigns(items);
+        setActiveCampaign(detail);
+        if (detail) {
+          void loadCampaignLedger(detail.slug);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : `Failed to load ${terms.campaign} list`
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingList(false);
+        }
+      });
+    void listSystemProfiles()
+      .then((profiles) => {
+        if (!cancelled) setSystemProfiles(profiles);
+      })
+      .catch((err) => {
+        if (!cancelled) {
           setError(
             err instanceof Error ? err.message : "Failed to load system profiles"
           );
-        });
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load; refreshCampaigns is not stable
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load; terms.campaign is only used in fallback error text
   }, []);
 
   const activeProfile = activeCampaign

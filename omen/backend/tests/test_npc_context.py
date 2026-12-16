@@ -113,8 +113,9 @@ def test_prompt_never_contains_dm_only_or_hidden_entities() -> None:
     assert messages[-1] == {"role": "user", "content": "Hello"}
 
 
-@pytest.mark.parametrize("visibility", ["dm-only", "npc:vex", "Secret", "npc:"])
-def test_hidden_speaking_npc_raises_spoiler_gate_error(visibility: str) -> None:
+def _dialogue_messages_for_speaker(
+    visibility: str, *, dm_only_notes: str = ""
+) -> list[dict[str, str]]:
     campaign = CampaignDetail.model_construct(slug="c", name="Crown", description="", markdown="")
     profile = SystemProfile.model_construct(name="Gritty", tone="dark")
     mira = NPCDetail.model_construct(
@@ -124,35 +125,10 @@ def test_hidden_speaking_npc_raises_spoiler_gate_error(visibility: str) -> None:
         relationships=[],
         visibility=visibility,
         public_knowledge="Rows boats.",
-        dm_only_notes="",
+        dm_only_notes=dm_only_notes,
         markdown="",
     )
-    with pytest.raises(SpoilerGateError, match="Spoiler Gate"):
-        build_npc_dialogue_messages(
-            campaign=campaign,
-            profile=profile,
-            speaking_npc=mira,
-            sessions=[],
-            plot_threads=[],
-            other_npcs=[],
-            prompt="Hello",
-        )
-
-
-def test_self_scoped_speaking_npc_builds_dialogue_messages() -> None:
-    campaign = CampaignDetail.model_construct(slug="c", name="Crown", description="", markdown="")
-    profile = SystemProfile.model_construct(name="Gritty", tone="dark")
-    mira = NPCDetail.model_construct(
-        slug="mira",
-        name="Mira",
-        role="Ferryman",
-        relationships=[],
-        visibility="npc:mira",
-        public_knowledge="Rows boats.",
-        dm_only_notes="SECRET",
-        markdown="",
-    )
-    messages = build_npc_dialogue_messages(
+    return build_npc_dialogue_messages(
         campaign=campaign,
         profile=profile,
         speaking_npc=mira,
@@ -161,5 +137,15 @@ def test_self_scoped_speaking_npc_builds_dialogue_messages() -> None:
         other_npcs=[],
         prompt="Hello",
     )
+
+
+@pytest.mark.parametrize("visibility", ["dm-only", "npc:vex", "Secret", "npc:"])
+def test_hidden_speaking_npc_raises_spoiler_gate_error(visibility: str) -> None:
+    with pytest.raises(SpoilerGateError, match="Spoiler Gate"):
+        _dialogue_messages_for_speaker(visibility)
+
+
+def test_self_scoped_speaking_npc_builds_dialogue_messages() -> None:
+    messages = _dialogue_messages_for_speaker("npc:mira", dm_only_notes="SECRET")
     assert "Mira" in messages[0]["content"]
     assert "SECRET" not in messages[0]["content"]

@@ -204,12 +204,10 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
       i += 2; // skip header and separator
       const rows: string[][] = [];
       const headerCellCount = headers.length;
-      while (
-        i < lines.length &&
-        lines[i].trim().includes("|") &&
-        splitTableRow(lines[i]).length === headerCellCount
-      ) {
-        rows.push(splitTableRow(lines[i]));
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        const cells = splitTableRow(lines[i]);
+        if (cells.length !== headerCellCount) break;
+        rows.push(cells);
         i++;
       }
       blocks.push(
