@@ -16,6 +16,7 @@ import {
   switchCampaignSystemProfile,
 } from "../api";
 import { applyTheme, resetTheme } from "../theme";
+import { resolveTerms } from "../terminology";
 
 export type WorkspaceSection =
   | "overview"
@@ -77,7 +78,9 @@ export function useCampaignWorkspace() {
         setActiveCampaign(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load campaigns");
+      setError(
+        err instanceof Error ? err.message : `Failed to load ${terms.campaign} list`
+      );
     } finally {
       setLoadingList(false);
     }
@@ -101,6 +104,10 @@ export function useCampaignWorkspace() {
       null)
     : null;
 
+  // Same derivation App uses for the provider, so hook-level error messages
+  // speak the active System Profile's terminology too.
+  const terms = resolveTerms(activeProfile?.terminology);
+
   const pendingProfile = pendingProfileId
     ? (systemProfiles.find((p) => p.id === pendingProfileId) ?? null)
     : null;
@@ -121,7 +128,9 @@ export function useCampaignWorkspace() {
       setActiveCampaign(detail);
       void loadCampaignLedger(detail.slug);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to open campaign");
+      setError(
+        err instanceof Error ? err.message : `Failed to open ${terms.campaign}`
+      );
     }
   }
 
@@ -136,7 +145,7 @@ export function useCampaignWorkspace() {
       return true;
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to create campaign"
+        err instanceof Error ? err.message : `Failed to create ${terms.campaign}`
       );
       return false;
     }

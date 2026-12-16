@@ -396,6 +396,45 @@ describe("Rendered App Shell Seam", () => {
     ).toBeInTheDocument();
   });
 
+  it("falls back to the active profile's Campaign term when opening a campaign fails", async () => {
+    const user = userEvent.setup();
+    // Start on the Mörk Borg campaign so the active profile's terminology applies
+    vi.mocked(api.listCampaigns).mockResolvedValue([
+      {
+        slug: CAMPAIGN_DYING_LANDS.slug,
+        name: CAMPAIGN_DYING_LANDS.name,
+        description: CAMPAIGN_DYING_LANDS.description,
+        system_profile: CAMPAIGN_DYING_LANDS.system_profile,
+        created_at: CAMPAIGN_DYING_LANDS.created_at,
+      },
+      {
+        slug: CAMPAIGN_ASHEN.slug,
+        name: CAMPAIGN_ASHEN.name,
+        description: CAMPAIGN_ASHEN.description,
+        system_profile: CAMPAIGN_ASHEN.system_profile,
+        created_at: CAMPAIGN_ASHEN.created_at,
+      },
+    ]);
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "The Dying Lands" });
+
+    vi.mocked(api.getCampaign).mockImplementation(async (slug) => {
+      if (slug === "ashen-vale") throw "the tower has fallen";
+      return CAMPAIGN_DYING_LANDS;
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: /switch doomed world/i })
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /ashen vale/i })
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Failed to open Doomed World"
+    );
+  });
+
   it("shows System Profile switch errors inside the confirmation dialog", async () => {
     const user = userEvent.setup();
     vi.mocked(api.switchCampaignSystemProfile).mockRejectedValue(

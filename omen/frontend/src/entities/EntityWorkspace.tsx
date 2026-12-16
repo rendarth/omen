@@ -127,7 +127,9 @@ export function EntityWorkspace<
       setMode("view");
       await refresh({ selectSlug: saved.slug });
     } catch (err) {
-      setError(err instanceof Error ? err.message : kind.saveError(ctx));
+      setError(
+        err instanceof Error ? err.message : `Failed to save ${tabLabels.singular}`
+      );
     } finally {
       setSaving(false);
     }
