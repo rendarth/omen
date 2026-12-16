@@ -95,7 +95,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // not write code. (Structured output requires maxIterations: 1.)
     maxIterations: 1,
     // Opus for planning: dependency analysis benefits from deeper reasoning.
-    agent: sandcastle.opencode("opencode/big-pickle"),
+    agent: sandcastle.opencode("nvidia/moonshotai/kimi-k3.1-pro"),
     promptFile: "./.sandcastle/plan-prompt.md",
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
@@ -121,15 +121,14 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // -------------------------------------------------------------------------
   // Phase 2: Execute
   //
-  // Spawn one sonnet agent per issue, all running concurrently.
-  // Each agent works on its own branch so there are no conflicts during
-  // execution — merging happens in Phase 3.
-  //
-  // Promise.allSettled means one failing agent doesn't cancel the others.
+  // Run one agent per issue sequentially to stay under API rate limits
+  // (e.g., 40 RPM on NVIDIA NIM). Each agent still works on its own branch
+  // so merging happens cleanly in Phase 3.
   // -------------------------------------------------------------------------
-  const settled = await Promise.allSettled(
-    issues.map((issue) =>
-      sandcastle.run({
+  const finishedIssues: typeof issues = [];
+  for (const issue of issues) {
+    try {
+      await sandcastle.run({
         hooks: installHooks,
         copyToWorktree,
         // Each agent starts on its own branch via branchStrategy on run().
@@ -138,8 +137,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         name: "implementer",
         // Give each agent plenty of room to implement and iterate on tests.
         maxIterations: 100,
-        // Sonnet for execution: fast and capable enough for typical issue work.
-        agent: sandcastle.opencode("opencode/big-pickle"),
+        agent: sandcastle.opencode("nvidia/moonshotai/kimi-k3.1-pro"),
         promptFile: "./.sandcastle/implement-prompt.md",
         // Prompt arguments substitute {{TASK_ID}}, {{ISSUE_TITLE}},
         // and {{BRANCH}} placeholders in implement-prompt.md before the
@@ -149,22 +147,10 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           ISSUE_TITLE: issue.title,
           BRANCH: issue.branch,
         },
-      }),
-    ),
-  );
-
-  // Log any agents that threw (network error, sandbox crash, etc.), and
-  // only pass branches that are ahead of the current branch to the merge
-  // phase, whichever cycle made their commits (see isAheadOfHead).
-  const finishedIssues: typeof issues = [];
-  for (const [i, issue] of issues.entries()) {
-    const outcome = settled[i];
-    if (outcome?.status === "rejected") {
-      console.error(
-        `  ✗ ${issue.id} (${issue.branch}) failed: ${outcome.reason}`,
-      );
-    } else if (outcome?.status === "fulfilled") {
+      });
       finishedIssues.push(issue);
+    } catch (reason) {
+      console.error(`  ✗ ${issue.id} (${issue.branch}) failed: ${reason}`);
     }
   }
   const ahead = await Promise.all(
@@ -201,7 +187,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     name: "merger",
     maxIterations: 1,
     // Sonnet is sufficient for merge conflict resolution.
-    agent: sandcastle.opencode("opencode/big-pickle"),
+    agent: sandcastle.opencode("nvidia/moonshotai/kimi-k3.1-pro"),
     promptFile: "./.sandcastle/merge-prompt.md",
     promptArgs: {
       // A markdown list of branch names, one per line.
