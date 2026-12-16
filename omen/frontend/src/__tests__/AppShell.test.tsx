@@ -130,6 +130,16 @@ const CAMPAIGN_DYING_LANDS: api.CampaignDetail = {
   markdown: "# The Dying Lands\n\nAsh falls over Galgenbeck.",
 };
 
+function campaignSummary(c: api.CampaignDetail): api.CampaignSummary {
+  return {
+    slug: c.slug,
+    name: c.name,
+    description: c.description,
+    system_profile: c.system_profile,
+    created_at: c.created_at,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   document.documentElement.removeAttribute("style");
@@ -139,20 +149,8 @@ beforeEach(() => {
     MORK_BORG_PROFILE,
   ]);
   vi.mocked(api.listCampaigns).mockResolvedValue([
-    {
-      slug: CAMPAIGN_ASHEN.slug,
-      name: CAMPAIGN_ASHEN.name,
-      description: CAMPAIGN_ASHEN.description,
-      system_profile: CAMPAIGN_ASHEN.system_profile,
-      created_at: CAMPAIGN_ASHEN.created_at,
-    },
-    {
-      slug: CAMPAIGN_DYING_LANDS.slug,
-      name: CAMPAIGN_DYING_LANDS.name,
-      description: CAMPAIGN_DYING_LANDS.description,
-      system_profile: CAMPAIGN_DYING_LANDS.system_profile,
-      created_at: CAMPAIGN_DYING_LANDS.created_at,
-    },
+    campaignSummary(CAMPAIGN_ASHEN),
+    campaignSummary(CAMPAIGN_DYING_LANDS),
   ]);
   vi.mocked(api.getCampaign).mockImplementation(async (slug) =>
     slug === "dying-lands" ? CAMPAIGN_DYING_LANDS : CAMPAIGN_ASHEN
@@ -356,15 +354,7 @@ describe("Rendered App Shell Seam", () => {
     };
 
     vi.mocked(api.listSystemProfiles).mockResolvedValue([partialProfile]);
-    vi.mocked(api.listCampaigns).mockResolvedValue([
-      {
-        slug: partialCampaign.slug,
-        name: partialCampaign.name,
-        description: partialCampaign.description,
-        system_profile: partialCampaign.system_profile,
-        created_at: partialCampaign.created_at,
-      },
-    ]);
+    vi.mocked(api.listCampaigns).mockResolvedValue([campaignSummary(partialCampaign)]);
     vi.mocked(api.getCampaign).mockResolvedValue(partialCampaign);
     vi.mocked(api.listPlotThreads).mockResolvedValue([]);
 
@@ -400,20 +390,8 @@ describe("Rendered App Shell Seam", () => {
     const user = userEvent.setup();
     // Start on the Mörk Borg campaign so the active profile's terminology applies
     vi.mocked(api.listCampaigns).mockResolvedValue([
-      {
-        slug: CAMPAIGN_DYING_LANDS.slug,
-        name: CAMPAIGN_DYING_LANDS.name,
-        description: CAMPAIGN_DYING_LANDS.description,
-        system_profile: CAMPAIGN_DYING_LANDS.system_profile,
-        created_at: CAMPAIGN_DYING_LANDS.created_at,
-      },
-      {
-        slug: CAMPAIGN_ASHEN.slug,
-        name: CAMPAIGN_ASHEN.name,
-        description: CAMPAIGN_ASHEN.description,
-        system_profile: CAMPAIGN_ASHEN.system_profile,
-        created_at: CAMPAIGN_ASHEN.created_at,
-      },
+      campaignSummary(CAMPAIGN_DYING_LANDS),
+      campaignSummary(CAMPAIGN_ASHEN),
     ]);
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: "The Dying Lands" });

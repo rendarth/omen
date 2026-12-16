@@ -64,7 +64,7 @@ TERM_DEBT = {
     (
         "frontend/src/entities/EntityWorkspace.tsx",
         "Failed to load campaign entities",
-    ),  # #38
+    ),  # #47
 }
 
 

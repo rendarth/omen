@@ -104,8 +104,8 @@ export function useCampaignWorkspace() {
       null)
     : null;
 
-  // Same derivation App uses for the provider, so hook-level error messages
-  // speak the active System Profile's terminology too.
+  // Single derivation of the active profile's terminology; App feeds this into
+  // TerminologyContext.Provider and hook-level error messages use it directly.
   const terms = resolveTerms(activeProfile?.terminology);
 
   const pendingProfile = pendingProfileId
@@ -198,6 +198,7 @@ export function useCampaignWorkspace() {
 
   return {
     campaigns,
+    terms,
     systemProfiles,
     activeCampaign,
     activeProfile,

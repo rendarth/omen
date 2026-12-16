@@ -1,5 +1,5 @@
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
-import { resolveTerms, TerminologyContext } from "./terminology";
+import { TerminologyContext } from "./terminology";
 import { CampaignLedger } from "./workspace/CampaignLedger";
 import { CampaignOverview } from "./workspace/CampaignOverview";
 import { NewCampaignForm } from "./workspace/NewCampaignForm";
@@ -12,7 +12,7 @@ import { WelcomeEmpty } from "./workspace/WelcomeEmpty";
 export function App() {
   const ws = useCampaignWorkspace();
   const { activeCampaign, activeProfile, pendingProfile, section } = ws;
-  const terms = resolveTerms(activeProfile?.terminology);
+  const { terms } = ws;
 
   function renderMain() {
     if (ws.creating) {

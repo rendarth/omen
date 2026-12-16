@@ -32,7 +32,7 @@ const NPC: api.NPCDetail = {
   updated_at: "",
 };
 
-describe("entity workspace (NPC tab)", () => {
+describe("entity workspace", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.listTTSProviders).mockResolvedValue(["local"]);
