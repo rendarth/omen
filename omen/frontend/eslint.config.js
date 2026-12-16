@@ -23,6 +23,26 @@ export default tseslint.config(
       // Known pre-existing sites carry a described eslint-disable; new code uses a key prop or derived state.
       "react-hooks/set-state-in-effect": "error",
       "react-hooks/immutability": "error",
+      // All HTTP calls go through src/api.ts (which owns status handling, including 204).
+      "no-restricted-globals": [
+        "error",
+        { name: "fetch", message: "Route HTTP calls through src/api.ts." },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "MemberExpression[object.name=/^(window|globalThis|self)$/][property.name='fetch']",
+          message: "Route HTTP calls through src/api.ts.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/api.ts", "src/__tests__/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": "off",
+      "no-restricted-syntax": "off",
     },
   },
 );

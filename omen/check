@@ -12,8 +12,8 @@ PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
 run "$PYBIN" scripts/check_standards.py
 run frontend/node_modules/.bin/jscpd --config .jscpd.json
 ( cd backend
-  run ${PY:+../$PY/}ruff check .
-  run ${PY:+../$PY/}ruff format --check .
+  run ${PY:+../$PY/}ruff check . ../scripts/check_standards.py
+  run ${PY:+../$PY/}ruff format --check . ../scripts/check_standards.py
   run ${PY:+../$PY/}mypy
   run ${PY:+../$PY/}pytest -q )
 ( cd frontend

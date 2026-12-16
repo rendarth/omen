@@ -1,5 +1,3 @@
-/resuent skills
-
 ### Issue tracker
 
 Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
@@ -22,6 +20,4 @@ All frontend work must follow `docs/ui-design-system.md` (editorial tabletop-not
 
 ### Checks and standards
 
-Run `./check` (ruff, mypy, pytest, eslint, tsc, vitest, jscpd duplication, `scripts/check_standards.py`) until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `CODING_STANDARDS.md`.
-
-Target Python is `>=3.11` (CI also runs 3.14); avoid APIs newer than 3.11 unless guarded.
+Run `./omen/check` until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `CODING_STANDARDS.md`.

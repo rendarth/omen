@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Mechanical standards that no off-the-shelf linter covers. Run from ./check.
 
-- noqa:       every `# noqa` in backend/ names a rule and gives a reason (`- why`);
-              `# noqa: S101` is banned in production code (`backend/omen/`).
-- terminology: no hard-coded glossary terms in frontend string literals or JSX text
-               (including lowercase multi-word prose); use resolveTerm()
-               (frontend/src/terminology.ts). Opt out per line with `// term-ok: <reason>`.
-- gitignore:  no source file under backend/omen/ or frontend/src/ may be gitignored.
-- effects:    no new `eslint-disable` for `react-hooks/set-state-in-effect`.
-- file length: warn (non-blocking) when a source file passes MAX_LINES.
+- noqa:         every `# noqa` in backend/ names a rule and gives a reason (`- why`);
+                `# noqa: S101` is banned in production code (`backend/omen/`).
+- terminology:  no hard-coded glossary terms in frontend string literals or JSX text
+                (including lowercase multi-word prose); use resolveTerm()
+                (frontend/src/terminology.ts). Opt out per line with `// term-ok: <reason>`.
+- gitignore:    no source file under backend/omen/ or frontend/src/ may be gitignored.
+- effects:      ratcheted per-file budget for `react-hooks/set-state-in-effect` suppressions.
+- spoiler gate: no visibility/dm-only regexes outside `backend/omen/spoiler_gate.py`.
+- route layer:  `backend/omen/main.py` may not import `omen.npc_context`, `litellm`, or `httpx`.
+- file length:  no non-test source file may exceed MAX_LINES.
 """
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -30,27 +33,52 @@ EFFECT_DISABLE_RE = re.compile(r"eslint-disable.*react-hooks/set-state-in-effect
 STRING_RE = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`")
 JSX_TEXT_RE = re.compile(r">([^<>{}\n]+)<|^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*)$")
 
-# Temporary debt allowlists tied to open issues; remove each entry when its issue lands.
-GITIGNORE_DEBT_PREFIXES = (
-    "frontend/src/workspace/",  # #35
+RE_CALLS = frozenset(
+    {
+        "compile",
+        "match",
+        "search",
+        "sub",
+        "subn",
+        "findall",
+        "finditer",
+        "fullmatch",
+        "split",
+    }
 )
-NOQA_S101_DEBT = {
-    "backend/omen/npc_context.py",  # #36
+SPOILER_REGEX_MARKERS = ("dm-only", ":::", "npc:")
+FORBIDDEN_ROUTE_IMPORTS = ("omen.npc_context", "litellm", "httpx")
+
+# Temporary per-file debt budgets tied to open issues; ratchet down and remove as issues land.
+NOQA_S101_DEBT: dict[str, int] = {
+    "backend/omen/npc_context.py": 3,  # #36
 }
-EFFECT_SUPPRESSION_DEBT = {
-    "frontend/src/SynthesisBox.tsx",  # #37
-    "frontend/src/NPCDialogueBox.tsx",  # #37
-    "frontend/src/RulebookPanel.tsx",  # #37
-    "frontend/src/entities/EntityWorkspace.tsx",  # #37
-    "frontend/src/workspace/useCampaignWorkspace.ts",  # #37
+EFFECT_SUPPRESSION_DEBT: dict[str, int] = {
+    "frontend/src/SynthesisBox.tsx": 1,  # #37
+    "frontend/src/NPCDialogueBox.tsx": 1,  # #37
+    "frontend/src/RulebookPanel.tsx": 1,  # #37
+    "frontend/src/entities/EntityWorkspace.tsx": 1,  # #37
+    "frontend/src/workspace/useCampaignWorkspace.ts": 1,  # #37
 }
 TERM_DEBT = {
-    ("frontend/src/entities/EntityWorkspace.tsx", "Failed to load campaign entities"),  # #38
+    (
+        "frontend/src/entities/EntityWorkspace.tsx",
+        "Failed to load campaign entities",
+    ),  # #38
     ("frontend/src/entities/entityKinds.tsx", "Failed to save session"),  # #38
     ("frontend/src/entities/entityKinds.tsx", "Failed to save plot thread"),  # #38
-    ("frontend/src/workspace/useCampaignWorkspace.ts", "Failed to load campaigns"),  # #38
-    ("frontend/src/workspace/useCampaignWorkspace.ts", "Failed to open campaign"),  # #38
-    ("frontend/src/workspace/useCampaignWorkspace.ts", "Failed to create campaign"),  # #38
+    (
+        "frontend/src/workspace/useCampaignWorkspace.ts",
+        "Failed to load campaigns",
+    ),  # #38
+    (
+        "frontend/src/workspace/useCampaignWorkspace.ts",
+        "Failed to open campaign",
+    ),  # #38
+    (
+        "frontend/src/workspace/useCampaignWorkspace.ts",
+        "Failed to create campaign",
+    ),  # #38
 }
 
 
@@ -72,6 +100,7 @@ def tsx_files() -> list[Path]:
 
 
 def check_noqa(errors: list[str]) -> None:
+    s101_counts: dict[str, int] = {}
     for path in py_files():
         rel = path.relative_to(ROOT).as_posix()
         for n, line in enumerate(path.read_text().splitlines(), 1):
@@ -81,11 +110,20 @@ def check_noqa(errors: list[str]) -> None:
             if not re.match(r":\s*[A-Z]+\d+(,\s*[A-Z]+\d+)*\s+-\s+\S", m["rest"]):
                 errors.append(f"{rel}:{n}: noqa needs `: RULE - reason`")
             if rel.startswith("backend/omen/") and S101_RE.search(m["rest"]):
-                if rel not in NOQA_S101_DEBT:
+                s101_counts[rel] = s101_counts.get(rel, 0) + 1
+                allowed = NOQA_S101_DEBT.get(rel, 0)
+                if s101_counts[rel] > allowed:
                     errors.append(
                         f"{rel}:{n}: `# noqa: S101` is banned in production code;"
                         " raise an explicit error instead"
                     )
+    for rel, allowed in NOQA_S101_DEBT.items():
+        actual = s101_counts.get(rel, 0)
+        if actual < allowed:
+            errors.append(
+                f"{rel}: `# noqa: S101` count dropped ({actual} < {allowed});"
+                " tighten NOQA_S101_DEBT in scripts/check_standards.py"
+            )
 
 
 def literals(line: str, *, is_tsx: bool) -> list[str]:
@@ -123,13 +161,21 @@ def check_terminology(errors: list[str]) -> None:
 
 def check_gitignored_sources(errors: list[str]) -> None:
     sources = [
-        *(p.relative_to(ROOT).as_posix() for p in (ROOT / "backend" / "omen").rglob("*.py") if "__pycache__" not in p.parts),
-        *(p.relative_to(ROOT).as_posix() for p in (ROOT / "frontend" / "src").rglob("*.ts*") if p.suffix in {".ts", ".tsx"}),
+        *(
+            p.relative_to(ROOT).as_posix()
+            for p in (ROOT / "backend" / "omen").rglob("*.py")
+            if "__pycache__" not in p.parts
+        ),
+        *(
+            p.relative_to(ROOT).as_posix()
+            for p in (ROOT / "frontend" / "src").rglob("*.ts*")
+            if p.suffix in {".ts", ".tsx"}
+        ),
     ]
     if not sources:
         return
     proc = subprocess.run(
-        ["git", "check-ignore", "--stdin"],
+        ["git", "check-ignore", "--stdin"],  # noqa: S607 - git is expected on PATH
         input="\n".join(sources) + "\n",
         text=True,
         capture_output=True,
@@ -140,32 +186,91 @@ def check_gitignored_sources(errors: list[str]) -> None:
         errors.append(f"git check-ignore failed: {proc.stderr.strip()}")
         return
     for rel in sorted(line.strip() for line in proc.stdout.splitlines() if line.strip()):
-        if not rel.startswith(GITIGNORE_DEBT_PREFIXES):
-            errors.append(
-                f"{rel}: source file is gitignored (hides it from git and jscpd); fix .gitignore"
-            )
+        errors.append(
+            f"{rel}: source file is gitignored (hides it from git and jscpd); fix .gitignore"
+        )
 
 
 def check_effect_suppressions(errors: list[str]) -> None:
+    counts: dict[str, int] = {}
     for path in tsx_files():
         rel = path.relative_to(ROOT).as_posix()
-        if rel in EFFECT_SUPPRESSION_DEBT:
-            continue
         for n, line in enumerate(path.read_text().splitlines(), 1):
             if EFFECT_DISABLE_RE.search(line):
+                counts[rel] = counts.get(rel, 0) + 1
+                allowed = EFFECT_SUPPRESSION_DEBT.get(rel, 0)
+                if counts[rel] > allowed:
+                    errors.append(
+                        f"{rel}:{n}: new `react-hooks/set-state-in-effect` suppression is forbidden;"
+                        " use a key prop or derived state"
+                    )
+    for rel, allowed in EFFECT_SUPPRESSION_DEBT.items():
+        actual = counts.get(rel, 0)
+        if actual < allowed:
+            errors.append(
+                f"{rel}: `set-state-in-effect` suppression count dropped ({actual} < {allowed});"
+                " tighten EFFECT_SUPPRESSION_DEBT in scripts/check_standards.py"
+            )
+
+
+def check_spoiler_gate_regexes(errors: list[str]) -> None:
+    for path in (ROOT / "backend" / "omen").rglob("*.py"):
+        if "__pycache__" in path.parts or path.name == "spoiler_gate.py":
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        tree = ast.parse(path.read_text(), filename=rel)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not (
+                isinstance(func, ast.Attribute)
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "re"
+                and func.attr in RE_CALLS
+            ):
+                continue
+            if not node.args:
+                continue
+            pattern_arg = node.args[0]
+            if isinstance(pattern_arg, ast.Constant) and isinstance(pattern_arg.value, str):
+                lower = pattern_arg.value.lower()
+                if any(marker in lower for marker in SPOILER_REGEX_MARKERS):
+                    errors.append(
+                        f"{rel}:{node.lineno}: visibility/dm-only regex outside spoiler_gate.py;"
+                        " centralize in omen/spoiler_gate.py (ADR-0002)"
+                    )
+
+
+def check_route_imports(errors: list[str]) -> None:
+    main_py = ROOT / "backend" / "omen" / "main.py"
+    if not main_py.exists():
+        return
+    rel = main_py.relative_to(ROOT).as_posix()
+    tree = ast.parse(main_py.read_text(), filename=rel)
+    for node in ast.walk(tree):
+        modules: list[str] = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules = [node.module]
+        for mod in modules:
+            if any(mod == bad or mod.startswith(f"{bad}.") for bad in FORBIDDEN_ROUTE_IMPORTS):
                 errors.append(
-                    f"{rel}:{n}: new `react-hooks/set-state-in-effect` suppression is forbidden;"
-                    " use a key prop or derived state"
+                    f"{rel}:{node.lineno}: route layer must not import `{mod}`;"
+                    " delegate to a domain module (e.g. omen.npc_turn)"
                 )
 
 
-def warn_long_files() -> None:
+def check_file_length(errors: list[str]) -> None:
     for path in [*py_files(), *tsx_files()]:
         if "tests" in path.parts:
             continue
         n = len(path.read_text().splitlines())
         if n > MAX_LINES:
-            print(f"warning: {path.relative_to(ROOT)} has {n} lines (> {MAX_LINES}); split it")
+            errors.append(
+                f"{path.relative_to(ROOT).as_posix()}: {n} lines (> {MAX_LINES}); split the file"
+            )
 
 
 def main() -> int:
@@ -174,7 +279,9 @@ def main() -> int:
     check_terminology(errors)
     check_gitignored_sources(errors)
     check_effect_suppressions(errors)
-    warn_long_files()
+    check_spoiler_gate_regexes(errors)
+    check_route_imports(errors)
+    check_file_length(errors)
     for e in errors:
         print(e)
     return 1 if errors else 0

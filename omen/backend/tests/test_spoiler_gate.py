@@ -1,5 +1,9 @@
-import pytest
+import inspect
 
+import pytest
+from pydantic import BaseModel, ValidationError
+
+import omen.models as omen_models
 from omen.spoiler_gate import (
     DM_ONLY,
     PUBLIC,
@@ -102,3 +106,22 @@ def test_strip_without_speaker_drops_every_npc_scoped_block() -> None:
 def test_any_heading_mentioning_dm_only_hides_its_section(heading: str) -> None:
     # Deliberate over-strip: losing context is cheaper than leaking a secret.
     assert "secret" not in strip_restricted_markdown(f"## {heading}\nsecret", "mira")
+
+
+def test_all_input_models_validate_visibility_at_boundary() -> None:
+    input_suffixes = ("Write", "Create", "Update", "Request")
+    checked = [
+        cls
+        for name, cls in inspect.getmembers(omen_models, inspect.isclass)
+        if cls.__module__ == omen_models.__name__
+        and issubclass(cls, BaseModel)
+        and name.endswith(input_suffixes)
+        and "visibility" in cls.model_fields
+    ]
+    assert len(checked) >= 3
+    for model_cls in checked:
+        with pytest.raises(ValidationError) as exc_info:
+            model_cls.model_validate({"visibility": "secret-invalid"})
+        assert any(err["loc"] == ("visibility",) for err in exc_info.value.errors()), (
+            f"{model_cls.__name__}.visibility must validate against ADR-0002 grammar"
+        )

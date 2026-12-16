@@ -11,9 +11,10 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
   - `docs` — documentation only
   - `chore` — tooling, deps, config, maintenance
 - **Worktree location**: `.worktrees/issue-<number>-<slug>` at the repo root (gitignored). Keeping the directory flat avoids nested folders inside `.worktrees/`.
-- **Commit messages**: Use [Conventional Commits](https://www.conventionalcommits.org/) with the issue number so `git log` is easy to scan during code review:
-  - `<type>(<scope>): <short summary> (#<number>)`
-  - Examples: `fix(tts): handle empty audio buffer (#42)`, `feat(ui): add spoiler gate toggle (#43)`
+- **Commit messages**: Use [Conventional Commits](https://www.conventionalcommits.org/) with a GitHub closing keyword so merging to `main` actually closes the issue:
+  - Final/closing commit: `<type>(<scope>): <short summary> (closes #<number>)` — or a `Closes #<number>` line in the commit footer (repeat the keyword for multiple issues: `closes #10, closes #15`; GitHub does **not** close issues on a bare `(#<number>)`).
+  - Intermediate commits (if any): `<type>(<scope>): <short summary> (#<number>)`
+  - Examples: `fix(tts): handle empty audio buffer (closes #42)`, `feat(ui): add spoiler gate toggle (closes #43)`
 - **One issue per worktree**: keep each worktree scoped to a single issue, and remove it as soon as the branch is merged so old trees never pile up.
 
 ## Lifecycle
