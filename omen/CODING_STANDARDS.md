@@ -19,6 +19,9 @@ Every item is a **blocking** finding unless marked otherwise.
 - Before adding a helper, search for one that does the same job in different words (frontmatter parsing, CRUD, guards, response handling, HTTP/LLM call setup). `jscpd` catches textual clones; the reviewer catches the paraphrased ones. Extend the original.
 - Frontend calls go through `src/api.ts`, which owns status handling (including 204).
 
+### Routes
+- Route handlers translate HTTP to and from a module call; they do not gather context, pick models, or run streams. NPC turns live in `npc_turn.py` and are tested there with fake LLM/TTS adapters.
+
 ### Tests
 - A bug fix lands with a test that fails without the fix.
 - A new API route has success, validation-failure, and not-found tests.

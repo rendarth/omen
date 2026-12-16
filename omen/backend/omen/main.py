@@ -1,4 +1,3 @@
-import base64
 import json
 import os
 from collections.abc import Iterator
@@ -50,7 +49,15 @@ from omen.models import (
     SystemProfile,
     SystemProfileSwitchRequest,
 )
-from omen.npc_context import build_npc_dialogue_messages
+from omen.npc_turn import (
+    AudioErrorEvent,
+    AudioEvent,
+    DoneEvent,
+    ErrorEvent,
+    TokenEvent,
+    TurnEvent,
+    start_npc_turn,
+)
 from omen.rulebooks import (
     EmbeddingProvider,
     RulebookNotFoundError,
@@ -65,12 +72,36 @@ from omen.system_profiles import (
     SystemProfileNotFoundError,
     SystemProfileRegistry,
 )
-from omen.tts import (
-    SentenceChunker,
-    TTSProvider,
-    TTSProviderError,
-    TTSProviderRegistry,
-)
+from omen.tts import TTSProvider, TTSProviderRegistry
+
+
+def _event_payload(event: TurnEvent) -> dict[str, object]:
+    """Wire format of one NPC turn event (the frontend's ``streamNPCDialogue`` decodes it)."""
+    match event:
+        case TokenEvent(token):
+            return {"token": token}
+        case AudioEvent():
+            return {
+                "audio": {
+                    "seq": event.seq,
+                    "text": event.text,
+                    "media_type": event.media_type,
+                    "data_base64": event.data_base64,
+                    "provider": event.provider,
+                    "voice_id": event.voice_id,
+                }
+            }
+        case AudioErrorEvent(message):
+            return {"audio_error": message}
+        case DoneEvent(model):
+            return {"done": True, "model": model}
+        case ErrorEvent(message):
+            return {"error": message}
+
+
+def _sse(events: Iterator[TurnEvent]) -> Iterator[str]:
+    for event in events:
+        yield f"data: {json.dumps(_event_payload(event))}\n\n"
 
 
 def create_app(
@@ -268,6 +299,7 @@ def create_app(
 
     @app.exception_handler(CampaignNotFoundError)
     @app.exception_handler(EntityNotFoundError)
+    @app.exception_handler(SystemProfileNotFoundError)
     def _handle_not_found(_request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -433,82 +465,18 @@ def create_app(
         npc_slug: str,
         payload: NPCDialogueRequest,
     ) -> StreamingResponse:
-        campaign = store.get(slug)
-        profile = _require_profile(campaign.system_profile)
-        speaking_npc = entities.get_npc(slug, npc_slug)
-        all_sessions = [entities.get_session(slug, s.slug) for s in entities.list_sessions(slug)]
-        all_threads = [
-            entities.get_plot_thread(slug, t.slug) for t in entities.list_plot_threads(slug)
-        ]
-        all_npcs = [entities.get_npc(slug, n.slug) for n in entities.list_npcs(slug)]
-
-        messages = build_npc_dialogue_messages(
-            campaign=campaign,
-            profile=profile,
-            speaking_npc=speaking_npc,
-            sessions=all_sessions,
-            plot_threads=all_threads,
-            other_npcs=all_npcs,
-            prompt=payload.prompt,
-            history=payload.history,
+        turn = start_npc_turn(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            tts=resolved_tts,
+            campaign_slug=slug,
+            npc_slug=npc_slug,
+            request=payload,
         )
-        effective = llm_config.resolve(campaign.system_profile)
-        dialogue_api_base = effective.api_base if is_local_model(effective.npc_dialogue) else None
-
-        def _event_stream() -> Iterator[str]:
-            chunker = SentenceChunker() if payload.stream_audio else None
-            seq = 0
-            active_tts: tuple[str, TTSProvider] | None = None
-            tts_failed = False
-
-            if payload.stream_audio:
-                try:
-                    active_tts = resolved_tts.resolve(speaking_npc.voice.provider)
-                except TTSProviderError as exc:
-                    tts_failed = True
-                    yield f"data: {json.dumps({'audio_error': str(exc)})}\n\n"
-
-            def _emit_sentence_audio(sentence: str) -> Iterator[str]:
-                nonlocal seq, tts_failed
-                if active_tts is None or tts_failed:
-                    return
-                provider_name, provider = active_tts
-                try:
-                    chunk = provider.synthesize(sentence, voice_id=speaking_npc.voice.voice_id)
-                    if chunk.audio:
-                        audio_payload = {
-                            "seq": seq,
-                            "text": sentence,
-                            "media_type": chunk.media_type,
-                            "data_base64": base64.b64encode(chunk.audio).decode("ascii"),
-                            "provider": provider_name,
-                            "voice_id": speaking_npc.voice.voice_id,
-                        }
-                        seq += 1
-                        yield f"data: {json.dumps({'audio': audio_payload})}\n\n"
-                except TTSProviderError as exc:
-                    tts_failed = True
-                    yield f"data: {json.dumps({'audio_error': str(exc)})}\n\n"
-
-            try:
-                for token in resolved_llm.stream(
-                    effective.npc_dialogue,
-                    messages,
-                    api_base=dialogue_api_base,
-                ):
-                    yield f"data: {json.dumps({'token': token})}\n\n"
-                    if chunker is not None and not tts_failed:
-                        for sentence in chunker.push(token):
-                            yield from _emit_sentence_audio(sentence)
-                if chunker is not None and not tts_failed:
-                    tail = chunker.flush()
-                    if tail:
-                        yield from _emit_sentence_audio(tail)
-                yield f"data: {json.dumps({'done': True, 'model': effective.npc_dialogue})}\n\n"
-            except LLMProviderError as exc:
-                yield f"data: {json.dumps({'error': str(exc)})}\n\n"
-
-        return StreamingResponse(_event_stream(), media_type="text/event-stream")
+        return StreamingResponse(_sse(turn), media_type="text/event-stream")
 
     def _run_synthesis(
         system_profile: str,

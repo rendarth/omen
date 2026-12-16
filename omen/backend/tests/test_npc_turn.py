@@ -1,0 +1,150 @@
+"""NPC turn behaviour, tested through ``start_npc_turn`` with fake LLM and TTS adapters."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from omen.campaigns import CampaignStore
+from omen.entities import EntityNotFoundError, EntityStore
+from omen.llm import LLMConfigStore, LLMMessage, LLMProviderError
+from omen.models import CampaignCreate, NPCDialogueRequest, NPCVoiceConfig, NPCWrite
+from omen.npc_turn import (
+    AudioErrorEvent,
+    AudioEvent,
+    DoneEvent,
+    ErrorEvent,
+    TokenEvent,
+    TurnEvent,
+    start_npc_turn,
+)
+from omen.system_profiles import SystemProfileRegistry
+from omen.tts import AudioChunk, TTSProviderError, TTSProviderRegistry
+
+
+class FakeLLM:
+    def __init__(self, tokens: list[str], fail_after: int | None = None) -> None:
+        self.tokens = tokens
+        self.fail_after = fail_after
+        self.messages: list[LLMMessage] = []
+
+    def complete(self, model: str, messages: list[LLMMessage], **_: object) -> str:
+        return "".join(self.tokens)
+
+    def stream(self, model: str, messages: list[LLMMessage], **_: object) -> Iterator[str]:
+        self.messages = messages
+        for i, token in enumerate(self.tokens):
+            if self.fail_after is not None and i == self.fail_after:
+                raise LLMProviderError("llm down")
+            yield token
+
+
+class FakeTTS:
+    def __init__(self, fail_on_call: int | None = None) -> None:
+        self.fail_on_call = fail_on_call
+        self.texts: list[str] = []
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        if self.fail_on_call == len(self.texts):
+            self.texts.append(text)
+            raise TTSProviderError("voice down")
+        self.texts.append(text)
+        return AudioChunk(audio=f"{voice_id}:{text}".encode())
+
+
+class Rig:
+    def __init__(self, tmp_path: Path, llm: FakeLLM, tts: FakeTTS, provider: str = "local") -> None:
+        self.store = CampaignStore(tmp_path / "workspace")
+        self.entities = EntityStore(self.store)
+        self.profiles = SystemProfileRegistry()
+        self.llm_config = LLMConfigStore(tmp_path / "workspace")
+        self.llm = llm
+        self.tts_registry = TTSProviderRegistry(providers={"local": tts})
+        self.campaign = self.store.create(CampaignCreate(name="Sunken Crown"))
+        self.entities.create_npc(
+            self.campaign.slug,
+            NPCWrite(name="Mira", voice=NPCVoiceConfig(provider=provider, voice_id="v1")),
+        )
+
+    def run(self, *, stream_audio: bool, npc_slug: str = "mira") -> list[TurnEvent]:
+        return list(
+            start_npc_turn(
+                store=self.store,
+                entities=self.entities,
+                profiles=self.profiles,
+                llm_config=self.llm_config,
+                llm=self.llm,
+                tts=self.tts_registry,
+                campaign_slug=self.campaign.slug,
+                npc_slug=npc_slug,
+                request=NPCDialogueRequest(prompt="Hi", stream_audio=stream_audio),
+            )
+        )
+
+
+def test_text_only_turn_streams_tokens_then_done(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeLLM(["Hello", " there", "."]), FakeTTS())
+    events = rig.run(stream_audio=False)
+    assert [e for e in events if isinstance(e, TokenEvent)] == [
+        TokenEvent("Hello"),
+        TokenEvent(" there"),
+        TokenEvent("."),
+    ]
+    assert isinstance(events[-1], DoneEvent)
+    assert not any(isinstance(e, AudioEvent) for e in events)
+    assert "Mira" in rig.llm.messages[0]["content"]
+
+
+def test_audio_is_emitted_per_sentence_in_order_with_voice(tmp_path: Path) -> None:
+    tts = FakeTTS()
+    rig = Rig(tmp_path, FakeLLM(["One.", " Two.", " Three"]), tts)
+    audio = [e for e in rig.run(stream_audio=True) if isinstance(e, AudioEvent)]
+    assert [a.seq for a in audio] == [0, 1, 2]
+    assert [a.text for a in audio] == ["One.", "Two.", "Three"]
+    assert {a.voice_id for a in audio} == {"v1"}
+    assert {a.provider for a in audio} == {"local"}
+
+
+def test_tts_failure_emits_one_audio_error_and_text_keeps_streaming(tmp_path: Path) -> None:
+    tts = FakeTTS(fail_on_call=1)
+    rig = Rig(tmp_path, FakeLLM(["One.", " Two.", " Three.", " Four."]), tts)
+    events = rig.run(stream_audio=True)
+    assert len([e for e in events if isinstance(e, AudioErrorEvent)]) == 1
+    assert len([e for e in events if isinstance(e, AudioEvent)]) == 1
+    assert [e.token for e in events if isinstance(e, TokenEvent)] == [
+        "One.",
+        " Two.",
+        " Three.",
+        " Four.",
+    ]
+    assert isinstance(events[-1], DoneEvent)
+    assert len(tts.texts) == 2  # no synthesis attempts after the failure
+
+
+def test_unknown_tts_provider_errors_first_and_text_continues(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeLLM(["Hi."]), FakeTTS(), provider="nope")
+    events = rig.run(stream_audio=True)
+    assert isinstance(events[0], AudioErrorEvent)
+    assert events[1:] == [TokenEvent("Hi."), DoneEvent(events[-1].model)]  # type: ignore[union-attr]
+
+
+def test_llm_failure_ends_turn_with_error_and_no_done(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeLLM(["a", "b", "c"], fail_after=1), FakeTTS())
+    events = rig.run(stream_audio=False)
+    assert events == [TokenEvent("a"), ErrorEvent("llm down")]
+
+
+def test_missing_npc_raises_before_any_event_is_produced(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeLLM(["x"]), FakeTTS())
+    with pytest.raises(EntityNotFoundError):
+        start_npc_turn(
+            store=rig.store,
+            entities=rig.entities,
+            profiles=rig.profiles,
+            llm_config=rig.llm_config,
+            llm=rig.llm,
+            tts=rig.tts_registry,
+            campaign_slug=rig.campaign.slug,
+            npc_slug="ghost",
+            request=NPCDialogueRequest(prompt="Hi"),
+        )
