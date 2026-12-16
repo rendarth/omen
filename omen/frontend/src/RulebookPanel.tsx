@@ -24,6 +24,8 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
   const [results, setResults] = useState<RulebookSearchResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // profileId changes remount this panel (keyed in ProfileSection); a
+  // rulebooksLabel change must refetch without wiping the in-progress search.
   useEffect(() => {
     let cancelled = false;
 
@@ -31,6 +33,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       .then((items) => {
         if (!cancelled) {
           setRulebooks(items);
+          setError(null);
         }
       })
       .catch((err) => {
