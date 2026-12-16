@@ -13,7 +13,13 @@ vi.mock("../api", async () => {
     createNPC: vi.fn(),
     deleteNPC: vi.fn(),
     listSessions: vi.fn(),
+    getSession: vi.fn(),
     createSession: vi.fn(),
+    getCampaign: vi.fn(),
+    getEffectiveLlmConfig: vi.fn(),
+    getCredentials: vi.fn(),
+    listOllamaModels: vi.fn(),
+    generateNextSession: vi.fn(),
     listTTSProviders: vi.fn(),
   };
 });
@@ -111,4 +117,80 @@ describe("entity workspace", () => {
       expect(screen.getByRole("textbox")).toBeTruthy();
     }
   );
+});
+
+const SESSION_1: api.SessionDetail = {
+  slug: "session-1",
+  title: "Session 1",
+  session_number: 1,
+  visibility: "public",
+  prep: "Start at the tavern.",
+  play_log: "Met the patron.",
+  recap: "Accepted the quest.",
+  dm_only_notes: "",
+  markdown: "# Session 1",
+  created_at: "",
+  updated_at: "",
+};
+
+const SESSION_2: api.SessionDetail = {
+  slug: "session-2",
+  title: "Session 2",
+  session_number: 2,
+  visibility: "public",
+  prep: "Investigate the ruins.",
+  play_log: "",
+  recap: "",
+  dm_only_notes: "",
+  markdown: "# Session 2",
+  created_at: "",
+  updated_at: "",
+};
+
+describe("entity workspace (Sessions tab)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(api.listTTSProviders).mockResolvedValue(["local"]);
+    vi.mocked(api.listSessions).mockResolvedValue([SESSION_1]);
+    vi.mocked(api.getSession).mockImplementation(async (_c, slug) =>
+      slug === "session-2" ? SESSION_2 : SESSION_1
+    );
+    vi.mocked(api.getCampaign).mockResolvedValue({
+      slug: "c",
+      name: "Campaign",
+      description: "",
+      system_profile: "generic",
+      created_at: "",
+      markdown: "",
+    });
+    vi.mocked(api.getEffectiveLlmConfig).mockResolvedValue({
+      system_profile: "generic",
+      mode: "cloud",
+      api_base: null,
+      npc_dialogue: "anthropic/claude-sonnet-4-20250514",
+      synthesis: "anthropic/claude-sonnet-4-20250514",
+      embeddings: "text-embedding-3-small",
+    });
+    vi.mocked(api.getCredentials).mockResolvedValue({ providers: {} });
+    vi.mocked(api.listOllamaModels).mockResolvedValue([]);
+    vi.mocked(api.generateNextSession).mockResolvedValue(SESSION_2);
+  });
+
+  it("opens the newly generated draft session immediately in edit mode", async () => {
+    const user = userEvent.setup();
+    render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="sessions" />);
+    await screen.findByRole("heading", { name: "Session 1" });
+
+    await user.click(
+      screen.getByRole("button", { name: /generate next session/i })
+    );
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /save markdown/i })
+      ).toBeInTheDocument()
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue("Session 2");
+  });
 });

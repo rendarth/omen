@@ -42,6 +42,7 @@ const GENERIC_PROFILE: api.SystemProfile = {
   },
   templates: {},
   theme_overrides: {},
+  polarity: "dark",
   resolved_theme: {
     "--bg-canvas": "#111110",
     "--bg-surface": "#181816",
@@ -84,6 +85,7 @@ const MORK_BORG_PROFILE: api.SystemProfile = {
     rulebooks: "Scrolls",
   },
   templates: {},
+  polarity: "dark",
   theme_overrides: {
     "--bg-canvas": "#070707",
     "--accent-primary": "#ffe800",

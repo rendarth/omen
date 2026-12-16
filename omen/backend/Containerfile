@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# System deps for native wheels (pymupdf, sqlite-vec) in case wheels are absent.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml ./
+COPY omen ./omen
+RUN pip install --no-cache-dir -e .
+
+# Persistent workspace (campaigns, rulebooks.db, etc.) lives here.
+ENV OMEN_WORKSPACE_DIR=/data/workspace
+VOLUME /data/workspace
+
+EXPOSE 8000
+CMD ["uvicorn", "omen.main:app", "--host", "0.0.0.0", "--port", "8000"]

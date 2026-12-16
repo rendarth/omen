@@ -60,6 +60,7 @@ class SystemProfile(BaseModel):
     templates: dict[str, str]
     theme_overrides: dict[str, str] = Field(default_factory=dict)
     resolved_theme: dict[str, str] = Field(default_factory=dict)
+    polarity: Literal["dark", "light"] = "dark"
 
 
 class SystemProfileSwitchRequest(BaseModel):
@@ -210,9 +211,51 @@ class NPCDialogueRequest(BaseModel):
 class SynthesisRequest(BaseModel):
     target: NonBlankStr = Field(default="recap", max_length=40)
     instructions: str = Field(default="", max_length=2000)
+    model: str | None = None
 
 
 class SynthesisResponse(BaseModel):
     target: str
     model: str
     content: str
+
+
+class GenerateNextSessionRequest(BaseModel):
+    previous_session_slug: NonBlankStr = Field(..., min_length=1, max_length=200)
+    model: str | None = None
+    instructions: str = Field(default="", max_length=2000)
+
+
+class CredentialsConfigured(BaseModel):
+    """Masked provider status: configured (key present) or not."""
+
+    providers: dict[str, bool]
+    api_bases: dict[str, str] = Field(default_factory=dict)
+
+
+class CredentialsUpdate(BaseModel):
+    """Set or clear a single provider's API key (and optional api_base)."""
+
+    key: str | None = None
+    api_base: ApiBaseUrl = None
+
+
+class CredentialsTestResponse(BaseModel):
+    ok: bool
+    provider: str
+    detail: str | None = None
+
+
+class OllamaModel(BaseModel):
+    name: str
+    size: int | None = None
+    digest: str | None = None
+
+
+class OllamaPullRequest(BaseModel):
+    model: NonBlankStr = Field(..., min_length=1, max_length=200)
+
+
+class OllamaTierAssignment(BaseModel):
+    tier: LLMTaskTier
+    model: NonBlankStr = Field(..., min_length=1, max_length=200)

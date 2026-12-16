@@ -26,6 +26,8 @@ interface EntityWorkspaceProps<
 > {
   kind: EntityKind<S, D, F>;
   ctx: EntityContext;
+  /** Optional callback invoked when a derived entity is generated (e.g. next Session). */
+  onGenerateNextSession?: (session: D) => void;
 }
 
 /**
@@ -38,7 +40,7 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
   F,
->({ kind, ctx }: EntityWorkspaceProps<S, D, F>) {
+>({ kind, ctx, onGenerateNextSession }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
   const { campaignSlug } = ctx;
   const tabLabels = entityLabels(terms)[kind.tab];
@@ -134,6 +136,15 @@ export function EntityWorkspace<
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load item");
     }
+  }
+
+  function handleGenerateNextSession(session: D) {
+    resetTransient();
+    setSelected(session);
+    setForm(kind.toForm(session));
+    setMode("edit");
+    void refresh({ selectSlug: session.slug });
+    onGenerateNextSession?.(session);
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -371,7 +382,11 @@ export function EntityWorkspace<
                   {selected.markdown}
                 </pre>
               ) : (
-                <kind.View detail={selected} ctx={ctx} />
+                <kind.View
+                  detail={selected}
+                  ctx={ctx}
+                  onGenerateNextSession={handleGenerateNextSession}
+                />
               )}
             </article>
           ) : (

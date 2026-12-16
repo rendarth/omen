@@ -1,157 +1,31 @@
-export interface CampaignSummary {
-  slug: string;
-  name: string;
-  description: string;
-  system_profile: string;
-  created_at: string;
-}
+import { assertOk, handleResponse, readSseEvents } from "./api/http";
+import type {
+  CampaignCreateInput,
+  CampaignDetail,
+  CampaignSummary,
+  CredentialsConfigured,
+  CredentialsTestResponse,
+  EffectiveLLMConfig,
+  GenerateNextSessionInput,
+  LLMConfigResponse,
+  NPCDetail,
+  NPCSummary,
+  NPCWriteInput,
+  OllamaModel,
+  OllamaPullProgress,
+  OllamaStatus,
+  PlotThreadDetail,
+  PlotThreadSummary,
+  PlotThreadWriteInput,
+  RulebookSearchResult,
+  RulebookSummary,
+  SessionDetail,
+  SessionSummary,
+  SessionWriteInput,
+  SystemProfile,
+} from "./api/types";
 
-export interface CampaignDetail extends CampaignSummary {
-  markdown: string;
-}
-
-export interface CampaignCreateInput {
-  name: string;
-  description: string;
-}
-
-export interface SystemProfile {
-  id: string;
-  name: string;
-  description: string;
-  tone: string;
-  terminology: Record<string, string>;
-  templates: Record<string, string>;
-  theme_overrides: Record<string, string>;
-  resolved_theme: Record<string, string>;
-}
-
-export interface RulebookSummary {
-  id: string;
-  system_profile: string;
-  filename: string;
-  content_type: string;
-  chunk_count: number;
-  created_at: string;
-}
-
-export interface RulebookSearchResult {
-  rulebook_id: string;
-  filename: string;
-  page: number | null;
-  chunk_index: number;
-  content: string;
-  score: number;
-}
-
-export interface SessionWriteInput {
-  title: string;
-  session_number: number | null;
-  visibility?: string;
-  prep: string;
-  play_log: string;
-  recap: string;
-  dm_only_notes: string;
-}
-
-export interface SessionSummary {
-  slug: string;
-  title: string;
-  session_number: number | null;
-  visibility: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SessionDetail extends SessionSummary {
-  prep: string;
-  play_log: string;
-  recap: string;
-  dm_only_notes: string;
-  markdown: string;
-}
-
-export interface NPCVoiceConfig {
-  provider: string;
-  voice_id: string;
-}
-
-export interface NPCWriteInput {
-  name: string;
-  role: string;
-  visibility?: string;
-  voice: NPCVoiceConfig;
-  relationships: string[];
-  public_knowledge: string;
-  dm_only_notes: string;
-}
-
-export interface NPCSummary {
-  slug: string;
-  name: string;
-  role: string;
-  visibility: string;
-  voice: NPCVoiceConfig;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface NPCDetail extends NPCSummary {
-  relationships: string[];
-  public_knowledge: string;
-  dm_only_notes: string;
-  markdown: string;
-}
-
-export interface PlotThreadWriteInput {
-  title: string;
-  status: string;
-  visibility?: string;
-  what_happened: string;
-  active_tensions: string;
-  what_might_happen: string;
-  dm_only_notes: string;
-}
-
-export interface PlotThreadSummary {
-  slug: string;
-  title: string;
-  status: string;
-  visibility: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface PlotThreadDetail extends PlotThreadSummary {
-  what_happened: string;
-  active_tensions: string;
-  what_might_happen: string;
-  dm_only_notes: string;
-  markdown: string;
-}
-
-async function assertOk(response: Response): Promise<void> {
-  if (!response.ok) {
-    let detail = `Request failed (${response.status})`;
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) {
-        detail = body.detail;
-      }
-    } catch {
-      // ignore JSON parse failure on error responses
-    }
-    throw new Error(detail);
-  }
-}
-
-async function handleResponse<T>(response: Response): Promise<T> {
-  await assertOk(response);
-  if (response.status === 204) {
-    return undefined as unknown as T;
-  }
-  return (await response.json()) as T;
-}
+export * from "./api/types";
 
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   const res = await fetch("/api/campaigns");
@@ -177,6 +51,16 @@ export async function getCampaign(slug: string): Promise<CampaignDetail> {
 export async function listSystemProfiles(): Promise<SystemProfile[]> {
   const res = await fetch("/api/system-profiles");
   return handleResponse<SystemProfile[]>(res);
+}
+
+export async function getEffectiveLlmConfig(
+  systemProfile: string
+): Promise<EffectiveLLMConfig> {
+  const params = new URLSearchParams({ system_profile: systemProfile });
+  const res = await fetch(
+    `/api/llm/config/effective?${params.toString()}`
+  );
+  return handleResponse<EffectiveLLMConfig>(res);
 }
 
 export async function switchCampaignSystemProfile(
@@ -377,57 +261,54 @@ export async function streamNPCDialogue(
     }
   );
   if (!res.ok || !res.body) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (data?.detail) detail = String(data.detail);
-    } catch {
-      // ignore
-    }
-    throw new Error(detail);
+    await assertOk(res);
+    throw new Error(`Request failed (${res.status})`);
   }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
   let model = "";
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split("\n\n");
-    buffer = parts.pop() ?? "";
-    for (const part of parts) {
-      const line = part
-        .split("\n")
-        .find((entry) => entry.startsWith("data: "));
-      if (!line) continue;
-      const payload = JSON.parse(line.slice(6)) as {
-        token?: string;
-        audio?: DialogueAudioChunk;
-        audio_error?: string;
-        done?: boolean;
-        model?: string;
-        error?: string;
-      };
-      if (payload.error) {
-        throw new Error(payload.error);
-      }
-      if (payload.token) {
-        onToken(payload.token);
-      }
-      if (payload.audio) {
-        options?.onAudioChunk?.(payload.audio);
-      }
-      if (payload.audio_error) {
-        options?.onAudioError?.(payload.audio_error);
-      }
-      if (payload.model) {
-        model = payload.model;
-      }
+  await readSseEvents<{
+    token?: string;
+    audio?: DialogueAudioChunk;
+    audio_error?: string;
+    done?: boolean;
+    model?: string;
+    error?: string;
+  }>(res.body, (payload) => {
+    if (payload.error) {
+      throw new Error(payload.error);
     }
-  }
+    if (payload.token) {
+      onToken(payload.token);
+    }
+    if (payload.audio) {
+      options?.onAudioChunk?.(payload.audio);
+    }
+    if (payload.audio_error) {
+      options?.onAudioError?.(payload.audio_error);
+    }
+    if (payload.model) {
+      model = payload.model;
+    }
+  });
   return model;
+}
+
+export async function generateNextSession(
+  campaignSlug: string,
+  input: GenerateNextSessionInput
+): Promise<SessionDetail> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/generate-next-session`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        previous_session_slug: input.previous_session_slug,
+        model: input.model ?? null,
+        instructions: input.instructions,
+      }),
+    }
+  );
+  return handleResponse<SessionDetail>(res);
 }
 
 export async function synthesizeSession(
@@ -468,4 +349,98 @@ export async function listTTSProviders(): Promise<string[]> {
   const res = await fetch("/api/tts/providers");
   const data = await handleResponse<{ providers: string[] }>(res);
   return data.providers;
+}
+
+export async function getCredentials(): Promise<CredentialsConfigured> {
+  const res = await fetch("/api/credentials");
+  return handleResponse<CredentialsConfigured>(res);
+}
+
+export async function updateCredential(
+  provider: string,
+  key?: string | null,
+  apiBase?: string | null
+): Promise<CredentialsConfigured> {
+  const payload: { key?: string | null; api_base?: string | null } = {};
+  if (key !== undefined) {
+    payload.key = key;
+  }
+  if (apiBase !== undefined) {
+    payload.api_base = apiBase;
+  }
+  const res = await fetch(`/api/credentials/${encodeURIComponent(provider)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<CredentialsConfigured>(res);
+}
+
+export async function clearCredential(provider: string): Promise<void> {
+  const res = await fetch(
+    `/api/credentials/${encodeURIComponent(provider)}`,
+    { method: "DELETE" }
+  );
+  await handleResponse<void>(res);
+}
+
+export async function testCredential(
+  provider: string
+): Promise<CredentialsTestResponse> {
+  const res = await fetch(
+    `/api/credentials/${encodeURIComponent(provider)}/test`,
+    { method: "POST" }
+  );
+  return handleResponse<CredentialsTestResponse>(res);
+}
+
+export async function listOllamaModels(): Promise<OllamaModel[]> {
+  const res = await fetch("/api/ollama/models");
+  return handleResponse<OllamaModel[]>(res);
+}
+
+export async function pullOllamaModel(
+  model: string,
+  onProgress?: (event: OllamaPullProgress) => void
+): Promise<void> {
+  const res = await fetch("/api/ollama/models/pull", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
+  });
+  await assertOk(res);
+  if (!res.body) {
+    return;
+  }
+  await readSseEvents<OllamaPullProgress>(res.body, (payload) => {
+    if (payload.error) {
+      throw new Error(payload.error);
+    }
+    onProgress?.(payload);
+  });
+}
+
+export async function deleteOllamaModel(model: string): Promise<void> {
+  const res = await fetch(
+    `/api/ollama/models/${encodeURIComponent(model)}`,
+    { method: "DELETE" }
+  );
+  await handleResponse<void>(res);
+}
+
+export async function getOllamaStatus(): Promise<OllamaStatus> {
+  const res = await fetch("/api/ollama/status");
+  return handleResponse<OllamaStatus>(res);
+}
+
+export async function assignOllamaTier(
+  tier: string,
+  model: string
+): Promise<LLMConfigResponse> {
+  const res = await fetch(`/api/ollama/tier/${encodeURIComponent(tier)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tier, model }),
+  });
+  return handleResponse<LLMConfigResponse>(res);
 }

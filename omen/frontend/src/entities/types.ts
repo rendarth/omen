@@ -22,6 +22,8 @@ export interface FormProps<F> {
 export interface DetailProps<D> {
   detail: D;
   ctx: EntityContext;
+  /** Optional callback invoked when a derived entity is generated (e.g. next Session). */
+  onGenerateNextSession?: (session: D) => void;
 }
 
 export function entityLabels(terms: Terms): Record<EntityTab, EntityLabels> {

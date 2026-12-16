@@ -14,6 +14,7 @@ from omen.campaigns import (
     CampaignNotFoundError,
     CampaignStore,
 )
+from omen.credentials import CredentialsStore
 from omen.entities import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -30,6 +31,7 @@ from omen.models import (
     CampaignDetail,
     CampaignSummary,
     EffectiveLLMConfig,
+    GenerateNextSessionRequest,
     LLMConfigResponse,
     LLMConfigUpdate,
     NPCDetail,
@@ -59,12 +61,14 @@ from omen.npc_turn import (
     TurnEvent,
     start_npc_turn,
 )
+from omen.routes_settings import build_settings_router
 from omen.rulebooks import (
     EmbeddingProvider,
     RulebookNotFoundError,
     RulebookStore,
     UnsupportedRulebookError,
 )
+from omen.session_generation import generate_next_session as run_generate_next_session
 from omen.synthesis_turn import (
     run_plot_thread_synthesis,
     run_session_synthesis,
@@ -182,6 +186,11 @@ def create_app(
     entities = EntityStore(store)
     profiles = SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
+    credentials = CredentialsStore(resolved_workspace)
+    # Promote stored keys into the process environment so LiteLLM and cloud TTS
+    # adapters (which read env vars as fallback) pick them up. Stored keys never
+    # overwrite an existing out-of-band env var.
+    credentials.sync_to_env()
     resolved_llm: LLMProvider = llm_provider if llm_provider is not None else LiteLLMProvider()
     if isinstance(tts_provider, TTSProviderRegistry):
         resolved_tts = tts_provider
@@ -232,6 +241,8 @@ def create_app(
     ) -> EffectiveLLMConfig:
         _require_profile(system_profile)
         return llm_config.resolve(system_profile)
+
+    app.include_router(build_settings_router(credentials, llm_config))
 
     @app.get("/api/system-profiles", response_model=list[SystemProfile])
     def list_system_profiles() -> list[SystemProfile]:
@@ -489,6 +500,37 @@ def create_app(
             thread_slug=thread_slug,
             request=payload,
         )
+
+    @app.post(
+        "/api/campaigns/{slug}/sessions/generate-next-session",
+        response_model=SessionDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def generate_next_session(
+        slug: str,
+        payload: GenerateNextSessionRequest,
+    ) -> SessionDetail:
+        """Generate a draft next Session from the previous Session and active Plot Threads."""
+        try:
+            return run_generate_next_session(
+                store=store,
+                entities=entities,
+                profiles=profiles,
+                llm_config=llm_config,
+                llm=resolved_llm,
+                campaign_slug=slug,
+                request=payload,
+            )
+        except SystemProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except LLMProviderError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
 
     return app
 

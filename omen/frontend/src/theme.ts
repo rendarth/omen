@@ -1,7 +1,11 @@
 const appliedTokens = new Set<string>();
 
-export function applyTheme(resolvedTheme: Record<string, string>): void {
+export function applyTheme(
+  resolvedTheme: Record<string, string>,
+  polarity: "dark" | "light" = "dark",
+): void {
   const root = document.documentElement;
+  root.style.colorScheme = polarity;
   for (const token of appliedTokens) {
     if (!(token in resolvedTheme)) {
       root.style.removeProperty(token);
@@ -18,6 +22,7 @@ export function applyTheme(resolvedTheme: Record<string, string>): void {
 
 export function resetTheme(): void {
   const root = document.documentElement;
+  root.style.colorScheme = "dark";
   for (const token of appliedTokens) {
     root.style.removeProperty(token);
   }

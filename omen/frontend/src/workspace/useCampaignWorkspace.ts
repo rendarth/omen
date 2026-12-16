@@ -23,7 +23,9 @@ export type WorkspaceSection =
   | "sessions"
   | "npcs"
   | "threads"
-  | "profile";
+  | "profile"
+  | "settings"
+  | "ollama";
 
 async function fetchCampaignsAndActive(selectSlug?: string) {
   const items = await listCampaigns();
@@ -146,7 +148,7 @@ export function useCampaignWorkspace() {
 
   useEffect(() => {
     if (activeProfile) {
-      applyTheme(activeProfile.resolved_theme);
+      applyTheme(activeProfile.resolved_theme, activeProfile.polarity);
     } else {
       resetTheme();
     }
