@@ -3,7 +3,7 @@ import { BookOpen, Code2, Pencil, Plus, Trash2 } from "lucide-react";
 import type { EntityKind } from "./entityKinds";
 import { useTerms } from "../terminology";
 import { entityLabels } from "./types";
-import type { EntityContext, EntityContextInput } from "./types";
+import type { EntityContext } from "./types";
 import {
   DMOnlyPill,
   EntityListItem,
@@ -19,7 +19,7 @@ interface EntityWorkspaceProps<
   F,
 > {
   kind: EntityKind<S, D, F>;
-  ctx: EntityContextInput;
+  ctx: EntityContext;
 }
 
 /**
@@ -32,12 +32,10 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
   F,
->({ kind, ctx: input }: EntityWorkspaceProps<S, D, F>) {
+>({ kind, ctx }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
-  const { campaignSlug } = input;
-  const labels = entityLabels(terms);
-  const tabLabels = labels[kind.tab];
-  const ctx: EntityContext = { ...input, labels };
+  const { campaignSlug } = ctx;
+  const tabLabels = entityLabels(terms)[kind.tab];
 
   const [items, setItems] = useState<S[]>([]);
   const [selected, setSelected] = useState<D | null>(null);
@@ -127,7 +125,7 @@ export function EntityWorkspace<
       setMode("view");
       await refresh({ selectSlug: saved.slug });
     } catch (err) {
-      setError(err instanceof Error ? err.message : kind.saveError(ctx));
+      setError(err instanceof Error ? err.message : kind.saveError(terms));
     } finally {
       setSaving(false);
     }

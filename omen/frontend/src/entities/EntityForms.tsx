@@ -1,3 +1,4 @@
+import { useTerms } from "../terminology";
 import {
   DMOnlyField,
   SelectField,
@@ -40,8 +41,9 @@ export interface ThreadForm {
   dmOnly: string;
 }
 
-export function SessionFields({ form, setField, ctx }: FormProps<SessionForm>) {
-  const label = ctx.labels.sessions.singular;
+export function SessionFields({ form, setField }: FormProps<SessionForm>) {
+  const terms = useTerms();
+  const label = terms.session;
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-[1fr_100px_130px]">
