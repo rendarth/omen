@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SUBJECT=$(head -n 1 "$1")
+PATTERN='^(feat|fix|refactor|docs|chore|test|build|ci)(\([a-z0-9._/-]+\))?(!)?: .+|^(Merge |Revert )'
+BARE_ISSUE_RE='\(#([0-9]+)\)'
+CLOSING_RE='([Cc]loses|[Ff]ixes|[Rr]esolves) #[0-9]+'
+
+if ! [[ "$SUBJECT" =~ $PATTERN ]]; then
+  echo "commit-msg: subject must follow Conventional Commits: $SUBJECT" >&2
+  exit 1
+fi
+if [[ "$SUBJECT" =~ $BARE_ISSUE_RE ]] && ! [[ "$SUBJECT" =~ $CLOSING_RE ]]; then
+  echo "commit-msg: use a closing keyword (Closes #N / Fixes #N) instead of bare (#N): $SUBJECT" >&2
+  exit 1
+fi

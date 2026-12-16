@@ -10,6 +10,10 @@ run() { echo "==> $*"; "$@"; }
 
 PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
 run "$PYBIN" scripts/check_standards.py
+if [ ! -x frontend/node_modules/.bin/jscpd ]; then
+  echo "error: omen/frontend/node_modules is missing. In a worktree, symlink it from the main repo or run: (cd omen/frontend && npm ci)" >&2
+  exit 1
+fi
 run frontend/node_modules/.bin/jscpd --config .jscpd.json
 ( cd backend
   run ${PY:+../$PY/}ruff check . ../scripts/check_standards.py
