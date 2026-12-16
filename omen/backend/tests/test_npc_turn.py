@@ -1,5 +1,6 @@
 """NPC turn behaviour, tested through ``start_npc_turn`` with fake LLM and TTS adapters."""
 
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -106,6 +107,53 @@ def test_audio_is_emitted_per_sentence_in_order_with_voice(tmp_path: Path) -> No
     assert [a.text for a in audio] == ["One.", "Two.", "Three"]
     assert {a.voice_id for a in audio} == {"v1"}
     assert {a.provider for a in audio} == {"local"}
+
+
+class BlockingTTS:
+    def __init__(self) -> None:
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.timed_out = False
+        self.texts: list[str] = []
+
+    def synthesize(self, text: str, *, voice_id: str = "") -> AudioChunk:
+        self.texts.append(text)
+        self.started.set()
+        if not self.release.wait(timeout=0.5):
+            self.timed_out = True
+        return AudioChunk(audio=f"{voice_id}:{text}".encode())
+
+
+def test_slow_tts_does_not_block_token_streaming(tmp_path: Path) -> None:
+    tts = BlockingTTS()
+    rig = Rig(tmp_path, FakeLLM(["One.", " Two.", " Three."]), tts)  # type: ignore[arg-type]
+    stream = start_npc_turn(
+        store=rig.store,
+        entities=rig.entities,
+        profiles=rig.profiles,
+        llm_config=rig.llm_config,
+        llm=rig.llm,
+        tts=rig.tts_registry,
+        campaign_slug=rig.campaign.slug,
+        npc_slug="mira",
+        request=NPCDialogueRequest(prompt="Hi", stream_audio=True),
+    )
+
+    tokens_before_release: list[str] = []
+    events: list[TurnEvent] = []
+    for event in stream:
+        events.append(event)
+        if isinstance(event, TokenEvent) and not tts.release.is_set():
+            tokens_before_release.append(event.token)
+            if len(tokens_before_release) == 3:
+                tts.release.set()
+
+    assert not tts.timed_out
+    assert tokens_before_release == ["One.", " Two.", " Three."]
+    audio = [e for e in events if isinstance(e, AudioEvent)]
+    assert [a.seq for a in audio] == [0, 1, 2]
+    assert [a.text for a in audio] == ["One.", "Two.", "Three."]
+    assert isinstance(events[-1], DoneEvent)
 
 
 def test_tts_failure_emits_one_audio_error_and_text_keeps_streaming(tmp_path: Path) -> None:

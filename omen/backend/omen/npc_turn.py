@@ -8,6 +8,8 @@ turn's audio is skipped, and text keeps streaming.
 """
 
 import base64
+import queue
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -90,53 +92,103 @@ def start_npc_turn(
     voice = speaking_npc.voice
 
     def _events() -> Iterator[TurnEvent]:
-        chunker = SentenceChunker() if request.stream_audio else None
         active_tts: tuple[str, TTSProvider] | None = None
-        seq = 0
-        tts_failed = False
 
         if request.stream_audio:
             try:
                 active_tts = tts.resolve(voice.provider)
             except TTSProviderError as exc:
-                tts_failed = True
                 yield AudioErrorEvent(str(exc))
 
-        def _audio_for(sentence: str) -> Iterator[TurnEvent]:
-            nonlocal seq, tts_failed
-            if active_tts is None or tts_failed:
-                return
-            provider_name, provider = active_tts
+        if active_tts is None:
             try:
-                chunk = provider.synthesize(sentence, voice_id=voice.voice_id)
-            except TTSProviderError as exc:
-                tts_failed = True
-                yield AudioErrorEvent(str(exc))
-                return
-            if chunk.audio:
-                event = AudioEvent(
-                    seq=seq,
-                    text=sentence,
-                    media_type=chunk.media_type,
-                    data_base64=base64.b64encode(chunk.audio).decode("ascii"),
-                    provider=provider_name,
-                    voice_id=voice.voice_id,
-                )
-                seq += 1
-                yield event
+                for token in llm.stream(effective.npc_dialogue, messages, api_base=api_base):
+                    yield TokenEvent(token)
+                yield DoneEvent(effective.npc_dialogue)
+            except LLMProviderError as exc:
+                yield ErrorEvent(str(exc))
+            return
+
+        provider_name, provider = active_tts
+        out_q: queue.Queue[TurnEvent | None] = queue.Queue()
+        tts_q: queue.Queue[tuple[str, threading.Event] | None] = queue.Queue()
+        cancel = threading.Event()
+        tts_failed = threading.Event()
+
+        def _tts_worker() -> None:
+            seq = 0
+            while True:
+                item = tts_q.get()
+                if item is None:
+                    break
+                sentence, done_evt = item
+                try:
+                    if cancel.is_set() or tts_failed.is_set():
+                        continue
+                    try:
+                        chunk = provider.synthesize(sentence, voice_id=voice.voice_id)
+                    except TTSProviderError as exc:
+                        tts_failed.set()
+                        if not cancel.is_set():
+                            out_q.put(AudioErrorEvent(str(exc)))
+                        continue
+                    if chunk.audio and not cancel.is_set():
+                        out_q.put(
+                            AudioEvent(
+                                seq=seq,
+                                text=sentence,
+                                media_type=chunk.media_type,
+                                data_base64=base64.b64encode(chunk.audio).decode("ascii"),
+                                provider=provider_name,
+                                voice_id=voice.voice_id,
+                            )
+                        )
+                        seq += 1
+                finally:
+                    done_evt.set()
+
+        tts_thread = threading.Thread(target=_tts_worker, daemon=True)
+
+        def _llm_worker() -> None:
+            chunker = SentenceChunker()
+            try:
+                for token in llm.stream(effective.npc_dialogue, messages, api_base=api_base):
+                    if cancel.is_set():
+                        return
+                    out_q.put(TokenEvent(token))
+                    if not tts_failed.is_set():
+                        for sentence in chunker.push(token):
+                            done_evt = threading.Event()
+                            tts_q.put((sentence, done_evt))
+                            done_evt.wait(timeout=0.01)
+                if not cancel.is_set() and not tts_failed.is_set():
+                    tail = chunker.flush()
+                    if tail:
+                        tts_q.put((tail, threading.Event()))
+                tts_q.put(None)
+                tts_thread.join()
+                if not cancel.is_set():
+                    out_q.put(DoneEvent(effective.npc_dialogue))
+            except LLMProviderError as exc:
+                cancel.set()
+                tts_q.put(None)
+                tts_thread.join()
+                out_q.put(ErrorEvent(str(exc)))
+            finally:
+                out_q.put(None)
+
+        tts_thread.start()
+        llm_thread = threading.Thread(target=_llm_worker, daemon=True)
+        llm_thread.start()
 
         try:
-            for token in llm.stream(effective.npc_dialogue, messages, api_base=api_base):
-                yield TokenEvent(token)
-                if chunker is not None and not tts_failed:
-                    for sentence in chunker.push(token):
-                        yield from _audio_for(sentence)
-            if chunker is not None and not tts_failed:
-                tail = chunker.flush()
-                if tail:
-                    yield from _audio_for(tail)
-            yield DoneEvent(effective.npc_dialogue)
-        except LLMProviderError as exc:
-            yield ErrorEvent(str(exc))
+            while True:
+                event = out_q.get()
+                if event is None:
+                    break
+                yield event
+        finally:
+            cancel.set()
+            tts_q.put(None)
 
     return _events()
