@@ -1,4 +1,3 @@
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -7,6 +6,9 @@ from typing import Generic, TypeVar
 
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
 from omen.entity_markdown import (
+    NPC_KNOWN_SECTIONS,
+    PLOT_THREAD_KNOWN_SECTIONS,
+    SESSION_KNOWN_SECTIONS,
     RenderContext,
     parse_known_h2_sections,
     parse_npc_markdown,
@@ -26,14 +28,6 @@ from omen.models import (
     SessionDetail,
     SessionSummary,
     SessionWrite,
-)
-
-_LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
-
-_SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
-_NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only notes"})
-_PLOT_THREAD_KNOWN_SECTIONS = frozenset(
-    {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
 
 
@@ -66,7 +60,7 @@ class _EntitySpec(Generic[TWrite, TSummary, TDetail]):
 _SESSION_SPEC: _EntitySpec[SessionWrite, SessionSummary, SessionDetail] = _EntitySpec(
     subdir="sessions",
     label="Session",
-    known_headings=_SESSION_KNOWN_SECTIONS,
+    known_headings=SESSION_KNOWN_SECTIONS,
     get_heading=lambda p: p.title,
     parse=parse_session_markdown,
     to_summary=lambda d: SessionSummary(
@@ -83,7 +77,7 @@ _SESSION_SPEC: _EntitySpec[SessionWrite, SessionSummary, SessionDetail] = _Entit
 _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
     subdir="npcs",
     label="NPC",
-    known_headings=_NPC_KNOWN_SECTIONS,
+    known_headings=NPC_KNOWN_SECTIONS,
     get_heading=lambda p: p.name,
     parse=parse_npc_markdown,
     to_summary=lambda d: NPCSummary(
@@ -101,7 +95,7 @@ _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
 _PLOT_THREAD_SPEC: _EntitySpec[PlotThreadWrite, PlotThreadSummary, PlotThreadDetail] = _EntitySpec(
     subdir="plot-threads",
     label="Plot Thread",
-    known_headings=_PLOT_THREAD_KNOWN_SECTIONS,
+    known_headings=PLOT_THREAD_KNOWN_SECTIONS,
     get_heading=lambda p: p.title,
     parse=parse_plot_thread_markdown,
     to_summary=lambda d: PlotThreadSummary(

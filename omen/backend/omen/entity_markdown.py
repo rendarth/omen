@@ -24,9 +24,9 @@ from omen.spoiler_gate import (
 
 _LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 
-_SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
-_NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only notes"})
-_PLOT_THREAD_KNOWN_SECTIONS = frozenset(
+SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
+NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only notes"})
+PLOT_THREAD_KNOWN_SECTIONS = frozenset(
     {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
 
@@ -205,7 +205,7 @@ def render_session_markdown(slug: str, payload: SessionWrite, ctx: RenderContext
 
 def parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
     meta, body = split_frontmatter(raw)
-    parsed = parse_known_h2_sections(body, _SESSION_KNOWN_SECTIONS)
+    parsed = parse_known_h2_sections(body, SESSION_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     session_number = _parse_optional_int(meta.get("session_number"))
@@ -263,7 +263,7 @@ def render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> str
 
 def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
     meta, body = split_frontmatter(raw)
-    parsed = parse_known_h2_sections(body, _NPC_KNOWN_SECTIONS)
+    parsed = parse_known_h2_sections(body, NPC_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     name = str(meta.get("name") or slug)
     role = str(meta.get("role") or "")
@@ -324,7 +324,7 @@ def render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: Render
 
 def parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail:
     meta, body = split_frontmatter(raw)
-    parsed = parse_known_h2_sections(body, _PLOT_THREAD_KNOWN_SECTIONS)
+    parsed = parse_known_h2_sections(body, PLOT_THREAD_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     status_val = str(meta.get("status") or "active")
