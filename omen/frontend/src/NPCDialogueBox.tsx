@@ -193,7 +193,7 @@ export function NPCDialogueBox({
         // DM interrupted playback; no error banner needed.
       } else {
         setError(
-          err instanceof Error ? err.message : "Failed to stream NPC dialogue."
+          err instanceof Error ? err.message : `Failed to stream ${npcLabel} dialogue.`
         );
       }
     } finally {

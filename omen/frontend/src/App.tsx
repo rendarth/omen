@@ -1043,8 +1043,9 @@ export function App() {
             >
               Switch <strong>{activeCampaign.name}</strong> from{" "}
               <strong>{activeProfile?.name ?? activeCampaign.system_profile}</strong>{" "}
-              to <strong>{pendingProfile.name}</strong>? This updates the
-              campaign theme, terminology, and ruleset identity.
+              to <strong>{pendingProfile.name}</strong>? This updates the{" "}
+              {campaignLabel.toLowerCase()} theme, terminology, and ruleset
+              identity.
             </p>
             {switchProfileError && (
               <div
