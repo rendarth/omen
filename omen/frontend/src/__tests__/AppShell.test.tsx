@@ -259,7 +259,7 @@ describe("Rendered App Shell Seam", () => {
     ).toBeInTheDocument();
 
     const npcBlock = screen.getByRole("complementary", {
-      name: /npc visible spoiler gate: mira-ashford/i,
+      name: /spoiler gate, visible to mira-ashford/i,
     });
     expect(within(npcBlock).getByText("npc:mira-ashford")).toBeInTheDocument();
     expect(

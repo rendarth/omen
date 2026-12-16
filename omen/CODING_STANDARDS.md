@@ -1,6 +1,8 @@
 # Coding standards
 
-Read by the reviewer agent against a diff. Mechanical rules live in `./check` (ruff, mypy, eslint, tsc, tests); a red check is a blocking finding. This file holds only the judgement calls.
+Read by the reviewer agent against a diff. Mechanical rules live in `./check`; a red check is a blocking finding. This file holds only the judgement calls.
+
+`./check` enforces: ruff, mypy, pytest (incl. `test_read_purity.py`: GET routes never write), eslint (suppressions need a `--` reason; effect-reset rules are errors), tsc, vitest, `jscpd` (any 8-line clone fails), and `scripts/check_standards.py` (`noqa` reasons, hard-coded glossary terms in the frontend, file-length warnings). Extend the check when a rule becomes mechanical.
 
 ## Review checklist
 
@@ -13,11 +15,8 @@ Every item is a **blocking** finding unless marked otherwise.
 - Anything deciding visibility (Spoiler Gate, `visibility` tags, `npc:<id>` scope) denies on unknown or malformed input. Every request model validates against the ADR-0002 grammar at the boundary.
 - Paths, slugs, `api_base`, and tier keys from requests are validated before use. Each validator has a test for the rejected case.
 
-### Side effects
-- Read paths are pure: only write paths create directories, files, or DB rows.
-
 ### Reuse
-- Search for an existing helper before adding one (frontmatter parsing, CRUD, guards, API response handling). A near-copy of an existing function is a finding; extend the original.
+- Before adding a helper, search for one that does the same job in different words (frontmatter parsing, CRUD, guards, response handling, HTTP/LLM call setup). `jscpd` catches textual clones; the reviewer catches the paraphrased ones. Extend the original.
 - Frontend calls go through `src/api.ts`, which owns status handling (including 204).
 
 ### Tests
@@ -26,10 +25,13 @@ Every item is a **blocking** finding unless marked otherwise.
 
 ### Frontend
 - UI follows `docs/ui-design-system.md`. Interactive widgets use the correct complete ARIA pattern or native elements; partial patterns (tabs without tabpanel/keyboard) are findings.
-- Effects that reset state on a key change are `warn` in eslint today; new ones prefer a `key` prop or derived state.
+- State that resets on a key change uses a `key` prop or derived state, not an effect. The existing `eslint-disable` sites are debt: touching one means removing it.
 
 ### Terminology
-- User-facing labels come from the active System Profile terminology, not hard-coded strings (see `GLOSSARY.md`).
+- User-facing labels come from the active System Profile terminology (`resolveTerm`, see `GLOSSARY.md`). The check catches glossary words in literals; the reviewer catches labels that should be glossary terms but are not yet.
+
+### Size
+- A file past 600 lines (check warning) that grows in the diff is split in that diff, unless the change is a pure move.
 
 ## Suppressions
-- A `noqa` or `eslint-disable` carries a reason on the same line. Reviewer checks the reason is true.
+- The check enforces that a reason is present; the reviewer verifies the reason is true.

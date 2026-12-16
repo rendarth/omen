@@ -1,3 +1,4 @@
+import { resolveTerm } from "./terminology";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import {
   RulebookSearchResult,
@@ -11,9 +12,11 @@ import {
 interface RulebookPanelProps {
   profileId: string;
   profileName: string;
+  terminology?: Record<string, string>;
 }
 
-export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
+export function RulebookPanel({ profileId, profileName, terminology }: RulebookPanelProps) {
+  const rulebooksLabel = resolveTerm(terminology, "rulebooks");
   const [rulebooks, setRulebooks] = useState<RulebookSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -24,6 +27,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on mount
     setLoading(true);
     setError(null);
     setResults(null);
@@ -38,7 +42,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       .catch((err) => {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : "Failed to load Rulebooks"
+            err instanceof Error ? err.message : `Failed to load ${rulebooksLabel}`
           );
         }
       })
@@ -51,7 +55,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [profileId]);
+  }, [profileId, rulebooksLabel]);
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -65,7 +69,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       setRulebooks((prev) => [created, ...prev]);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to upload Rulebook"
+        err instanceof Error ? err.message : `Failed to upload ${rulebooksLabel}`
       );
     } finally {
       setUploading(false);
@@ -82,7 +86,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to delete Rulebook"
+        err instanceof Error ? err.message : `Failed to delete ${rulebooksLabel}`
       );
     }
   }
@@ -99,7 +103,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       setResults(matches);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to search Rulebooks"
+        err instanceof Error ? err.message : `Failed to search ${rulebooksLabel}`
       );
     } finally {
       setSearching(false);
@@ -118,10 +122,10 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold">
-            Rulebooks — {profileName}
+            {rulebooksLabel} — {profileName}
           </h3>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Attach PDF, Markdown, or text Rulebooks for local hybrid search
+            Attach PDF, Markdown, or text files to {rulebooksLabel} for local hybrid search
             (FTS5 + vector).
           </p>
         </div>
@@ -135,7 +139,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
             opacity: uploading ? 0.6 : 1,
           }}
         >
-          {uploading ? "Indexing..." : "+ Attach Rulebook"}
+          {uploading ? "Indexing..." : `+ Attach ${rulebooksLabel}`}
           <input
             type="file"
             accept=".pdf,.md,.markdown,.txt"
@@ -160,15 +164,15 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
         </div>
       )}
 
-      {/* Attached Rulebooks list */}
+      {/* Attached list */}
       <div className="mt-4">
         {loading ? (
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Loading Rulebooks...
+            Loading {rulebooksLabel}...
           </p>
         ) : rulebooks.length === 0 ? (
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            No Rulebooks attached to {profileName} yet.
+            No {rulebooksLabel} attached to {profileName} yet.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -211,7 +215,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search attached Rulebooks (e.g. grapple, spell components, initiative)..."
+          placeholder={`Search attached ${rulebooksLabel} (e.g. grapple, spell components, initiative)...`}
           className="flex-1 border px-3 py-1.5 text-sm outline-none"
           style={{
             backgroundColor: "var(--bg-canvas)",

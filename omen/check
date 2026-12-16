@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single quality gate: lint, typecheck, test for backend and frontend.
+# Single quality gate: lint, typecheck, test, duplication and house-rule checks.
 # Run before handing work back. Pre-commit and CI run the same script.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -8,6 +8,9 @@ PY="backend/.venv/bin"
 [ -x "$PY/ruff" ] || PY=""   # fall back to PATH (CI)
 run() { echo "==> $*"; "$@"; }
 
+PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
+run "$PYBIN" scripts/check_standards.py
+run frontend/node_modules/.bin/jscpd --config .jscpd.json
 ( cd backend
   run ${PY:+../$PY/}ruff check .
   run ${PY:+../$PY/}ruff format --check .

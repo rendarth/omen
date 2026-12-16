@@ -383,7 +383,7 @@ export function MarkdownProse({
         <SpoilerCallout
           key={`npc-${idx}`}
           variant="npc"
-          ariaLabel={`NPC Visible Spoiler Gate: ${npcId}`}
+          ariaLabel={`Spoiler Gate, visible to ${npcId}`}
           badgeLabel={`npc:${npcId}`}
           body={npcBody}
           keyPrefix={`npc-inner-${idx}`}

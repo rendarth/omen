@@ -83,7 +83,7 @@ function DMOnlyPill({ label = "DM Only" }: { label?: string }) {
   );
 }
 
-function DMOnlyBlock({ content }: { content: string }) {
+function DMOnlyBlock({ content, npcsLabel }: { content: string; npcsLabel: string }) {
   return (
     <div
       className="border-l-2 px-4 py-3"
@@ -96,7 +96,7 @@ function DMOnlyBlock({ content }: { content: string }) {
       <div className="mb-2 flex items-center gap-2">
         <DMOnlyPill />
         <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Hidden from AI NPCs by Spoiler Gate
+          Hidden from AI {npcsLabel} by Spoiler Gate
         </span>
       </div>
       {content.trim() ? (
@@ -419,6 +419,7 @@ export function CampaignEntitiesPanel({
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
     setSelectedSession(null);
     setSelectedNpc(null);
     setSelectedThread(null);
@@ -426,7 +427,7 @@ export function CampaignEntitiesPanel({
     setShowSource(false);
     setConfirmingDelete(false);
     void refreshCurrentTab({ autoSelectFirst: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the campaign or tab changes
   }, [campaignSlug, tab]);
 
   function openCreateForm() {
@@ -594,7 +595,7 @@ export function CampaignEntitiesPanel({
           : await updateNPC(campaignSlug, editing.slug, payload);
       setSelectedNpc(saved);
       return saved.slug;
-    }, "Failed to save NPC");
+    }, `Failed to save ${labels.npcs.singular}`);
   }
 
   function handleSaveThread(event: FormEvent<HTMLFormElement>) {
@@ -795,7 +796,7 @@ export function CampaignEntitiesPanel({
                       required
                       value={sessionTitle}
                       onChange={(e) => setSessionTitle(e.target.value)}
-                      placeholder="Session 1: The Flooded Gate"
+                      placeholder={`${labels.sessions.singular} 1: The Flooded Gate`}
                       className="w-full border px-3 py-1.5 text-sm outline-none"
                       style={INPUT_STYLE}
                     />
@@ -828,7 +829,7 @@ export function CampaignEntitiesPanel({
                     htmlFor="session-prep"
                     className="mb-1 block text-xs font-medium"
                   >
-                    Pre-Session Prep
+                    Pre-{labels.sessions.singular} Prep
                   </label>
                   <textarea
                     id="session-prep"
@@ -860,7 +861,7 @@ export function CampaignEntitiesPanel({
                     htmlFor="session-recap"
                     className="mb-1 block text-xs font-medium"
                   >
-                    Post-Session Recap
+                    Post-{labels.sessions.singular} Recap
                   </label>
                   <textarea
                     id="session-recap"
@@ -1276,7 +1277,7 @@ export function CampaignEntitiesPanel({
               ) : tab === "sessions" && selectedSession ? (
                 <div className="space-y-5">
                   <EditorialSection
-                    heading="Pre-Session Prep"
+                    heading={`Pre-${labels.sessions.singular} Prep`}
                     content={selectedSession.prep}
                     emptyLabel="No prep notes recorded."
                   />
@@ -1286,11 +1287,11 @@ export function CampaignEntitiesPanel({
                     emptyLabel="No play log entries yet."
                   />
                   <EditorialSection
-                    heading="Post-Session Recap"
+                    heading={`Post-${labels.sessions.singular} Recap`}
                     content={selectedSession.recap}
                     emptyLabel="No recap written yet."
                   />
-                  <DMOnlyBlock content={selectedSession.dm_only_notes} />
+                  <DMOnlyBlock content={selectedSession.dm_only_notes} npcsLabel={labels.npcs.plural} />
                   <SynthesisBox
                     campaignSlug={campaignSlug}
                     entityType="session"
@@ -1355,7 +1356,7 @@ export function CampaignEntitiesPanel({
                     content={selectedNpc.public_knowledge}
                     emptyLabel="No public knowledge recorded."
                   />
-                  <DMOnlyBlock content={selectedNpc.dm_only_notes} />
+                  <DMOnlyBlock content={selectedNpc.dm_only_notes} npcsLabel={labels.npcs.plural} />
                   <NPCDialogueBox
                     campaignSlug={campaignSlug}
                     npcSlug={selectedNpc.slug}
@@ -1393,7 +1394,7 @@ export function CampaignEntitiesPanel({
                     content={selectedThread.what_might_happen}
                     emptyLabel="No future developments drafted."
                   />
-                  <DMOnlyBlock content={selectedThread.dm_only_notes} />
+                  <DMOnlyBlock content={selectedThread.dm_only_notes} npcsLabel={labels.npcs.plural} />
                   <SynthesisBox
                     campaignSlug={campaignSlug}
                     entityType="plot-thread"

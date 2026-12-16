@@ -77,7 +77,7 @@ def _post_json_audio(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - same local-config URL as the request above
             audio = resp.read()
             if use_response_content_type:
                 content_type = resp.headers.get("Content-Type", default_media_type)

@@ -11,7 +11,7 @@ interface NPCDialogueBoxProps {
   campaignSlug: string;
   npcSlug: string;
   npcName: string;
-  npcLabel?: string;
+  npcLabel: string;
 }
 
 function base64ToBlobUrl(base64: string, mediaType: string): string {
@@ -28,7 +28,7 @@ export function NPCDialogueBox({
   campaignSlug,
   npcSlug,
   npcName,
-  npcLabel = "NPC",
+  npcLabel,
 }: NPCDialogueBoxProps) {
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
@@ -94,6 +94,7 @@ export function NPCDialogueBox({
       const finishAndAdvance = () => {
         cleanupCurrentAudio();
         playingRef.current = false;
+        // eslint-disable-next-line react-hooks/immutability -- self-referencing useCallback predates the lint
         playNextChunk();
       };
 
@@ -128,6 +129,7 @@ export function NPCDialogueBox({
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset-on-key; migrate to key prop
     stopPlayback();
     setTurns([]);
     setPrompt("");

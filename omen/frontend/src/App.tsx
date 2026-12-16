@@ -101,6 +101,7 @@ export function App() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on mount
     void refreshCampaigns();
     void listSystemProfiles()
       .then(setSystemProfiles)
@@ -109,7 +110,7 @@ export function App() {
           err instanceof Error ? err.message : "Failed to load system profiles"
         );
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load; refreshCampaigns is not stable
   }, []);
 
   const activeProfile = activeCampaign
@@ -270,7 +271,7 @@ export function App() {
     event.preventDefault();
     setError(null);
     if (!name.trim()) {
-      setError("Campaign name is required.");
+      setError(`${campaignLabel} name is required.`);
       return;
     }
     setSubmitting(true);
@@ -850,6 +851,7 @@ export function App() {
               </section>
 
               <RulebookPanel
+                terminology={activeProfile?.terminology}
                 profileId={activeCampaign.system_profile}
                 profileName={
                   activeProfile?.name ?? activeCampaign.system_profile
