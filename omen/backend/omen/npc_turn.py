@@ -15,6 +15,7 @@ from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, LLMProviderError, is_local_model
 from omen.models import NPCDialogueRequest
+from omen.npc_context import SpoilerGateError as SpoilerGateError
 from omen.npc_context import build_npc_dialogue_messages
 from omen.system_profiles import SystemProfileRegistry
 from omen.tts import SentenceChunker, TTSProvider, TTSProviderError, TTSProviderRegistry
@@ -67,8 +68,9 @@ def start_npc_turn(
 ) -> Iterator[TurnEvent]:
     """Load and gate the turn's context now; return the lazy event stream.
 
-    Raises ``CampaignNotFoundError``, ``EntityNotFoundError`` or
-    ``SystemProfileNotFoundError`` before any event is produced.
+    Raises ``CampaignNotFoundError``, ``EntityNotFoundError``,
+    ``SystemProfileNotFoundError``, or ``SpoilerGateError`` before any event is
+    produced.
     """
     campaign = store.get(campaign_slug)
     profile = profiles.get(campaign.system_profile)

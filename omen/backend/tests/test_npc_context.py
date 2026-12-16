@@ -2,7 +2,13 @@ import pytest
 from pydantic import BaseModel
 
 from omen.models import CampaignDetail, NPCDetail, PlotThreadDetail, SessionDetail, SystemProfile
-from omen.npc_context import NPC_VISIBLE_FIELDS, EntityKind, build_npc_dialogue_messages, npc_view
+from omen.npc_context import (
+    NPC_VISIBLE_FIELDS,
+    EntityKind,
+    SpoilerGateError,
+    build_npc_dialogue_messages,
+    npc_view,
+)
 
 MODELS: dict[EntityKind, type[BaseModel]] = {
     "campaign": CampaignDetail,
@@ -105,3 +111,55 @@ def test_prompt_never_contains_dm_only_or_hidden_entities() -> None:
     assert "Rows boats." in system
     assert "Night: Recap." in system
     assert messages[-1] == {"role": "user", "content": "Hello"}
+
+
+@pytest.mark.parametrize("visibility", ["dm-only", "npc:vex", "Secret", "npc:"])
+def test_hidden_speaking_npc_raises_spoiler_gate_error(visibility: str) -> None:
+    campaign = CampaignDetail.model_construct(slug="c", name="Crown", description="", markdown="")
+    profile = SystemProfile.model_construct(name="Gritty", tone="dark")
+    mira = NPCDetail.model_construct(
+        slug="mira",
+        name="Mira",
+        role="Ferryman",
+        relationships=[],
+        visibility=visibility,
+        public_knowledge="Rows boats.",
+        dm_only_notes="",
+        markdown="",
+    )
+    with pytest.raises(SpoilerGateError, match="Spoiler Gate"):
+        build_npc_dialogue_messages(
+            campaign=campaign,
+            profile=profile,
+            speaking_npc=mira,
+            sessions=[],
+            plot_threads=[],
+            other_npcs=[],
+            prompt="Hello",
+        )
+
+
+def test_self_scoped_speaking_npc_builds_dialogue_messages() -> None:
+    campaign = CampaignDetail.model_construct(slug="c", name="Crown", description="", markdown="")
+    profile = SystemProfile.model_construct(name="Gritty", tone="dark")
+    mira = NPCDetail.model_construct(
+        slug="mira",
+        name="Mira",
+        role="Ferryman",
+        relationships=[],
+        visibility="npc:mira",
+        public_knowledge="Rows boats.",
+        dm_only_notes="SECRET",
+        markdown="",
+    )
+    messages = build_npc_dialogue_messages(
+        campaign=campaign,
+        profile=profile,
+        speaking_npc=mira,
+        sessions=[],
+        plot_threads=[],
+        other_npcs=[],
+        prompt="Hello",
+    )
+    assert "Mira" in messages[0]["content"]
+    assert "SECRET" not in messages[0]["content"]

@@ -73,4 +73,29 @@ describe("entity workspace (NPC tab)", () => {
     await user.click(screen.getByRole("button", { name: /confirm delete/i }));
     await waitFor(() => expect(api.deleteNPC).toHaveBeenCalledWith("c", "mira"));
   });
+
+  it.each(["dm-only", "npc:vex"])(
+    "shows a Spoiler Gate notice instead of live dialogue when visibility is %s",
+    async (visibility) => {
+      const hiddenNpc = { ...NPC, visibility };
+      vi.mocked(api.listNPCs).mockResolvedValue([hiddenNpc]);
+      vi.mocked(api.getNPC).mockResolvedValue(hiddenNpc);
+      render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
+      expect(await screen.findByRole("heading", { name: "Mira" })).toBeTruthy();
+      expect(screen.getByText(/live npc dialogue unavailable/i)).toBeTruthy();
+      expect(screen.queryByRole("textbox")).toBeNull();
+    }
+  );
+
+  it.each(["public", "npc:mira"])(
+    "renders the active dialogue box when visibility is %s",
+    async (visibility) => {
+      const visibleNpc = { ...NPC, visibility };
+      vi.mocked(api.listNPCs).mockResolvedValue([visibleNpc]);
+      vi.mocked(api.getNPC).mockResolvedValue(visibleNpc);
+      render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
+      expect(await screen.findByRole("heading", { name: "Mira" })).toBeTruthy();
+      expect(screen.getByRole("textbox")).toBeTruthy();
+    }
+  );
 });

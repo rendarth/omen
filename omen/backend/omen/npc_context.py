@@ -21,6 +21,11 @@ from omen.spoiler_gate import PUBLIC, is_visible_to_npc, strip_restricted_markdo
 EntityKind = Literal["campaign", "npc", "session", "plot_thread"]
 NPCView = dict[str, str | list[str]]
 
+
+class SpoilerGateError(Exception):
+    """Raised when the Spoiler Gate blocks an operation."""
+
+
 NPC_VISIBLE_FIELDS: dict[EntityKind, tuple[str, ...]] = {
     "campaign": ("name", "description", "markdown"),
     "npc": ("name", "role", "relationships", "public_knowledge"),
@@ -76,7 +81,16 @@ def build_npc_dialogue_messages(
     npc_slug = speaking_npc.slug
     campaign_view = npc_view("campaign", campaign, npc_slug)
     self_view = npc_view("npc", speaking_npc, npc_slug)
-    assert campaign_view is not None and self_view is not None  # noqa: S101 - speaker is visible to self
+    if self_view is None:
+        raise SpoilerGateError(
+            f"NPC '{speaking_npc.slug}' is hidden by the Spoiler Gate "
+            f"(visibility '{speaking_npc.visibility}') and cannot speak in live dialogue "
+            f"until its visibility is 'public' or 'npc:{speaking_npc.slug}'."
+        )
+    if campaign_view is None:
+        raise SpoilerGateError(
+            f"Campaign '{campaign.slug}' is hidden by the Spoiler Gate from NPC '{npc_slug}'."
+        )
 
     context_parts: list[str] = [
         f"You are roleplaying as {_text(self_view, 'name')} in the tabletop RPG campaign "

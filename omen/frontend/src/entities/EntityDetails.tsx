@@ -1,7 +1,7 @@
 import { NPCDialogueBox } from "../NPCDialogueBox";
 import { SynthesisBox } from "../SynthesisBox";
 import type { NPCDetail, PlotThreadDetail, SessionDetail } from "../api";
-import { DMOnlyBlock, EditorialSection } from "./ui";
+import { DMOnlyBlock, DMOnlyPill, EditorialSection } from "./ui";
 import type { DetailProps } from "./types";
 
 export function SessionView({ detail, ctx }: DetailProps<SessionDetail>) {
@@ -82,12 +82,38 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
         emptyLabel="No public knowledge recorded."
       />
       <DMOnlyBlock content={detail.dm_only_notes} npcsLabel={ctx.labels.npcs.plural} />
-      <NPCDialogueBox
-        campaignSlug={ctx.campaignSlug}
-        npcSlug={detail.slug}
-        npcName={detail.name}
-        npcLabel={ctx.labels.npcs.singular}
-      />
+      {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
+        <NPCDialogueBox
+          campaignSlug={ctx.campaignSlug}
+          npcSlug={detail.slug}
+          npcName={detail.name}
+          npcLabel={ctx.labels.npcs.singular}
+        />
+      ) : (
+        <div
+          className="border-l-2 px-4 py-3"
+          style={{
+            backgroundColor: "var(--spoiler-dm-bg)",
+            borderLeftColor: "var(--spoiler-dm-border)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <div className="mb-1.5 flex items-center gap-2">
+            <DMOnlyPill label="Spoiler Gate" />
+            <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
+              Live {ctx.labels.npcs.singular} Dialogue Unavailable
+            </span>
+          </div>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            This {ctx.labels.npcs.singular} has visibility{" "}
+            <code className="font-mono text-xs">{detail.visibility}</code> and is hidden from
+            itself by the Spoiler Gate. Set visibility to{" "}
+            <code className="font-mono text-xs">public</code> or{" "}
+            <code className="font-mono text-xs">{`npc:${detail.slug}`}</code> to enable live
+            dialogue.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

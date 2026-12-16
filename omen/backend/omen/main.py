@@ -56,6 +56,7 @@ from omen.npc_turn import (
     AudioEvent,
     DoneEvent,
     ErrorEvent,
+    SpoilerGateError,
     TokenEvent,
     TurnEvent,
     start_npc_turn,
@@ -374,6 +375,13 @@ def create_app(
     def _handle_entity_conflict(_request: Request, exc: EntityAlreadyExistsError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(SpoilerGateError)
+    def _handle_spoiler_gate(_request: Request, exc: SpoilerGateError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
             content={"detail": str(exc)},
         )
 

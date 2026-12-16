@@ -4,11 +4,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from omen.campaigns import CampaignStore
 from omen.entities import EntityNotFoundError, EntityStore
 from omen.llm import LLMConfigStore, LLMMessage, LLMProviderError
+from omen.main import create_app
 from omen.models import CampaignCreate, NPCDialogueRequest, NPCVoiceConfig, NPCWrite
+from omen.npc_context import SpoilerGateError
 from omen.npc_turn import (
     AudioErrorEvent,
     AudioEvent,
@@ -148,3 +151,58 @@ def test_missing_npc_raises_before_any_event_is_produced(tmp_path: Path) -> None
             npc_slug="ghost",
             request=NPCDialogueRequest(prompt="Hi"),
         )
+
+
+def test_dm_only_speaking_npc_raises_spoiler_gate_error_before_streaming(tmp_path: Path) -> None:
+    llm = FakeLLM(["x"])
+    tts = FakeTTS()
+    rig = Rig(tmp_path, llm, tts)
+    rig.entities.create_npc(
+        rig.campaign.slug,
+        NPCWrite(name="Shadow", visibility="dm-only"),
+    )
+    with pytest.raises(SpoilerGateError, match="Spoiler Gate"):
+        start_npc_turn(
+            store=rig.store,
+            entities=rig.entities,
+            profiles=rig.profiles,
+            llm_config=rig.llm_config,
+            llm=llm,
+            tts=rig.tts_registry,
+            campaign_slug=rig.campaign.slug,
+            npc_slug="shadow",
+            request=NPCDialogueRequest(prompt="Hi", stream_audio=True),
+        )
+    assert llm.messages == []
+    assert tts.texts == []
+
+
+@pytest.mark.parametrize("visibility", ["dm-only", "npc:mira"])
+def test_dialogue_endpoint_returns_403_for_hidden_speaking_npc(
+    tmp_path: Path, visibility: str
+) -> None:
+    llm = FakeLLM(["Hello."])
+    tts = FakeTTS()
+    app = create_app(
+        workspace_dir=tmp_path / "workspace",
+        llm_provider=llm,
+        tts_provider=tts,
+    )
+    client = TestClient(app)
+    campaign = client.post("/api/campaigns", json={"name": "Sunken Crown"}).json()
+    slug = campaign["slug"]
+    npc = client.post(
+        f"/api/campaigns/{slug}/npcs",
+        json={"name": "Shadow", "visibility": visibility},
+    ).json()
+
+    resp = client.post(
+        f"/api/campaigns/{slug}/npcs/{npc['slug']}/dialogue",
+        json={"prompt": "Who are you?", "stream_audio": True},
+    )
+    assert resp.status_code == 403
+    body = resp.json()
+    assert "detail" in body
+    assert "Spoiler Gate" in body["detail"]
+    assert llm.messages == []
+    assert tts.texts == []

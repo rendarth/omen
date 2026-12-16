@@ -51,7 +51,7 @@ FORBIDDEN_ROUTE_IMPORTS = ("omen.npc_context", "litellm", "httpx")
 
 # Temporary per-file debt budgets tied to open issues; ratchet down and remove as issues land.
 NOQA_S101_DEBT: dict[str, int] = {
-    "backend/omen/npc_context.py": 3,  # #36
+    "backend/omen/npc_context.py": 2,  # #36
 }
 EFFECT_SUPPRESSION_DEBT: dict[str, int] = {
     "frontend/src/SynthesisBox.tsx": 1,  # #37
