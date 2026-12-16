@@ -761,7 +761,7 @@ export function App() {
                   {activeCampaign.markdown}
                 </pre>
               ) : (
-                <MarkdownProse content={activeCampaign.markdown} />
+                <MarkdownProse content={activeCampaign.markdown} stripLeadingHeading />
               )}
             </article>
           ) : section === "sessions" ||
@@ -1011,7 +1011,7 @@ export function App() {
       {pendingProfile && activeCampaign && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.72)" }}
+          style={{ backgroundColor: "var(--bg-scrim)" }}
         >
           <div
             ref={dialogRef}

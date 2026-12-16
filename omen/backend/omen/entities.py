@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-from typing import Callable, Generic, TypeVar
+from typing import Callable, Generic, NamedTuple, TypeVar
 import yaml
 
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
@@ -19,10 +19,9 @@ from omen.models import (
     SessionWrite,
 )
 
-_DM_ONLY_BLOCK_RE = re.compile(
-    r"^:::dm-only\s*\n(.*?)\n:::\s*$",
-    re.DOTALL,
-)
+_DM_FENCE_OPEN_RE = re.compile(r"^:::\s*dm-only\s*$", re.IGNORECASE)
+_DM_FENCE_CLOSE_RE = re.compile(r"^:::\s*$")
+_LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 
 _SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
 _NPC_KNOWN_SECTIONS = frozenset(
@@ -41,21 +40,43 @@ class EntityNotFoundError(Exception):
     pass
 
 
+class ParsedBody(NamedTuple):
+    """An entity Markdown body split into known sections and preserved regions.
+
+    ``preamble`` and ``heading`` capture everything outside the recognized H2
+    sections so the update path can re-serialize the document without
+    clobbering manual edits (ADR-0001).
+    """
+
+    sections: dict[str, str]
+    extra_sections: list[tuple[str, str]]
+    preamble: str
+    heading: str
+
+
 def _parse_known_h2_sections(
     body: str, known_headings: frozenset[str]
-) -> tuple[dict[str, str], list[tuple[str, str]]]:
-    """Parse known H2 sections while respecting :::dm-only fences and preserving extra H2 sections."""
+) -> ParsedBody:
+    """Parse known H2 sections while respecting :::dm-only fences.
+
+    Unrecognized top-level H2 sections are preserved as extras, and every
+    line before the first H2 (an optional ``# `` title line plus any preamble
+    prose, including fenced blocks) is captured verbatim instead of dropped.
+    """
     sections: dict[str, list[str]] = {}
     extra_sections: list[tuple[str, list[str]]] = []
+    preamble_lines: list[str] = []
+    heading = ""
+    found_h1 = False
     current_known: str | None = None
     current_extra_idx: int | None = None
     in_dm_only_fence = False
 
     for line in body.splitlines():
         stripped = line.strip()
-        if stripped == ":::dm-only":
+        if _DM_FENCE_OPEN_RE.match(stripped):
             in_dm_only_fence = True
-        elif stripped == ":::" and in_dm_only_fence:
+        elif _DM_FENCE_CLOSE_RE.match(stripped) and in_dm_only_fence:
             in_dm_only_fence = False
 
         if not in_dm_only_fence and line.startswith("## "):
@@ -66,31 +87,56 @@ def _parse_known_h2_sections(
                 current_extra_idx = None
                 sections.setdefault(lower_heading, [])
                 continue
-            if current_known is None or not in_dm_only_fence:
-                # Preserve unrecognized top-level H2 sections externally added to Markdown
-                current_known = None
-                extra_sections.append((raw_heading, []))
-                current_extra_idx = len(extra_sections) - 1
-                continue
+            # Preserve unrecognized top-level H2 sections externally added to Markdown
+            current_known = None
+            extra_sections.append((raw_heading, []))
+            current_extra_idx = len(extra_sections) - 1
+            continue
 
         if current_known is not None:
             sections[current_known].append(line)
         elif current_extra_idx is not None:
             extra_sections[current_extra_idx][1].append(line)
+        else:
+            # Before the first section: optional title H1, then preamble prose.
+            if not found_h1 and not in_dm_only_fence:
+                if not stripped:
+                    continue
+                if line.startswith("# "):
+                    found_h1 = True
+                    heading = line[2:].strip()
+                    continue
+                found_h1 = True
+            preamble_lines.append(line)
 
     parsed_known = {k: "\n".join(v).strip() for k, v in sections.items()}
     parsed_extra = [(h, "\n".join(v).strip()) for h, v in extra_sections]
-    return parsed_known, parsed_extra
+    return ParsedBody(
+        sections=parsed_known,
+        extra_sections=parsed_extra,
+        preamble="\n".join(preamble_lines).strip(),
+        heading=heading,
+    )
 
 
 def _unwrap_dm_only(text: str) -> str:
+    """Strip ``:::dm-only`` fence markers from a DM-Only Notes section body.
+
+    Fence markers are demarcation syntax, not content: any fence arrangement
+    (including hand-edited trailing lines after the closing fence, or fences
+    nested by earlier bugs) round-trips to clean prose that the renderer
+    re-wraps exactly once.
+    """
     stripped = text.strip()
     if not stripped:
         return ""
-    match = _DM_ONLY_BLOCK_RE.match(stripped)
-    if match:
-        return match.group(1).strip()
-    return stripped
+    content_lines = [
+        line
+        for line in stripped.splitlines()
+        if not _DM_FENCE_OPEN_RE.match(line.strip())
+        and not _DM_FENCE_CLOSE_RE.match(line.strip())
+    ]
+    return "\n".join(content_lines).strip()
 
 
 def _wrap_dm_only(text: str) -> str:
@@ -100,15 +146,30 @@ def _wrap_dm_only(text: str) -> str:
     return f":::dm-only\n{stripped}\n:::"
 
 
+@dataclass(frozen=True)
+class RenderContext:
+    """State the renderers need to re-serialize a document losslessly."""
+
+    created_at: str
+    updated_at: str
+    existing_meta: dict[str, object] | None = None
+    extra_sections: list[tuple[str, str]] | None = None
+    preamble: str = ""
+    heading_override: str | None = None
+
+
 def _render_markdown_document(
     *,
     frontmatter_data: dict[str, object],
     heading: str,
     sections: list[tuple[str, str]],
     extra_sections: list[tuple[str, str]] | None = None,
+    preamble: str = "",
 ) -> str:
     frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False).strip()
     parts: list[str] = [f"# {heading}"]
+    if preamble.strip():
+        parts.append(preamble.strip())
     all_sections = list(sections) + (extra_sections or [])
     for section_title, section_body in all_sections:
         cleaned = section_body.strip()
@@ -131,13 +192,23 @@ def _parse_optional_int(value: object) -> int | None:
 
 
 def _parse_bullet_list(section: str) -> list[str]:
+    """Parse relationship entries, tolerating hand-edited bullet styles.
+
+    Bullets (``-``, ``*``, ``+``), numbered items, plain lines, and indented
+    continuation lines all survive the round-trip instead of being dropped.
+    """
     items: list[str] = []
-    for line in section.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("- ") or stripped.startswith("* "):
-            value = stripped[2:].strip()
-            if value:
-                items.append(value)
+    for raw_line in section.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        marker = _LIST_ITEM_MARKER_RE.match(stripped)
+        if marker:
+            items.append(stripped[marker.end() :].strip())
+        elif items and raw_line[0].isspace():
+            items[-1] = f"{items[-1]} {stripped}"
+        else:
+            items.append(stripped)
     return items
 
 
@@ -145,41 +216,36 @@ def _parse_bullet_list(section: str) -> list[str]:
 
 
 def _render_session_markdown(
-    *,
-    slug: str,
-    payload: SessionWrite,
-    created_at: str,
-    updated_at: str,
-    existing_meta: dict[str, object] | None = None,
-    extra_sections: list[tuple[str, str]] | None = None,
+    slug: str, payload: SessionWrite, ctx: RenderContext
 ) -> str:
-    meta: dict[str, object] = dict(existing_meta or {})
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
             "slug": slug,
             "title": payload.title.strip(),
             "session_number": payload.session_number,
             "visibility": payload.visibility.strip() or "public",
-            "created_at": created_at,
-            "updated_at": updated_at,
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
         }
     )
     return _render_markdown_document(
         frontmatter_data=meta,
-        heading=payload.title.strip(),
+        heading=ctx.heading_override or payload.title.strip(),
         sections=[
             ("Prep", payload.prep),
             ("Play Log", payload.play_log),
             ("Recap", payload.recap),
             ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
         ],
-        extra_sections=extra_sections,
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
     )
 
 
 def _parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
     meta, body = split_frontmatter(raw)
-    sections, _ = _parse_known_h2_sections(body, _SESSION_KNOWN_SECTIONS)
+    parsed = _parse_known_h2_sections(body, _SESSION_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     session_number = _parse_optional_int(meta.get("session_number"))
@@ -191,10 +257,10 @@ def _parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
         title=title,
         session_number=session_number,
         visibility=visibility,
-        prep=sections.get("prep", ""),
-        play_log=sections.get("play log", ""),
-        recap=sections.get("recap", ""),
-        dm_only_notes=_unwrap_dm_only(sections.get("dm-only notes", "")),
+        prep=parsed.sections.get("prep", ""),
+        play_log=parsed.sections.get("play log", ""),
+        recap=parsed.sections.get("recap", ""),
+        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -204,18 +270,10 @@ def _parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
 # --- NPC serialization ---
 
 
-def _render_npc_markdown(
-    *,
-    slug: str,
-    payload: NPCWrite,
-    created_at: str,
-    updated_at: str,
-    existing_meta: dict[str, object] | None = None,
-    extra_sections: list[tuple[str, str]] | None = None,
-) -> str:
+def _render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> str:
     cleaned_relationships = [r.strip() for r in payload.relationships if r.strip()]
     relationships_md = "\n".join(f"- {rel}" for rel in cleaned_relationships)
-    meta: dict[str, object] = dict(existing_meta or {})
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
             "slug": slug,
@@ -226,25 +284,26 @@ def _render_npc_markdown(
                 "voice_id": payload.voice.voice_id.strip(),
             },
             "visibility": payload.visibility.strip() or "public",
-            "created_at": created_at,
-            "updated_at": updated_at,
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
         }
     )
     return _render_markdown_document(
         frontmatter_data=meta,
-        heading=payload.name.strip(),
+        heading=ctx.heading_override or payload.name.strip(),
         sections=[
             ("Relationships", relationships_md),
             ("Public Knowledge", payload.public_knowledge),
             ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
         ],
-        extra_sections=extra_sections,
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
     )
 
 
 def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
     meta, body = split_frontmatter(raw)
-    sections, _ = _parse_known_h2_sections(body, _NPC_KNOWN_SECTIONS)
+    parsed = _parse_known_h2_sections(body, _NPC_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     name = str(meta.get("name") or slug)
     role = str(meta.get("role") or "")
@@ -265,9 +324,9 @@ def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         role=role,
         visibility=visibility,
         voice=voice,
-        relationships=_parse_bullet_list(sections.get("relationships", "")),
-        public_knowledge=sections.get("public knowledge", ""),
-        dm_only_notes=_unwrap_dm_only(sections.get("dm-only notes", "")),
+        relationships=_parse_bullet_list(parsed.sections.get("relationships", "")),
+        public_knowledge=parsed.sections.get("public knowledge", ""),
+        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -278,41 +337,36 @@ def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
 
 
 def _render_plot_thread_markdown(
-    *,
-    slug: str,
-    payload: PlotThreadWrite,
-    created_at: str,
-    updated_at: str,
-    existing_meta: dict[str, object] | None = None,
-    extra_sections: list[tuple[str, str]] | None = None,
+    slug: str, payload: PlotThreadWrite, ctx: RenderContext
 ) -> str:
-    meta: dict[str, object] = dict(existing_meta or {})
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
             "slug": slug,
             "title": payload.title.strip(),
             "status": payload.status.strip() or "active",
             "visibility": payload.visibility.strip() or "public",
-            "created_at": created_at,
-            "updated_at": updated_at,
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
         }
     )
     return _render_markdown_document(
         frontmatter_data=meta,
-        heading=payload.title.strip(),
+        heading=ctx.heading_override or payload.title.strip(),
         sections=[
             ("What Happened", payload.what_happened),
             ("Active Tensions", payload.active_tensions),
             ("What Might Happen", payload.what_might_happen),
             ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
         ],
-        extra_sections=extra_sections,
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
     )
 
 
 def _parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail:
     meta, body = split_frontmatter(raw)
-    sections, _ = _parse_known_h2_sections(body, _PLOT_THREAD_KNOWN_SECTIONS)
+    parsed = _parse_known_h2_sections(body, _PLOT_THREAD_KNOWN_SECTIONS)
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     status_val = str(meta.get("status") or "active")
@@ -324,10 +378,10 @@ def _parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetai
         title=title,
         status=status_val,
         visibility=visibility,
-        what_happened=sections.get("what happened", ""),
-        active_tensions=sections.get("active tensions", ""),
-        what_might_happen=sections.get("what might happen", ""),
-        dm_only_notes=_unwrap_dm_only(sections.get("dm-only notes", "")),
+        what_happened=parsed.sections.get("what happened", ""),
+        active_tensions=parsed.sections.get("active tensions", ""),
+        what_might_happen=parsed.sections.get("what might happen", ""),
+        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -349,10 +403,7 @@ class _EntitySpec(Generic[TWrite, TSummary, TDetail]):
     get_heading: Callable[[TWrite], str]
     parse: Callable[[str, str], TDetail]
     to_summary: Callable[[TDetail], TSummary]
-    render: Callable[
-        [str, TWrite, str, str, dict[str, object] | None, list[tuple[str, str]] | None],
-        str,
-    ]
+    render: Callable[[str, TWrite, RenderContext], str]
 
 
 _SESSION_SPEC: _EntitySpec[SessionWrite, SessionSummary, SessionDetail] = _EntitySpec(
@@ -369,14 +420,7 @@ _SESSION_SPEC: _EntitySpec[SessionWrite, SessionSummary, SessionDetail] = _Entit
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),
-    render=lambda slug, payload, created, updated, meta, extra: _render_session_markdown(
-        slug=slug,
-        payload=payload,
-        created_at=created,
-        updated_at=updated,
-        existing_meta=meta,
-        extra_sections=extra,
-    ),
+    render=_render_session_markdown,
 )
 
 _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
@@ -394,14 +438,7 @@ _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),
-    render=lambda slug, payload, created, updated, meta, extra: _render_npc_markdown(
-        slug=slug,
-        payload=payload,
-        created_at=created,
-        updated_at=updated,
-        existing_meta=meta,
-        extra_sections=extra,
-    ),
+    render=_render_npc_markdown,
 )
 
 _PLOT_THREAD_SPEC: _EntitySpec[
@@ -420,14 +457,7 @@ _PLOT_THREAD_SPEC: _EntitySpec[
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),
-    render=lambda slug, payload, created, updated, meta, extra: _render_plot_thread_markdown(
-        slug=slug,
-        payload=payload,
-        created_at=created,
-        updated_at=updated,
-        existing_meta=meta,
-        extra_sections=extra,
-    ),
+    render=_render_plot_thread_markdown,
 )
 
 
@@ -435,10 +465,13 @@ class EntityStore:
     def __init__(self, campaign_store: CampaignStore) -> None:
         self._campaigns = campaign_store
 
-    def _entity_dir(self, campaign_slug: str, subdir: str) -> Path:
+    def _entity_dir(
+        self, campaign_slug: str, subdir: str, *, create: bool = False
+    ) -> Path:
         campaign_dir = self._campaigns.get_campaign_dir(campaign_slug)
         entity_dir = campaign_dir / subdir
-        entity_dir.mkdir(exist_ok=True)
+        if create:
+            entity_dir.mkdir(exist_ok=True)
         return entity_dir
 
     def _resolve_entity_file(
@@ -471,13 +504,13 @@ class EntityStore:
         heading = spec.get_heading(payload).strip()
         if not heading:
             raise ValueError(f"{spec.label} title/name cannot be blank.")
-        slug = slugify(heading)
-        entity_dir = self._entity_dir(campaign_slug, spec.subdir)
+        slug = slugify(heading, noun=f"{spec.label} title/name")
+        entity_dir = self._entity_dir(campaign_slug, spec.subdir, create=True)
         target = entity_dir / f"{slug}.md"
         if target.exists():
             raise EntityAlreadyExistsError(f"{spec.label} '{slug}' already exists.")
         now = datetime.now(timezone.utc).isoformat()
-        raw = spec.render(slug, payload, now, now, None, None)
+        raw = spec.render(slug, payload, RenderContext(created_at=now, updated_at=now))
         target.write_text(raw, encoding="utf-8")
         return spec.parse(raw, slug)
 
@@ -503,15 +536,29 @@ class EntityStore:
         target = self._resolve_entity_file(campaign_slug, spec, entity_slug)
         existing_raw = target.read_text(encoding="utf-8")
         existing_meta, existing_body = split_frontmatter(existing_raw)
-        _, extra_sections = _parse_known_h2_sections(
-            existing_body, spec.known_headings
+        parsed_body = _parse_known_h2_sections(existing_body, spec.known_headings)
+        # A hand-edited H1 that differs from the stored title/name is a
+        # manual edit: preserve it instead of regenerating from the payload.
+        previous_heading = str(
+            existing_meta.get("title") or existing_meta.get("name") or ""
+        ).strip()
+        heading_override = (
+            parsed_body.heading
+            if parsed_body.heading and parsed_body.heading != previous_heading
+            else None
         )
         now = datetime.now(timezone.utc).isoformat()
         slug = str(existing_meta.get("slug") or entity_slug)
         created_at = str(existing_meta.get("created_at") or now)
-        raw = spec.render(
-            slug, payload, created_at, now, existing_meta, extra_sections
+        ctx = RenderContext(
+            created_at=created_at,
+            updated_at=now,
+            existing_meta=existing_meta,
+            extra_sections=parsed_body.extra_sections,
+            preamble=parsed_body.preamble,
+            heading_override=heading_override,
         )
+        raw = spec.render(slug, payload, ctx)
         target.write_text(raw, encoding="utf-8")
         return spec.parse(raw, entity_slug)
 

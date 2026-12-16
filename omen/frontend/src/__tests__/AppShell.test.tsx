@@ -244,6 +244,9 @@ describe("Rendered App Shell Seam", () => {
     // Prose mode by default: frontmatter hidden, prose & distinct Spoiler Gate blocks visible
     expect(screen.queryByText(/system_profile: generic/i)).not.toBeInTheDocument();
     expect(
+      screen.queryByRole("heading", { level: 2, name: "Ashen Vale" })
+    ).not.toBeInTheDocument();
+    expect(
       screen.getByText(/A quiet valley beneath a shattered watchtower/i)
     ).toBeInTheDocument();
 

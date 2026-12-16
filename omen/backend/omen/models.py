@@ -1,4 +1,25 @@
-from pydantic import BaseModel, Field
+import re
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, Field
+
+# ADR-0002 visibility tag grammar. The Spoiler Gate fails open on unknown
+# tags, so the write path only accepts tags the gate understands.
+_VISIBILITY_TAG_RE = re.compile(r"^(?:public|dm-only|npc:[a-z0-9_-]+)$")
+
+
+def _normalize_visibility(value: str) -> str:
+    normalized = value.strip().lower()
+    if not normalized:
+        return "public"
+    if not _VISIBILITY_TAG_RE.fullmatch(normalized):
+        raise ValueError(
+            "visibility must be 'public', 'dm-only', or 'npc:<npc-slug>'"
+        )
+    return normalized
+
+
+VisibilityTag = Annotated[str, AfterValidator(_normalize_visibility)]
 
 
 class CampaignCreate(BaseModel):
@@ -55,7 +76,7 @@ class RulebookSearchResult(BaseModel):
 class SessionWrite(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     session_number: int | None = Field(default=None, ge=0)
-    visibility: str = Field(default="public", max_length=60)
+    visibility: VisibilityTag = Field(default="public", max_length=60)
     prep: str = Field(default="")
     play_log: str = Field(default="")
     recap: str = Field(default="")
@@ -87,7 +108,7 @@ class NPCVoiceConfig(BaseModel):
 class NPCWrite(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     role: str = Field(default="", max_length=200)
-    visibility: str = Field(default="public", max_length=60)
+    visibility: VisibilityTag = Field(default="public", max_length=60)
     voice: NPCVoiceConfig = Field(default_factory=NPCVoiceConfig)
     relationships: list[str] = Field(default_factory=list)
     public_knowledge: str = Field(default="")
@@ -114,7 +135,7 @@ class NPCDetail(NPCSummary):
 class PlotThreadWrite(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     status: str = Field(default="active", max_length=60)
-    visibility: str = Field(default="public", max_length=60)
+    visibility: VisibilityTag = Field(default="public", max_length=60)
     what_happened: str = Field(default="")
     active_tensions: str = Field(default="")
     what_might_happen: str = Field(default="")

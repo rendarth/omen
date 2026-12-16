@@ -1,5 +1,15 @@
+import re
 from pathlib import Path
+import yaml
 from fastapi.testclient import TestClient
+
+
+def _frontmatter_of(raw: str) -> dict[str, object]:
+    match = re.match(r"\A---\n(.*?)\n---\n", raw, re.DOTALL)
+    assert match is not None
+    loaded = yaml.safe_load(match.group(1))
+    assert isinstance(loaded, dict)
+    return loaded
 
 
 def _create_campaign(client: TestClient, name: str = "Sunken Crown") -> str:
@@ -55,8 +65,9 @@ def test_session_crud_and_markdown_persistence(
     assert md_path.is_file()
     raw = md_path.read_text(encoding="utf-8")
     assert raw.startswith("---\n")
-    assert "title: 'Session 1: The Flooded Gate'" in raw or 'title: "Session 1: The Flooded Gate"' in raw or "title: Session 1: The Flooded Gate" in raw
-    assert "session_number: 1" in raw
+    frontmatter = _frontmatter_of(raw)
+    assert frontmatter["title"] == "Session 1: The Flooded Gate"
+    assert frontmatter["session_number"] == 1
     assert "## Prep" in raw
     assert "Party approaches the sunken causeway." in raw
     assert "## Play Log" in raw
@@ -432,3 +443,233 @@ def test_entity_visibility_and_external_metadata_preserved_on_update(
     assert "## Custom Obsidian Notes" in raw
     assert "Keep this manual section untouched." in raw
     assert "## True Motive" in raw
+
+
+def test_update_preserves_preamble_and_custom_heading(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    create_res = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={"title": "Opening Night", "prep": "Original prep."},
+    )
+    assert create_res.status_code == 201
+    md_path = workspace_dir / campaign_slug / "sessions" / "opening-night.md"
+    hand_edited = md_path.read_text(encoding="utf-8").replace(
+        "# Opening Night",
+        "# Opening Night — Director's Cut\n\n"
+        "House rule reminder: roll attack dice in the open.",
+        1,
+    )
+    md_path.write_text(hand_edited, encoding="utf-8")
+
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/sessions/opening-night",
+        json={
+            "title": "Opening Night",
+            "prep": "Revised prep.",
+            "recap": "The gate fell.",
+        },
+    )
+    assert update_res.status_code == 200
+    raw = md_path.read_text(encoding="utf-8")
+    assert "# Opening Night — Director's Cut" in raw
+    assert "House rule reminder: roll attack dice in the open." in raw
+    assert "Revised prep." in raw
+    assert "Original prep." not in raw
+
+
+def test_dm_only_section_with_trailing_content_round_trips_cleanly(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    thread_path = (
+        workspace_dir / campaign_slug / "plot-threads" / "smugglers-tithe.md"
+    )
+    thread_path.write_text(
+        "---\n"
+        "slug: smugglers-tithe\n"
+        "title: Smuggler's Tithe\n"
+        "status: active\n"
+        "---\n\n"
+        "# Smuggler's Tithe\n\n"
+        "## What Happened\n\n"
+        "A tithe crate vanished from the marsh dock.\n\n"
+        "## Active Tensions\n\n"
+        "The guild wants answers.\n\n"
+        "## What Might Happen\n\n"
+        "Retaliation at the next moon.\n\n"
+        "## DM-Only Notes\n\n"
+        ":::dm-only\n"
+        "The ferryman staged the theft.\n"
+        ":::\n\n"
+        "Loose end: the dock ledger page is missing.\n",
+        encoding="utf-8",
+    )
+
+    loaded = client.get(
+        f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe"
+    )
+    assert loaded.status_code == 200
+    notes = loaded.json()["dm_only_notes"]
+    assert ":::" not in notes
+    assert "The ferryman staged the theft." in notes
+    assert "Loose end: the dock ledger page is missing." in notes
+
+    # Saving the parsed value back must not nest or grow the fences
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe",
+        json={
+            "title": "Smuggler's Tithe",
+            "status": "active",
+            "what_happened": "A tithe crate vanished from the marsh dock.",
+            "active_tensions": "The guild wants answers.",
+            "what_might_happen": "Retaliation at the next moon.",
+            "dm_only_notes": notes,
+        },
+    )
+    assert update_res.status_code == 200
+    raw = thread_path.read_text(encoding="utf-8")
+    assert raw.count(":::dm-only") == 1
+    assert ":::dm-only\n:::" not in raw
+    reread = client.get(
+        f"/api/campaigns/{campaign_slug}/plot-threads/smugglers-tithe"
+    )
+    assert reread.json()["dm_only_notes"] == notes
+
+
+def test_relationships_round_trip_from_hand_edited_list_styles(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    npc_path = workspace_dir / campaign_slug / "npcs" / "old-capt-vane.md"
+    npc_path.write_text(
+        "---\n"
+        "slug: old-capt-vane\n"
+        "name: Old Capt. Vane\n"
+        "role: Retired Smuggler\n"
+        "---\n\n"
+        "# Old Capt. Vane\n\n"
+        "## Relationships\n\n"
+        "1. Owes the harbor master three favors\n"
+        "2.  Hates the press gang\n"
+        "* Distrusts the Lantern Guild\n"
+        "Sells maps to the sunken causeway\n"
+        "- Owes a debt to Captain Vane\n\n"
+        "## Public Knowledge\n\n"
+        "Knows every tide table by heart.\n",
+        encoding="utf-8",
+    )
+
+    loaded = client.get(f"/api/campaigns/{campaign_slug}/npcs/old-capt-vane")
+    assert loaded.status_code == 200
+    assert loaded.json()["relationships"] == [
+        "Owes the harbor master three favors",
+        "Hates the press gang",
+        "Distrusts the Lantern Guild",
+        "Sells maps to the sunken causeway",
+        "Owes a debt to Captain Vane",
+    ]
+
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/npcs/old-capt-vane",
+        json={
+            "name": "Old Capt. Vane",
+            "role": "Retired Smuggler",
+            "relationships": loaded.json()["relationships"],
+            "public_knowledge": "Knows every tide table by heart.",
+        },
+    )
+    assert update_res.status_code == 200
+    raw = npc_path.read_text(encoding="utf-8")
+    for relationship in loaded.json()["relationships"]:
+        assert relationship in raw
+
+
+def test_visibility_write_validation_rejects_unknown_tags(
+    client: TestClient,
+) -> None:
+    campaign_slug = _create_campaign(client)
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/sessions",
+            json={"title": "Hidden Session", "visibility": "secret"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "Hidden NPC", "visibility": "dm_only"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/plot-threads",
+            json={"title": "Hidden Thread", "visibility": "secret"},
+        ).status_code
+        == 422
+    )
+    # npc:<slug> tags from the ADR-0002 grammar are accepted
+    scoped = client.post(
+        f"/api/campaigns/{campaign_slug}/npcs",
+        json={"name": "Mira", "visibility": "npc:mira"},
+    )
+    assert scoped.status_code == 201
+    assert scoped.json()["visibility"] == "npc:mira"
+
+
+def test_visibility_round_trip_for_sessions_and_plot_threads(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    session_res = client.post(
+        f"/api/campaigns/{campaign_slug}/sessions",
+        json={"title": "Closed Table", "visibility": "dm-only"},
+    )
+    assert session_res.status_code == 201
+    session_path = workspace_dir / campaign_slug / "sessions" / "closed-table.md"
+    assert "visibility: dm-only" in session_path.read_text(encoding="utf-8")
+
+    thread_res = client.post(
+        f"/api/campaigns/{campaign_slug}/plot-threads",
+        json={"title": "Quiet Coup", "visibility": "dm-only"},
+    )
+    assert thread_res.status_code == 201
+    update_res = client.put(
+        f"/api/campaigns/{campaign_slug}/plot-threads/quiet-coup",
+        json={"title": "Quiet Coup", "status": "active", "visibility": "dm-only"},
+    )
+    assert update_res.status_code == 200
+    assert update_res.json()["visibility"] == "dm-only"
+    thread_path = workspace_dir / campaign_slug / "plot-threads" / "quiet-coup.md"
+    assert "visibility: dm-only" in thread_path.read_text(encoding="utf-8")
+
+
+def test_read_paths_do_not_create_entity_directories(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    campaign_dir = workspace_dir / campaign_slug
+    for subdir in ("sessions", "npcs", "plot-threads"):
+        (campaign_dir / subdir).rmdir()
+
+    assert client.get(f"/api/campaigns/{campaign_slug}/sessions").json() == []
+    assert client.get(f"/api/campaigns/{campaign_slug}/npcs").json() == []
+    assert client.get(f"/api/campaigns/{campaign_slug}/plot-threads").json() == []
+    assert (
+        client.get(f"/api/campaigns/{campaign_slug}/npcs/ghost").status_code == 404
+    )
+    for subdir in ("sessions", "npcs", "plot-threads"):
+        assert not (campaign_dir / subdir).exists()
+
+    # Write paths still create the directory on demand
+    assert (
+        client.post(
+            f"/api/campaigns/{campaign_slug}/npcs",
+            json={"name": "Late Arrival"},
+        ).status_code
+        == 201
+    )
+    assert (campaign_dir / "npcs" / "late-arrival.md").is_file()

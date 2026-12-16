@@ -70,6 +70,8 @@ def test_list_and_retrieve_created_campaigns(client: TestClient) -> None:
     detail = detail_resp.json()
     assert detail["name"] == "Ashes of Ironhold"
     assert detail["system_profile"] == "generic"
+    assert detail["markdown"].startswith("---\n")
+    assert "name: Ashes of Ironhold" in detail["markdown"]
     assert "Grimdark siege." in detail["markdown"]
 
 

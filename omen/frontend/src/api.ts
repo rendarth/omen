@@ -130,7 +130,7 @@ export interface PlotThreadDetail extends PlotThreadSummary {
   markdown: string;
 }
 
-async function handleResponse<T>(response: Response): Promise<T> {
+async function assertOk(response: Response): Promise<void> {
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {
@@ -142,6 +142,13 @@ async function handleResponse<T>(response: Response): Promise<T> {
       // ignore JSON parse failure on error responses
     }
     throw new Error(detail);
+  }
+}
+
+async function handleResponse<T>(response: Response): Promise<T> {
+  await assertOk(response);
+  if (response.status === 204) {
+    return undefined as unknown as T;
   }
   return (await response.json()) as T;
 }
@@ -224,9 +231,7 @@ export async function deleteRulebook(
     `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/${encodeURIComponent(rulebookId)}`,
     { method: "DELETE" }
   );
-  if (!res.ok) {
-    await handleResponse<void>(res);
-  }
+  await handleResponse<void>(res);
 }
 
 export async function searchRulebooks(
@@ -286,9 +291,7 @@ function createEntityClient<TSummary, TDetail, TWrite>(resource: string) {
         `${baseUrl(campaignSlug)}/${encodeURIComponent(entitySlug)}`,
         { method: "DELETE" }
       );
-      if (!res.ok) {
-        await handleResponse<void>(res);
-      }
+      await handleResponse<void>(res);
     },
   };
 }

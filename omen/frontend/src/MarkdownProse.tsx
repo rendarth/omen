@@ -51,6 +51,21 @@ function stripFrontmatter(raw: string): string {
   return raw.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, "");
 }
 
+const ORDERED_LIST_RE = /^\d+\.\s+(.*)$/;
+const TABLE_SEPARATOR_RE = /^\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/;
+
+function splitTableRow(row: string): string[] {
+  const trimmed = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((cell) => cell.trim());
+}
+
+function isTableStart(lines: string[], index: number): boolean {
+  if (index + 1 >= lines.length) return false;
+  const header = lines[index].trim();
+  const separator = lines[index + 1].trim();
+  return header.includes("|") && TABLE_SEPARATOR_RE.test(separator);
+}
+
 function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
   const lines = content.split("\n");
   const blocks: ReactNode[] = [];
@@ -163,6 +178,85 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
       continue;
     }
 
+    if (ORDERED_LIST_RE.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const match = ORDERED_LIST_RE.exec(lines[i].trim());
+        if (!match) break;
+        items.push(match[1]);
+        i++;
+      }
+      blocks.push(
+        <ol
+          key={`${keyPrefix}-${key++}`}
+          className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed"
+        >
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    if (isTableStart(lines, i)) {
+      const headers = splitTableRow(lines[i]);
+      i += 2; // skip header and separator
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        rows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div
+          key={`${keyPrefix}-${key++}`}
+          className="overflow-x-auto border"
+          style={{
+            borderColor: "var(--border-subtle)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr
+                className="border-b"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                {headers.map((header, idx) => (
+                  <th
+                    key={idx}
+                    className="px-3 py-2 text-xs font-semibold uppercase tracking-wide"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {renderInline(header)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIdx) => (
+                <tr
+                  key={rowIdx}
+                  className="border-b last:border-b-0"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {headers.map((_, colIdx) => (
+                    <td key={colIdx} className="px-3 py-2 align-top leading-relaxed">
+                      {renderInline(row[colIdx] ?? "")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
     const paraLines: string[] = [];
     while (
       i < lines.length &&
@@ -171,6 +265,8 @@ function renderStandardBlocks(content: string, keyPrefix: string): ReactNode[] {
       !lines[i].trim().startsWith("> ") &&
       !lines[i].trim().startsWith("- ") &&
       !lines[i].trim().startsWith("* ") &&
+      !ORDERED_LIST_RE.test(lines[i].trim()) &&
+      !isTableStart(lines, i) &&
       lines[i].trim() !== "---" &&
       lines[i].trim() !== "***"
     ) {
@@ -242,8 +338,17 @@ function SpoilerCallout({
   );
 }
 
-export function MarkdownProse({ content }: { content: string }) {
-  const cleaned = stripFrontmatter(content);
+export function MarkdownProse({
+  content,
+  stripLeadingHeading = false,
+}: {
+  content: string;
+  stripLeadingHeading?: boolean;
+}) {
+  const withoutFrontmatter = stripFrontmatter(content);
+  const cleaned = stripLeadingHeading
+    ? withoutFrontmatter.replace(/^\s*#\s+[^\n]*(?:\n+|$)/, "")
+    : withoutFrontmatter;
   const segments: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;

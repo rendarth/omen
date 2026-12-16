@@ -46,6 +46,12 @@ function optionsWithCurrent(defaults: string[], current: string): string[] {
   return [cleaned, ...defaults];
 }
 
+function nextSessionNumber(sessions: SessionSummary[]): number {
+  return (
+    sessions.reduce((max, s) => Math.max(max, s.session_number ?? 0), 0) + 1
+  );
+}
+
 const INPUT_STYLE: CSSProperties = {
   backgroundColor: "var(--bg-elevated)",
   borderColor: "var(--border-subtle)",
@@ -411,12 +417,6 @@ export function CampaignEntitiesPanel({
     setMode("view");
     setShowSource(false);
     setConfirmingDelete(false);
-  }, [campaignSlug]);
-
-  useEffect(() => {
-    setMode("view");
-    setShowSource(false);
-    setConfirmingDelete(false);
     void refreshCurrentTab({ autoSelectFirst: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignSlug, tab]);
@@ -427,7 +427,7 @@ export function CampaignEntitiesPanel({
     setConfirmingDelete(false);
     if (tab === "sessions") {
       setSessionTitle("");
-      setSessionNumber(String(sessions.length + 1));
+      setSessionNumber(String(nextSessionNumber(sessions)));
       setSessionVisibility("public");
       setSessionPrep("");
       setSessionPlayLog("");
@@ -542,11 +542,16 @@ export function CampaignEntitiesPanel({
       recap: sessionRecap,
       dm_only_notes: sessionDmOnly,
     };
+    const editing = mode === "edit" ? selectedSession : null;
+    if (mode === "edit" && !editing) {
+      setError("Select an entry before saving.");
+      return;
+    }
     void runSave(async () => {
       const saved =
-        mode === "create"
+        mode === "create" || !editing
           ? await createSession(campaignSlug, payload)
-          : await updateSession(campaignSlug, selectedSession!.slug, payload);
+          : await updateSession(campaignSlug, editing.slug, payload);
       setSelectedSession(saved);
       return saved.slug;
     }, "Failed to save session");
@@ -569,11 +574,16 @@ export function CampaignEntitiesPanel({
       public_knowledge: npcPublicKnowledge,
       dm_only_notes: npcDmOnly,
     };
+    const editing = mode === "edit" ? selectedNpc : null;
+    if (mode === "edit" && !editing) {
+      setError("Select an entry before saving.");
+      return;
+    }
     void runSave(async () => {
       const saved =
-        mode === "create"
+        mode === "create" || !editing
           ? await createNPC(campaignSlug, payload)
-          : await updateNPC(campaignSlug, selectedNpc!.slug, payload);
+          : await updateNPC(campaignSlug, editing.slug, payload);
       setSelectedNpc(saved);
       return saved.slug;
     }, "Failed to save NPC");
@@ -590,11 +600,16 @@ export function CampaignEntitiesPanel({
       what_might_happen: threadWhatMightHappen,
       dm_only_notes: threadDmOnly,
     };
+    const editing = mode === "edit" ? selectedThread : null;
+    if (mode === "edit" && !editing) {
+      setError("Select an entry before saving.");
+      return;
+    }
     void runSave(async () => {
       const saved =
-        mode === "create"
+        mode === "create" || !editing
           ? await createPlotThread(campaignSlug, payload)
-          : await updatePlotThread(campaignSlug, selectedThread!.slug, payload);
+          : await updatePlotThread(campaignSlug, editing.slug, payload);
       setSelectedThread(saved);
       return saved.slug;
     }, "Failed to save plot thread");
@@ -681,15 +696,14 @@ export function CampaignEntitiesPanel({
         className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <div className="flex items-center gap-1" role="tablist">
+        <div className="flex items-center gap-1">
           {(["sessions", "npcs", "plot-threads"] as EntityTab[]).map((key) => {
             const isActive = tab === key;
             return (
               <button
                 key={key}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-pressed={isActive}
                 onClick={() => setTab(key)}
                 className="px-3 py-1.5 text-xs font-medium tracking-wide transition-colors"
                 style={{

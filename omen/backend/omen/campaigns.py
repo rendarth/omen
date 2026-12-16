@@ -17,10 +17,10 @@ class CampaignNotFoundError(Exception):
     pass
 
 
-def slugify(name: str) -> str:
+def slugify(name: str, noun: str = "Campaign name") -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
     if not slug:
-        raise ValueError("Campaign name must contain alphanumeric characters.")
+        raise ValueError(f"{noun} must contain alphanumeric characters.")
     return slug
 
 
@@ -79,7 +79,7 @@ def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
         description=description,
         system_profile=system_profile,
         created_at=created_at,
-        markdown=body,
+        markdown=raw,
     )
 
 
