@@ -19,6 +19,7 @@ Every item is a **blocking** finding unless marked otherwise.
 
 ### Routes
 - Route handlers translate HTTP to and from a module call; they do not gather context, pick models, or run streams. NPC turns live in `npc_turn.py` and are tested there with fake LLM/TTS adapters.
+- Routes calling external services (LLM, TTS, Ollama, provider key checks) catch upstream/network errors and return `502` rather than letting them bubble as `500`.
 
 ### Tests
 - A bug fix lands with a test that fails without the fix.
@@ -35,6 +36,7 @@ Every item is a **blocking** finding unless marked otherwise.
 
 ### Commits & issues
 - Any commit that references a GitHub issue uses a GitHub closing keyword (`Closes #<n>` / `Fixes #<n>` / `Resolves #<n>`, one per issue: e.g. `closes #10, closes #15`) rather than a bare `(#<n>)` reference (enforced by `.githooks/commit-msg` and CI).
+- Use `Closes #<n>` only when every acceptance criterion on `#<n>` is satisfied; partial work uses `Part of #<n>`.
 
 ## Suppressions
 - The check enforces that a reason is present; the reviewer verifies the reason is true.
