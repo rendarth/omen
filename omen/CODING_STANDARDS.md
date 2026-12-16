@@ -34,7 +34,7 @@ Every item is a **blocking** finding unless marked otherwise.
 - User-facing labels come from the active System Profile terminology (`resolveTerm`, see `GLOSSARY.md`). The check catches glossary words in literals; the reviewer catches labels that should be glossary terms but are not yet.
 
 ### Commits & issues
-- Any commit (or PR) that resolves a GitHub issue uses a GitHub closing keyword (`Closes #<n>` / `Fixes #<n>` in the subject or footer, one per issue: e.g. `closes #10, closes #15`) rather than a bare `(#<n>)` reference, so merging to `main` actually closes the issue. Reserve bare `(#<n>)` for partial/intermediate commits.
+- Any commit that references a GitHub issue uses a GitHub closing keyword (`Closes #<n>` / `Fixes #<n>` / `Resolves #<n>`, one per issue: e.g. `closes #10, closes #15`) rather than a bare `(#<n>)` reference (enforced by `.githooks/commit-msg` and CI).
 
 ## Suppressions
 - The check enforces that a reason is present; the reviewer verifies the reason is true.
