@@ -108,10 +108,9 @@ export function ProfileSection({
     </section>
 
     <RulebookPanel
-        profileId={campaign.system_profile}
-      profileName={
-        activeProfile?.name ?? campaign.system_profile
-      }
+      key={campaign.system_profile}
+      profileId={campaign.system_profile}
+      profileName={activeProfile?.name ?? campaign.system_profile}
     />
   </div>
   );

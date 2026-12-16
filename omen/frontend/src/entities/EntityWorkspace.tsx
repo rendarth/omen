@@ -13,6 +13,11 @@ import {
 
 type Mode = "view" | "create" | "edit";
 
+interface LoadOptions {
+  selectSlug?: string;
+  autoSelectFirst?: boolean;
+}
+
 interface EntityWorkspaceProps<
   S extends { slug: string },
   D extends { slug: string; visibility: string; markdown: string },
@@ -45,39 +50,61 @@ export function EntityWorkspace<
   const [mode, setMode] = useState<Mode>("view");
   const [showSource, setShowSource] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(
-    async (options?: { selectSlug?: string; autoSelectFirst?: boolean }) => {
-      setLoading(true);
-      setError(null);
+  /**
+   * Loads the list (and optionally one entry). All state updates happen in
+   * async callbacks guarded by `isCancelled`, so the mount effect below stays
+   * free of synchronous setState.
+   */
+  const load = useCallback(
+    async (options: LoadOptions = {}, isCancelled: () => boolean = () => false) => {
       try {
         const list = await kind.list(campaignSlug);
+        if (isCancelled()) return;
         setItems(list);
-        if (options?.selectSlug) {
-          setSelected(await kind.get(campaignSlug, options.selectSlug));
+        if (options.selectSlug) {
+          const detail = await kind.get(campaignSlug, options.selectSlug);
+          if (!isCancelled()) setSelected(detail);
         } else if (list.length === 0) {
           setSelected(null);
-        } else if (options?.autoSelectFirst) {
-          setSelected(await kind.get(campaignSlug, list[0].slug));
+        } else if (options.autoSelectFirst) {
+          const detail = await kind.get(campaignSlug, list[0].slug);
+          if (!isCancelled()) setSelected(detail);
         }
       } catch (err) {
+        if (isCancelled()) return;
         setError(
           err instanceof Error ? err.message : "Failed to load campaign entities"
         );
       } finally {
-        setLoading(false);
+        if (!isCancelled()) setLoading(false);
       }
     },
     [kind, campaignSlug]
   );
 
+  /** Handler-driven reloads announce themselves; the mount load starts silent. */
+  const refresh = useCallback(
+    async (options: LoadOptions = {}) => {
+      setLoading(true);
+      setError(null);
+      await load(options);
+    },
+    [load]
+  );
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount; migrate to a data-loading hook
-    void refresh({ autoSelectFirst: true });
-  }, [refresh]);
+    let cancelled = false;
+    void (async () => {
+      await load({ autoSelectFirst: true }, () => cancelled);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   function resetTransient() {
     setError(null);
