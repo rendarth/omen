@@ -1,23 +1,23 @@
 ### Issue tracker
 
-Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI. See `omen/docs/agents/issue-tracker.md`.
 
 ### Worktrees
 
-Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. See `docs/agents/worktrees.md`.
+Every issue is implemented in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. See `omen/docs/agents/worktrees.md`.
 
 ### Triage labels
 
-Uses the five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+Uses the five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `omen/docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+Single-context layout (`omen/GLOSSARY.md` and `omen/docs/adr/`). See `omen/docs/agents/domain.md`.
 
 ### UI design system
 
-All frontend work must follow `docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language).
+All frontend work must follow `omen/docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language).
 
 ### Checks and standards
 
-Run `./omen/check` until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `CODING_STANDARDS.md`.
+Run `./omen/check` until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `omen/CODING_STANDARDS.md`.

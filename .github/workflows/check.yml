@@ -16,3 +16,31 @@ jobs:
       - run: npm ci
         working-directory: omen/frontend
       - run: ./omen/check
+
+  conventional-commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Conventional Commits
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && [ -n "${{ github.event.before }}" ]; then
+            RANGE="${{ github.event.before }}..${{ github.sha }}"
+          else
+            RANGE="-1 ${{ github.sha }}"
+          fi
+          PATTERN='^(feat|fix|refactor|docs|chore|test|build|ci)(\([a-z0-9._/-]+\))?(!)?: .+|^(Merge |Revert )'
+          FAILED=0
+          while IFS= read -r line; do
+            SHA="${line%% *}"
+            SUBJECT="${line#* }"
+            if ! [[ "$SUBJECT" =~ $PATTERN ]]; then
+              echo "::error::Commit $SHA does not follow Conventional Commits: $SUBJECT"
+              FAILED=1
+            fi
+          done < <(git log --format="%h %s" $RANGE)
+          exit $FAILED
