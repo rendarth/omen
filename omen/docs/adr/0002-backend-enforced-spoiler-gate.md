@@ -12,7 +12,7 @@ Omen uses AI to voice **NPCs** during live **Sessions**. Campaign notes contain 
 
 ## Decision
 
-Omen enforces a hard-coded **Spoiler Gate** in the Go backend. Before any context is assembled and sent to an LLM or TTS provider for an NPC turn, the backend strips all `dm-only` sections and any `npc:<id>` sections not belonging to the speaking NPC.
+Omen enforces a hard-coded **Spoiler Gate** in the Python/FastAPI backend. Before any context is assembled and sent to an LLM or TTS provider for an NPC turn, the backend strips all `dm-only` sections and any `npc:<id>` sections not belonging to the speaking NPC.
 
 ## Consequences
 
