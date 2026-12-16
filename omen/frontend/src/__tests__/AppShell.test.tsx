@@ -14,9 +14,13 @@ vi.mock("../api", async () => {
     listSystemProfiles: vi.fn(),
     switchCampaignSystemProfile: vi.fn(),
     listSessions: vi.fn(),
+    getSession: vi.fn(),
     listNPCs: vi.fn(),
+    getNPC: vi.fn(),
     listPlotThreads: vi.fn(),
+    getPlotThread: vi.fn(),
     listRulebooks: vi.fn(),
+    listTTSProviders: vi.fn(),
   };
 });
 
@@ -186,7 +190,77 @@ beforeEach(() => {
       updated_at: "2026-01-01T00:00:00Z",
     },
   ]);
+  vi.mocked(api.getSession).mockResolvedValue({
+    slug: "session-1",
+    title: "The Sunken Chapel",
+    session_number: 1,
+    visibility: "public",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    prep: "The bell tower rings beneath the black marsh.",
+    play_log: "",
+    recap: "",
+    dm_only_notes: "The cultists are already inside the crypt.",
+    markdown: [
+      "---",
+      "title: The Sunken Chapel",
+      "session_number: 1",
+      "---",
+      "The bell tower rings beneath the black marsh.",
+      "",
+      "<!-- dm-only -->",
+      "The cultists are already inside the crypt.",
+      "<!-- /dm-only -->",
+    ].join("\n"),
+  });
+  vi.mocked(api.getNPC).mockResolvedValue({
+    slug: "mira-ashford",
+    name: "Mira Ashford",
+    role: "Archivist",
+    visibility: "public",
+    voice: { provider: "local", voice_id: "default" },
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    relationships: [],
+    public_knowledge: "Keeps the sealed ledgers of the old keep.",
+    dm_only_notes: "Mira copied the cipher key before the fire.",
+    markdown: [
+      "---",
+      "name: Mira Ashford",
+      "role: Archivist",
+      "---",
+      "Keeps the sealed ledgers of the old keep.",
+      "",
+      "<!-- dm-only -->",
+      "Mira copied the cipher key before the fire.",
+      "<!-- /dm-only -->",
+    ].join("\n"),
+  });
+  vi.mocked(api.getPlotThread).mockResolvedValue({
+    slug: "hollow-crown",
+    title: "The Hollow Crown",
+    status: "active",
+    visibility: "public",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    what_happened: "Three iron fragments must be reunited.",
+    active_tensions: "",
+    what_might_happen: "",
+    dm_only_notes: "The third fragment lies under the throne.",
+    markdown: [
+      "---",
+      "title: The Hollow Crown",
+      "status: active",
+      "---",
+      "Three iron fragments must be reunited.",
+      "",
+      "<!-- dm-only -->",
+      "The third fragment lies under the throne.",
+      "<!-- /dm-only -->",
+    ].join("\n"),
+  });
   vi.mocked(api.listRulebooks).mockResolvedValue([]);
+  vi.mocked(api.listTTSProviders).mockResolvedValue([]);
 });
 
 describe("Rendered App Shell Seam", () => {
@@ -458,5 +532,109 @@ describe("Rendered App Shell Seam", () => {
     expect(
       within(main).queryByRole("button", { name: /^plot threads$/i })
     ).not.toBeInTheDocument();
+  });
+
+  it("navigates across all sidebar sections and swaps main panel content", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    const main = screen.getByRole("main");
+
+    // Sessions
+    await user.click(within(nav).getByRole("button", { name: /sessions/i }));
+    expect(
+      await within(main).findByRole("heading", { level: 2, name: "Sessions" })
+    ).toBeInTheDocument();
+    expect(
+      await within(main).findByRole("heading", { level: 3, name: "The Sunken Chapel" })
+    ).toBeInTheDocument();
+
+    // NPCs
+    await user.click(within(nav).getByRole("button", { name: /npcs/i }));
+    expect(
+      await within(main).findByRole("heading", { level: 2, name: "NPCs" })
+    ).toBeInTheDocument();
+    expect(
+      await within(main).findByRole("heading", { level: 3, name: "Mira Ashford" })
+    ).toBeInTheDocument();
+
+    // Plot Threads
+    await user.click(within(nav).getByRole("button", { name: /plot threads/i }));
+    expect(
+      await within(main).findByRole("heading", { level: 2, name: "Plot Threads" })
+    ).toBeInTheDocument();
+    expect(
+      await within(main).findByRole("heading", { level: 3, name: "The Hollow Crown" })
+    ).toBeInTheDocument();
+
+    // System Profile & Rulebooks
+    await user.click(
+      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+    );
+    expect(
+      await within(main).findByRole("combobox", { name: /system profile/i })
+    ).toBeInTheDocument();
+
+    // Back to Overview
+    await user.click(within(nav).getByRole("button", { name: /overview/i }));
+    expect(
+      await within(main).findByText(/A quiet valley beneath a shattered watchtower/i)
+    ).toBeInTheDocument();
+  });
+
+  it("toggles Prose and Source modes on Session, NPC, and Plot Thread entity notes", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    const main = screen.getByRole("main");
+
+    const cases = [
+      {
+        navName: /sessions/i,
+        itemName: "The Sunken Chapel",
+        proseText: /bell tower rings beneath the black marsh/i,
+        spoilerText: /cultists are already inside the crypt/i,
+        frontmatterText: /session_number: 1/i,
+      },
+      {
+        navName: /npcs/i,
+        itemName: "Mira Ashford",
+        proseText: /Keeps the sealed ledgers of the old keep/i,
+        spoilerText: /Mira copied the cipher key before the fire/i,
+        frontmatterText: /role: Archivist/i,
+      },
+      {
+        navName: /plot threads/i,
+        itemName: "The Hollow Crown",
+        proseText: /Three iron fragments must be reunited/i,
+        spoilerText: /third fragment lies under the throne/i,
+        frontmatterText: /status: active/i,
+      },
+    ];
+
+    for (const c of cases) {
+      await user.click(within(nav).getByRole("button", { name: c.navName }));
+      expect(
+        await within(main).findByRole("heading", { level: 3, name: c.itemName })
+      ).toBeInTheDocument();
+
+      // Prose mode by default: styled prose & Spoiler Gate visible, frontmatter hidden
+      expect(await within(main).findByText(c.proseText)).toBeInTheDocument();
+      expect(within(main).getByText(c.spoilerText)).toBeInTheDocument();
+      expect(within(main).queryByText(c.frontmatterText)).not.toBeInTheDocument();
+
+      // Toggle to Source -> raw Markdown including YAML frontmatter is shown
+      await user.click(within(main).getByRole("button", { name: /^source$/i }));
+      expect(within(main).getByText(c.frontmatterText)).toBeInTheDocument();
+
+      // Toggle back to Prose -> frontmatter hidden again
+      await user.click(within(main).getByRole("button", { name: /^prose$/i }));
+      expect(within(main).queryByText(c.frontmatterText)).not.toBeInTheDocument();
+      expect(within(main).getByText(c.proseText)).toBeInTheDocument();
+    }
   });
 });
