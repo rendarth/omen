@@ -4,6 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Worktrees symlink backend/.venv from the main checkout, whose editable install
+# still maps `omen` to the main tree. Prepend this tree's backend/ so pytest, mypy
+# and anything else importing `omen` resolves the tree being checked, not a stale
+# copy; without .venv (CI) this is simply where the package already lives.
+export PYTHONPATH="$(pwd)/backend${PYTHONPATH:+:$PYTHONPATH}"
+
 PY="backend/.venv/bin"
 [ -x "$PY/ruff" ] || PY=""   # fall back to PATH (CI)
 run() { echo "==> $*"; "$@"; }
