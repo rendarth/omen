@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CampaignDetail,
   CampaignSummary,
@@ -25,6 +25,13 @@ export type WorkspaceSection =
   | "threads"
   | "profile";
 
+async function fetchCampaignsAndActive(selectSlug?: string) {
+  const items = await listCampaigns();
+  const targetSlug = selectSlug ?? items[0]?.slug;
+  const detail = targetSlug ? await getCampaign(targetSlug) : null;
+  return { items, detail };
+}
+
 /**
  * All campaign-level state and actions for the app shell: the campaign list,
  * the active campaign and its ledger, system profiles, and the profile-switch
@@ -49,7 +56,7 @@ export function useCampaignWorkspace() {
     null
   );
 
-  async function loadCampaignLedger(slug: string) {
+  const loadCampaignLedger = useCallback(async (slug: string) => {
     try {
       const [sessionItems, npcItems, threadItems] = await Promise.all([
         listSessions(slug),
@@ -62,24 +69,24 @@ export function useCampaignWorkspace() {
     } catch {
       // Non-fatal: ledger counts remain empty if endpoint is unavailable
     }
-  }
+  }, []);
 
-  async function fetchCampaignsAndActive(selectSlug?: string) {
-    const items = await listCampaigns();
-    const targetSlug = selectSlug ?? items[0]?.slug;
-    const detail = targetSlug ? await getCampaign(targetSlug) : null;
-    return { items, detail };
-  }
-
-  async function refreshCampaigns(selectSlug?: string) {
-    setLoadingList(true);
-    try {
-      const { items, detail } = await fetchCampaignsAndActive(selectSlug);
+  const applyCampaignLoad = useCallback(
+    (items: CampaignSummary[], detail: CampaignDetail | null) => {
       setCampaigns(items);
       setActiveCampaign(detail);
       if (detail) {
         void loadCampaignLedger(detail.slug);
       }
+    },
+    [loadCampaignLedger]
+  );
+
+  async function refreshCampaigns(selectSlug?: string) {
+    setLoadingList(true);
+    try {
+      const { items, detail } = await fetchCampaignsAndActive(selectSlug);
+      applyCampaignLoad(items, detail);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : `Failed to load ${terms.campaign} list`
@@ -93,26 +100,20 @@ export function useCampaignWorkspace() {
     let cancelled = false;
     void fetchCampaignsAndActive()
       .then(({ items, detail }) => {
-        if (cancelled) return;
-        setCampaigns(items);
-        setActiveCampaign(detail);
-        if (detail) {
-          void loadCampaignLedger(detail.slug);
-        }
+        if (!cancelled) applyCampaignLoad(items, detail);
       })
       .catch((err) => {
         if (!cancelled) {
+          const defaultTerms = resolveTerms(undefined);
           setError(
             err instanceof Error
               ? err.message
-              : `Failed to load ${terms.campaign} list`
+              : `Failed to load ${defaultTerms.campaign} list`
           );
         }
       })
       .finally(() => {
-        if (!cancelled) {
-          setLoadingList(false);
-        }
+        if (!cancelled) setLoadingList(false);
       });
     void listSystemProfiles()
       .then((profiles) => {
@@ -128,8 +129,7 @@ export function useCampaignWorkspace() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load; terms.campaign is only used in fallback error text
-  }, []);
+  }, [applyCampaignLoad]);
 
   const activeProfile = activeCampaign
     ? (systemProfiles.find((p) => p.id === activeCampaign.system_profile) ??
