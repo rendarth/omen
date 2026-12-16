@@ -17,25 +17,23 @@ interface RulebookPanelProps {
 export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
   const { rulebooks: rulebooksLabel } = useTerms();
   const [rulebooks, setRulebooks] = useState<RulebookSummary[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<RulebookSearchResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // profileId changes remount this panel (keyed in ProfileSection); a
+  // rulebooksLabel change must refetch without wiping the in-progress search.
   useEffect(() => {
     let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on mount
-    setLoading(true);
-    setError(null);
-    setResults(null);
-    setQuery("");
 
     void listRulebooks(profileId)
       .then((items) => {
         if (!cancelled) {
           setRulebooks(items);
+          setError(null);
         }
       })
       .catch((err) => {
