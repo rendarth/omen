@@ -1,39 +1,13 @@
 import base64
 import json
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from fakes import FakeLLMProvider
 from fastapi.testclient import TestClient
 
-from omen.llm import LLMMessage
 from omen.main import create_app
 from omen.tts import AudioChunk, TTSProviderRegistry
-
-
-class FakeLLMProvider:
-    def __init__(self, tokens: list[str]) -> None:
-        self.tokens = tokens
-
-    def complete(
-        self,
-        model: str,
-        messages: list[LLMMessage],
-        *,
-        api_base: str | None = None,
-        temperature: float = 0.7,
-    ) -> str:
-        return "".join(self.tokens)
-
-    def stream(
-        self,
-        model: str,
-        messages: list[LLMMessage],
-        *,
-        api_base: str | None = None,
-        temperature: float = 0.7,
-    ) -> Iterator[str]:
-        yield from self.tokens
 
 
 @dataclass
