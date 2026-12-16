@@ -23,6 +23,8 @@ Every item is a **blocking** finding unless marked otherwise.
 ### Tests
 - A bug fix lands with a test that fails without the fix.
 - A new API route has success, validation-failure, and not-found tests.
+- Frontend tests that mock API payloads match the real backend response shape; when a frontend test asserts a specific payload detail (e.g. frontmatter or a new field), a backend API test asserts the same contract.
+- Visibility-gated features test every tag class they branch on: `public`, `npc:<self>`, `npc:<other>`, and `dm-only` (plus malformed input on the backend).
 
 ### Frontend
 - UI follows `docs/ui-design-system.md`. Interactive widgets use the correct complete ARIA pattern or native elements; partial patterns (tabs without tabpanel/keyboard) are findings.

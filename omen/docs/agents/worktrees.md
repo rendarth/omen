@@ -21,6 +21,8 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 
 ### 1. Create a worktree for an issue
 
+Before creating a worktree, verify the issue still reproduces on `main`; if already fixed, close the issue referencing the fixing commit instead.
+
 From the repo root, branch off the current integration/main branch (e.g. `HEAD` or `main`):
 
 ```bash
