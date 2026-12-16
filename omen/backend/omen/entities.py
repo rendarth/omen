@@ -20,9 +20,14 @@ from omen.models import (
     SessionSummary,
     SessionWrite,
 )
+from omen.spoiler_gate import (
+    is_dm_fence_close,
+    is_dm_fence_open,
+    normalize_visibility,
+    unwrap_dm_only,
+    wrap_dm_only,
+)
 
-_DM_FENCE_OPEN_RE = re.compile(r"^:::\s*dm-only\s*$", re.IGNORECASE)
-_DM_FENCE_CLOSE_RE = re.compile(r"^:::\s*$")
 _LIST_ITEM_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 
 _SESSION_KNOWN_SECTIONS = frozenset({"prep", "play log", "recap", "dm-only notes"})
@@ -72,9 +77,9 @@ def _parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> Parse
 
     for line in body.splitlines():
         stripped = line.strip()
-        if _DM_FENCE_OPEN_RE.match(stripped):
+        if is_dm_fence_open(stripped):
             in_dm_only_fence = True
-        elif _DM_FENCE_CLOSE_RE.match(stripped) and in_dm_only_fence:
+        elif is_dm_fence_close(stripped) and in_dm_only_fence:
             in_dm_only_fence = False
 
         if not in_dm_only_fence and line.startswith("## "):
@@ -115,32 +120,6 @@ def _parse_known_h2_sections(body: str, known_headings: frozenset[str]) -> Parse
         preamble="\n".join(preamble_lines).strip(),
         heading=heading,
     )
-
-
-def _unwrap_dm_only(text: str) -> str:
-    """Strip ``:::dm-only`` fence markers from a DM-Only Notes section body.
-
-    Fence markers are demarcation syntax, not content: any fence arrangement
-    (including hand-edited trailing lines after the closing fence, or fences
-    nested by earlier bugs) round-trips to clean prose that the renderer
-    re-wraps exactly once.
-    """
-    stripped = text.strip()
-    if not stripped:
-        return ""
-    content_lines = [
-        line
-        for line in stripped.splitlines()
-        if not _DM_FENCE_OPEN_RE.match(line.strip()) and not _DM_FENCE_CLOSE_RE.match(line.strip())
-    ]
-    return "\n".join(content_lines).strip()
-
-
-def _wrap_dm_only(text: str) -> str:
-    stripped = text.strip()
-    if not stripped:
-        return ""
-    return f":::dm-only\n{stripped}\n:::"
 
 
 @dataclass(frozen=True)
@@ -231,7 +210,7 @@ def _render_session_markdown(slug: str, payload: SessionWrite, ctx: RenderContex
             ("Prep", payload.prep),
             ("Play Log", payload.play_log),
             ("Recap", payload.recap),
-            ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
         ],
         extra_sections=ctx.extra_sections,
         preamble=ctx.preamble,
@@ -244,7 +223,7 @@ def _parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     session_number = _parse_optional_int(meta.get("session_number"))
-    visibility = str(meta.get("visibility") or "public")
+    visibility = normalize_visibility(meta.get("visibility"))
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
     return SessionDetail(
@@ -255,7 +234,7 @@ def _parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
         prep=parsed.sections.get("prep", ""),
         play_log=parsed.sections.get("play log", ""),
         recap=parsed.sections.get("recap", ""),
-        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -289,7 +268,7 @@ def _render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> st
         sections=[
             ("Relationships", relationships_md),
             ("Public Knowledge", payload.public_knowledge),
-            ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
         ],
         extra_sections=ctx.extra_sections,
         preamble=ctx.preamble,
@@ -302,7 +281,7 @@ def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
     slug = str(meta.get("slug") or fallback_slug)
     name = str(meta.get("name") or slug)
     role = str(meta.get("role") or "")
-    visibility = str(meta.get("visibility") or "public")
+    visibility = normalize_visibility(meta.get("visibility"))
     raw_voice = meta.get("voice")
     if isinstance(raw_voice, dict):
         voice = NPCVoiceConfig(
@@ -321,7 +300,7 @@ def _parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         voice=voice,
         relationships=_parse_bullet_list(parsed.sections.get("relationships", "")),
         public_knowledge=parsed.sections.get("public knowledge", ""),
-        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -350,7 +329,7 @@ def _render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: Rende
             ("What Happened", payload.what_happened),
             ("Active Tensions", payload.active_tensions),
             ("What Might Happen", payload.what_might_happen),
-            ("DM-Only Notes", _wrap_dm_only(payload.dm_only_notes)),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
         ],
         extra_sections=ctx.extra_sections,
         preamble=ctx.preamble,
@@ -363,7 +342,7 @@ def _parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetai
     slug = str(meta.get("slug") or fallback_slug)
     title = str(meta.get("title") or slug)
     status_val = str(meta.get("status") or "active")
-    visibility = str(meta.get("visibility") or "public")
+    visibility = normalize_visibility(meta.get("visibility"))
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
     return PlotThreadDetail(
@@ -374,7 +353,7 @@ def _parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetai
         what_happened=parsed.sections.get("what happened", ""),
         active_tensions=parsed.sections.get("active tensions", ""),
         what_might_happen=parsed.sections.get("what might happen", ""),
-        dm_only_notes=_unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,

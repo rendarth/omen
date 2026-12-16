@@ -692,3 +692,23 @@ def test_session_zero_and_npc_voice_round_trip(client: TestClient, workspace_dir
     assert body["visibility"] == "npc:captain-vael"
     assert body["voice"] == {"provider": "piper", "voice_id": "en_US-lessac-medium"}
     assert body["dm_only_notes"] == "Smuggles black lotus."
+
+
+def test_hand_edited_unknown_visibility_tag_reads_as_dm_only_and_file_is_untouched(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    campaign_slug = _create_campaign(client)
+    res = client.post(
+        f"/api/campaigns/{campaign_slug}/npcs",
+        json={"name": "Mira the Ferryman", "visibility": "public"},
+    )
+    assert res.status_code == 201
+    md_path = workspace_dir / campaign_slug / "npcs" / "mira-the-ferryman.md"
+    edited = md_path.read_text().replace("visibility: public", "visibility: Secret")
+    assert edited != md_path.read_text()
+    md_path.write_text(edited)
+
+    got = client.get(f"/api/campaigns/{campaign_slug}/npcs/mira-the-ferryman")
+    assert got.status_code == 200
+    assert got.json()["visibility"] == "dm-only"
+    assert md_path.read_text() == edited

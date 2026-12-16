@@ -1,24 +1,11 @@
-import re
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from pydantic import AfterValidator, BaseModel, Field
 
-# ADR-0002 visibility tag grammar. The Spoiler Gate fails open on unknown
-# tags, so the write path only accepts tags the gate understands.
-_VISIBILITY_TAG_RE = re.compile(r"^(?:public|dm-only|npc:[a-z0-9_-]+)$")
+from omen.spoiler_gate import validate_visibility
 
-
-def _normalize_visibility(value: str) -> str:
-    normalized = value.strip().lower()
-    if not normalized:
-        return "public"
-    if not _VISIBILITY_TAG_RE.fullmatch(normalized):
-        raise ValueError("visibility must be 'public', 'dm-only', or 'npc:<npc-slug>'")
-    return normalized
-
-
-VisibilityTag = Annotated[str, AfterValidator(_normalize_visibility)]
+VisibilityTag = Annotated[str, AfterValidator(validate_visibility)]
 
 
 def _require_non_blank(value: str) -> str:

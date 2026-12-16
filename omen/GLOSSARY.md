@@ -16,6 +16,10 @@ A pluggable configuration (and optional **Rulebooks**) that defines the tone, te
 
 A backend-enforced visibility boundary that strips restricted content (such as `dm-only` notes) from AI context before generating **NPC** dialogue or speech, preventing accidental leaks to players.
 
+## Visibility Tag
+
+The label on a **Campaign** note or entity that says who may see it: everyone (`public`), only the **DM** (`dm-only`), or one **NPC** (`npc:<id>`). The **Spoiler Gate** reads it; a tag it does not recognise counts as `dm-only`.
+
 ## Rulebook
 
 A source document (PDF, Markdown, or text) attached to a **System Profile** and indexed locally so the AI can retrieve rules and lore on demand.

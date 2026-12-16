@@ -12,7 +12,7 @@ Every item is a **blocking** finding unless marked otherwise.
 - Markdown on disk is canonical (ADR-0001). A rewrite of an entity file preserves hand-edited preamble, custom headings, and non-standard list formats. A new entity field needs a round-trip test against a hand-edited file.
 
 ### Fail closed
-- Anything deciding visibility (Spoiler Gate, `visibility` tags, `npc:<id>` scope) denies on unknown or malformed input. Every request model validates against the ADR-0002 grammar at the boundary.
+- Visibility tags and `:::dm-only` fences are parsed only in `spoiler_gate.py`; a second regex for either is a finding. Anything deciding visibility denies on unknown or malformed input, and NPC-facing prompts read fields only through `npc_view` (`npc_context.py`), so a new entity field is hidden until added to `NPC_VISIBLE_FIELDS`. Every request model validates against the ADR-0002 grammar at the boundary.
 - Paths, slugs, `api_base`, and tier keys from requests are validated before use. Each validator has a test for the rejected case.
 
 ### Reuse

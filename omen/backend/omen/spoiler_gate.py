@@ -1,14 +1,21 @@
+"""The Spoiler Gate (ADR-0002): one home for visibility tags and DM-only fences.
+
+Pure module: no entity-model imports, so ``models`` and ``entities`` can depend on it.
+It owns the visibility tag grammar (``public | dm-only | npc:<id>``), the ``:::dm-only``
+fence syntax used in entity Markdown, and the deterministic stripping applied before
+any text reaches an LLM. Every read path fails closed: an unknown or malformed tag
+is treated as ``dm-only``.
+"""
+
 import re
 
-from omen.llm import LLMMessage
-from omen.models import (
-    CampaignDetail,
-    NPCDetail,
-    PlotThreadDetail,
-    SessionDetail,
-    SystemProfile,
-)
+PUBLIC = "public"
+DM_ONLY = "dm-only"
 
+_VISIBILITY_TAG_RE = re.compile(r"^(?:public|dm-only|npc:[a-z0-9_-]+)$")
+
+_DM_FENCE_OPEN_RE = re.compile(r"^:::\s*dm-only\s*$", re.IGNORECASE)
+_DM_FENCE_CLOSE_RE = re.compile(r"^:::\s*$")
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n.*?\n---\s*\n?", re.DOTALL)
 _DM_COMMENT_BLOCK_RE = re.compile(
     r"<!--\s*dm-only\s*-->.*?<!--\s*/dm-only\s*-->",
@@ -23,16 +30,76 @@ _NPC_COMMENT_BLOCK_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+# Deliberate over-strip: any heading mentioning "dm only" hides its section.
+# Losing a little NPC context is cheaper than leaking a secret.
 _DM_HEADING_RE = re.compile(r"\bdm[\s-]*only\b", re.IGNORECASE)
 
 
+def validate_visibility(value: str) -> str:
+    """Write path: return the canonical tag, or raise ``ValueError`` if not in the grammar."""
+    normalized = value.strip().lower()
+    if not normalized:
+        return PUBLIC
+    if not _VISIBILITY_TAG_RE.fullmatch(normalized):
+        raise ValueError("visibility must be 'public', 'dm-only', or 'npc:<npc-slug>'")
+    return normalized
+
+
+def normalize_visibility(value: object) -> str:
+    """Read path: canonicalise a tag from a hand-editable file; fail closed.
+
+    Missing or blank means ``public``; anything outside the grammar means ``dm-only``.
+    The file on disk is never rewritten (ADR-0001).
+    """
+    if value is None:
+        return PUBLIC
+    text = str(value).strip().lower()
+    if not text:
+        return PUBLIC
+    return text if _VISIBILITY_TAG_RE.fullmatch(text) else DM_ONLY
+
+
 def is_visible_to_npc(visibility: str, speaking_npc_slug: str) -> bool:
-    normalized = visibility.strip().lower()
-    if normalized == "dm-only":
-        return False
-    if normalized.startswith("npc:"):
-        return normalized[4:].strip() == speaking_npc_slug.strip().lower()
-    return True
+    tag = normalize_visibility(visibility)
+    if tag == PUBLIC:
+        return True
+    if tag.startswith("npc:"):
+        return tag[4:] == speaking_npc_slug.strip().lower()
+    return False
+
+
+def is_dm_fence_open(line: str) -> bool:
+    return _DM_FENCE_OPEN_RE.match(line.strip()) is not None
+
+
+def is_dm_fence_close(line: str) -> bool:
+    return _DM_FENCE_CLOSE_RE.match(line.strip()) is not None
+
+
+def wrap_dm_only(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    return f":::dm-only\n{stripped}\n:::"
+
+
+def unwrap_dm_only(text: str) -> str:
+    """Strip ``:::dm-only`` fence markers from a DM-Only Notes section body.
+
+    Fence markers are demarcation syntax, not content: any fence arrangement
+    (including hand-edited trailing lines after the closing fence, or fences
+    nested by earlier bugs) round-trips to clean prose that ``wrap_dm_only``
+    re-wraps exactly once.
+    """
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    content_lines = [
+        line
+        for line in stripped.splitlines()
+        if not is_dm_fence_open(line) and not is_dm_fence_close(line)
+    ]
+    return "\n".join(content_lines).strip()
 
 
 def strip_restricted_markdown(
@@ -70,151 +137,3 @@ def strip_restricted_markdown(
             output_lines.append(line)
 
     return "\n".join(output_lines).strip()
-
-
-def build_npc_dialogue_messages(
-    *,
-    campaign: CampaignDetail,
-    profile: SystemProfile,
-    speaking_npc: NPCDetail,
-    sessions: list[SessionDetail],
-    plot_threads: list[PlotThreadDetail],
-    other_npcs: list[NPCDetail],
-    prompt: str,
-    history: list[dict[str, str]] | None = None,
-) -> list[LLMMessage]:
-    """Assemble Spoiler-Gate-filtered prompt messages for live NPC dialogue."""
-    npc_slug = speaking_npc.slug
-    context_parts: list[str] = [
-        f"You are roleplaying as {speaking_npc.name} in the tabletop RPG campaign '{campaign.name}'.",
-        f"System Profile: {profile.name} (Tone: {profile.tone}).",
-        "Stay in character, speak concisely, and only reference facts in the context below.",
-    ]
-
-    if campaign.description.strip():
-        context_parts.append(
-            f"Campaign Overview:\n{strip_restricted_markdown(campaign.description, npc_slug)}"
-        )
-
-    safe_campaign_md = strip_restricted_markdown(campaign.markdown, npc_slug)
-    if safe_campaign_md:
-        context_parts.append(f"Campaign Notes:\n{safe_campaign_md}")
-
-    npc_lines = [f"Name: {speaking_npc.name}"]
-    if speaking_npc.role.strip():
-        npc_lines.append(f"Role: {speaking_npc.role.strip()}")
-    if speaking_npc.relationships:
-        npc_lines.append(f"Relationships: {', '.join(speaking_npc.relationships)}")
-    safe_public_knowledge = strip_restricted_markdown(speaking_npc.public_knowledge, npc_slug)
-    if safe_public_knowledge:
-        npc_lines.append(f"What you know:\n{safe_public_knowledge}")
-    context_parts.append("Your Character Profile:\n" + "\n".join(npc_lines))
-
-    visible_npcs = [
-        npc
-        for npc in other_npcs
-        if npc.slug != npc_slug and is_visible_to_npc(npc.visibility, npc_slug)
-    ]
-    if visible_npcs:
-        other_lines = [
-            f"- {npc.name} ({npc.role or 'NPC'}): {strip_restricted_markdown(npc.public_knowledge, npc_slug)}"
-            for npc in visible_npcs
-        ]
-        context_parts.append("Other Known Figures:\n" + "\n".join(other_lines))
-
-    visible_sessions = [s for s in sessions if is_visible_to_npc(s.visibility, npc_slug)]
-    if visible_sessions:
-        session_lines: list[str] = []
-        for s in visible_sessions:
-            recap = strip_restricted_markdown(s.recap, npc_slug)
-            play_log = strip_restricted_markdown(s.play_log, npc_slug)
-            summary = recap or play_log
-            if summary:
-                session_lines.append(f"- {s.title}: {summary}")
-        if session_lines:
-            context_parts.append("Recent Events:\n" + "\n".join(session_lines))
-
-    visible_threads = [t for t in plot_threads if is_visible_to_npc(t.visibility, npc_slug)]
-    if visible_threads:
-        thread_lines: list[str] = []
-        for t in visible_threads:
-            happened = strip_restricted_markdown(t.what_happened, npc_slug)
-            tensions = strip_restricted_markdown(t.active_tensions, npc_slug)
-            parts = [p for p in (happened, tensions) if p]
-            if parts:
-                thread_lines.append(f"- {t.title} ({t.status}): {' | '.join(parts)}")
-        if thread_lines:
-            context_parts.append("Active Rumors & Plot Threads:\n" + "\n".join(thread_lines))
-
-    messages: list[LLMMessage] = [{"role": "system", "content": "\n\n".join(context_parts)}]
-    for turn in history or []:
-        role = turn.get("role", "")
-        content = turn.get("content", "").strip()
-        if role in {"user", "assistant"} and content:
-            messages.append(
-                {
-                    "role": "user" if role == "user" else "assistant",
-                    "content": content,
-                }
-            )
-    messages.append({"role": "user", "content": prompt.strip()})
-    return messages
-
-
-def build_session_synthesis_messages(
-    *,
-    campaign: CampaignDetail,
-    profile: SystemProfile,
-    session: SessionDetail,
-    target: str,
-    instructions: str = "",
-) -> list[LLMMessage]:
-    """Assemble DM-facing synthesis prompt for Session prep or recap."""
-    system_prompt = (
-        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
-        f"System Profile: {profile.name} (Tone: {profile.tone}). "
-        "Write clear, structured Markdown prose ready to paste into the DM's notebook."
-    )
-    user_parts = [
-        f"Synthesize the '{target}' section for Session '{session.title}'.",
-        f"Campaign Description: {campaign.description}",
-        f"Current Prep:\n{session.prep or '(none)'}",
-        f"Play Log:\n{session.play_log or '(none)'}",
-        f"Current Recap:\n{session.recap or '(none)'}",
-        f"DM-Only Notes:\n{session.dm_only_notes or '(none)'}",
-    ]
-    if instructions.strip():
-        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": "\n\n".join(user_parts)},
-    ]
-
-
-def build_plot_thread_synthesis_messages(
-    *,
-    campaign: CampaignDetail,
-    profile: SystemProfile,
-    thread: PlotThreadDetail,
-    target: str,
-    instructions: str = "",
-) -> list[LLMMessage]:
-    """Assemble DM-facing synthesis prompt for a Plot Thread."""
-    system_prompt = (
-        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
-        f"System Profile: {profile.name} (Tone: {profile.tone}). "
-        "Write concise, evocative Markdown prose for the DM's campaign notebook."
-    )
-    user_parts = [
-        f"Synthesize '{target}' for Plot Thread '{thread.title}' (status: {thread.status}).",
-        f"What Happened:\n{thread.what_happened or '(none)'}",
-        f"Active Tensions:\n{thread.active_tensions or '(none)'}",
-        f"What Might Happen:\n{thread.what_might_happen or '(none)'}",
-        f"DM-Only Notes:\n{thread.dm_only_notes or '(none)'}",
-    ]
-    if instructions.strip():
-        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": "\n\n".join(user_parts)},
-    ]

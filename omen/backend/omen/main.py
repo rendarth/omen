@@ -50,14 +50,14 @@ from omen.models import (
     SystemProfile,
     SystemProfileSwitchRequest,
 )
+from omen.npc_context import build_npc_dialogue_messages
 from omen.rulebooks import (
     EmbeddingProvider,
     RulebookNotFoundError,
     RulebookStore,
     UnsupportedRulebookError,
 )
-from omen.spoiler_gate import (
-    build_npc_dialogue_messages,
+from omen.synthesis_prompts import (
     build_plot_thread_synthesis_messages,
     build_session_synthesis_messages,
 )
