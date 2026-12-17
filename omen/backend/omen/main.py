@@ -18,6 +18,7 @@ from omen.campaigns import (
 from omen.credentials import CredentialsStore
 from omen.dice import DiceRng
 from omen.dice_routes import build_dice_router
+from omen.encounter_routes import build_encounter_router
 from omen.entities import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -558,6 +559,17 @@ def create_app(
             rulebooks=rulebooks,
             llm_config=llm_config,
             llm=resolved_llm,
+        )
+    )
+    app.include_router(
+        build_encounter_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            dice_rng=dice_rng,
         )
     )
 

@@ -533,3 +533,20 @@ export {
   updateBestiaryEntry,
 } from "./api/tabletop";
 export type { BestiaryListFilters } from "./api/tabletop";
+
+export {
+  createEncounter,
+  deleteEncounter,
+  generateEncounter,
+  getEncounter,
+  listEncounters,
+  updateEncounter,
+} from "./api/encounters";
+export type {
+  EncounterCombatant,
+  EncounterDetail,
+  EncounterGenerateRequest,
+  EncounterGenerateResponse,
+  EncounterSummary,
+  EncounterWriteInput,
+} from "./api/encounters";

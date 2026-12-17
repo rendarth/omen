@@ -1,4 +1,5 @@
 import { BestiaryPanel } from "./bestiary/BestiaryPanel";
+import { EncounterPanel } from "./encounters/EncounterPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider } from "./dice/DiceRollerContext";
 import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
@@ -43,6 +44,9 @@ export function App() {
     }
     if (section === "bestiary") {
       return <BestiaryPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+    }
+    if (section === "encounters") {
+      return <EncounterPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (
       section === "sessions" ||

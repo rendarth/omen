@@ -7,6 +7,7 @@ import {
   Shield,
   Skull,
   SlidersHorizontal,
+  Swords,
   Users,
 } from "lucide-react";
 import { useTerms } from "../terminology";
@@ -83,6 +84,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
     { id: "bestiary", label: "Bestiary", icon: Skull },
+    { id: "encounters", label: "Encounters", icon: Swords },
     {
       id: "profile",
       label: `System Profile & ${terms.rulebooks}`,
