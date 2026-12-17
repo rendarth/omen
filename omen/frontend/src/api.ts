@@ -24,6 +24,8 @@ import type {
   SessionSummary,
   SessionWriteInput,
   SystemProfile,
+  TTSConfigResponse,
+  TTSConfigUpdate,
 } from "./api/types";
 
 export * from "./api/types";
@@ -78,6 +80,29 @@ export async function updateLlmConfig(
     body: JSON.stringify(payload),
   });
   return handleResponse<LLMConfigResponse>(res);
+}
+
+export async function getTtsConfig(): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config");
+  return handleResponse<TTSConfigResponse>(res);
+}
+
+export async function updateTtsConfig(
+  payload: TTSConfigUpdate
+): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<TTSConfigResponse>(res);
+}
+
+export async function clearTtsConfig(): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config", {
+    method: "DELETE",
+  });
+  return handleResponse<TTSConfigResponse>(res);
 }
 
 export async function switchCampaignSystemProfile(

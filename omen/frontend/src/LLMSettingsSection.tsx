@@ -22,15 +22,31 @@ const LLM_TIERS: Array<{ id: LLMTaskTier; label: string; description: string }> 
   },
 ];
 
-export function LLMSettingsSection() {
-  const [config, setConfig] = useState<LLMConfigResponse | null>(null);
+interface LLMSettingsSectionProps {
+  sharedConfig?: LLMConfigResponse | null;
+  sharedLoading?: boolean;
+  sharedLoadError?: string | null;
+  onConfigUpdated?: (config: LLMConfigResponse) => void;
+}
+
+export function LLMSettingsSection({
+  sharedConfig,
+  sharedLoading,
+  sharedLoadError,
+  onConfigUpdated,
+}: LLMSettingsSectionProps = {}) {
+  const isShared = sharedConfig !== undefined || sharedLoading !== undefined;
+  const [config, setConfig] = useState<LLMConfigResponse | null>(
+    sharedConfig ?? null
+  );
   const [mode, setMode] = useState<LLMMode>("cloud");
   const [overrides, setOverrides] = useState<Record<LLMTaskTier, string>>({
     npc_dialogue: "",
     synthesis: "",
     embeddings: "",
   });
-  const [loading, setLoading] = useState(true);
+  const [localLoading, setLocalLoading] = useState(!isShared);
+  const loading = isShared ? Boolean(sharedLoading) : localLoading;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -45,7 +61,14 @@ export function LLMSettingsSection() {
     });
   }, []);
 
+  if (isShared && sharedConfig && sharedConfig !== config) {
+    applyConfig(sharedConfig);
+  }
+
   useEffect(() => {
+    if (isShared) {
+      return;
+    }
     let cancelled = false;
     getLlmConfig()
       .then((data) => {
@@ -61,12 +84,12 @@ export function LLMSettingsSection() {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setLocalLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [applyConfig]);
+  }, [isShared, applyConfig]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -82,6 +105,7 @@ export function LLMSettingsSection() {
         },
       });
       applyConfig(updated);
+      onConfigUpdated?.(updated);
       setSavedMessage("LLM settings saved.");
     } catch (err) {
       setError(
@@ -90,7 +114,7 @@ export function LLMSettingsSection() {
     } finally {
       setSaving(false);
     }
-  }, [mode, overrides, applyConfig]);
+  }, [mode, overrides, applyConfig, onConfigUpdated]);
 
   const handleReset = useCallback(async () => {
     setSaving(true);
@@ -102,6 +126,7 @@ export function LLMSettingsSection() {
         global_overrides: null,
       });
       applyConfig(updated);
+      onConfigUpdated?.(updated);
       setSavedMessage("LLM settings reset to fallback.");
     } catch (err) {
       setError(
@@ -110,7 +135,9 @@ export function LLMSettingsSection() {
     } finally {
       setSaving(false);
     }
-  }, [applyConfig]);
+  }, [applyConfig, onConfigUpdated]);
+
+  const displayError = error ?? (isShared ? (sharedLoadError ?? null) : null);
 
   return (
     <section aria-labelledby="settings-llm-models-heading" className="space-y-4">
@@ -145,7 +172,7 @@ export function LLMSettingsSection() {
             borderRadius: "var(--radius-md)",
           }}
         >
-          {error && (
+          {displayError && (
             <div
               role="alert"
               className="border px-3 py-2 text-xs"
@@ -156,7 +183,7 @@ export function LLMSettingsSection() {
                 borderRadius: "var(--radius-sm)",
               }}
             >
-              {error}
+              {displayError}
             </div>
           )}
 

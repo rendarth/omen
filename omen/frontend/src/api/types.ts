@@ -244,3 +244,17 @@ export interface LLMConfigUpdate {
   global_overrides?: Partial<Record<LLMTaskTier, string>> | null;
   profile_overrides?: Record<string, Partial<Record<LLMTaskTier, string>>> | null;
 }
+
+export type TTSSettingSource = "gui" | "env" | "unset";
+
+export interface TTSConfigResponse {
+  local_tts_url: string | null;
+  piper_model: string | null;
+  local_tts_url_source: TTSSettingSource;
+  piper_model_source: TTSSettingSource;
+}
+
+export interface TTSConfigUpdate {
+  local_tts_url?: string | null;
+  piper_model?: string | null;
+}

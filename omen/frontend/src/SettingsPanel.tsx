@@ -9,11 +9,15 @@ import { Eye, EyeOff, RefreshCw, Save, ShieldAlert, Sparkles } from "lucide-reac
 import {
   CREDENTIAL_PROVIDERS,
   getCredentials,
+  getLlmConfig,
   testCredential,
   updateCredential,
 } from "./api";
+import type { LLMConfigResponse } from "./api";
 import { PRIMARY_BTN_STYLE } from "./entities/ui";
 import { LLMSettingsSection } from "./LLMSettingsSection";
+import { OllamaSettingsSection } from "./OllamaSettingsSection";
+import { TTSSettingsSection } from "./TTSSettingsSection";
 
 interface ProviderCardProps {
   label: string;
@@ -304,6 +308,9 @@ export function SettingsPanel() {
     string,
     { testing: boolean; ok: boolean | null; detail: string | null }
   >>({});
+  const [llmConfig, setLlmConfig] = useState<LLMConfigResponse | null>(null);
+  const [llmLoading, setLlmLoading] = useState(true);
+  const [llmError, setLlmError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -325,6 +332,23 @@ export function SettingsPanel() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    void getLlmConfig()
+      .then((data) => {
+        if (!cancelled) {
+          setLlmConfig(data);
+          setLlmError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLlmError(
+            err instanceof Error ? err.message : "Failed to load LLM settings."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLlmLoading(false);
       });
     return () => {
       cancelled = true;
@@ -531,47 +555,23 @@ export function SettingsPanel() {
       </section>
 
       {/* Section 2: LLM & Models */}
-      <LLMSettingsSection />
+      <LLMSettingsSection
+        sharedConfig={llmConfig}
+        sharedLoading={llmLoading}
+        sharedLoadError={llmError}
+        onConfigUpdated={setLlmConfig}
+      />
 
       {/* Section 3: Ollama & Local */}
-      <section aria-labelledby="settings-ollama-local-heading" className="space-y-4">
-        <div
-          className="border-b pb-2"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <h2
-            id="settings-ollama-local-heading"
-            className="text-xl font-medium"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Ollama &amp; Local
-          </h2>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Configure your local Ollama endpoint. Manage installed local models
-            from the Local Models sidebar view.
-          </p>
-        </div>
-      </section>
+      <OllamaSettingsSection
+        config={llmConfig}
+        loading={llmLoading}
+        loadError={llmError}
+        onConfigUpdated={setLlmConfig}
+      />
 
       {/* Section 4: TTS */}
-      <section aria-labelledby="settings-tts-heading" className="space-y-4">
-        <div
-          className="border-b pb-2"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <h2
-            id="settings-tts-heading"
-            className="text-xl font-medium"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            TTS
-          </h2>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Configure text-to-speech provider defaults and local Piper voice
-            settings.
-          </p>
-        </div>
-      </section>
+      <TTSSettingsSection />
     </div>
   );
 }
