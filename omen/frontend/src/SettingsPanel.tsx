@@ -13,6 +13,7 @@ import {
   updateCredential,
 } from "./api";
 import { PRIMARY_BTN_STYLE } from "./entities/ui";
+import { LLMSettingsSection } from "./LLMSettingsSection";
 
 interface ProviderCardProps {
   label: string;
@@ -424,8 +425,8 @@ export function SettingsPanel() {
   }, []);
 
   return (
-    <section
-      className="space-y-6"
+    <div
+      className="space-y-8"
       style={{ color: "var(--text-primary)" }}
     >
       <div
@@ -436,7 +437,7 @@ export function SettingsPanel() {
           className="text-xs uppercase tracking-[0.14em]"
           style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}
         >
-          API Keys
+          Workspace Configuration
         </div>
         <h1
           className="mt-1 text-3xl font-medium"
@@ -445,69 +446,132 @@ export function SettingsPanel() {
           Settings
         </h1>
         <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-          Store API keys for LLM and cloud TTS providers. Keys are kept in a
-          local, gitignored credentials file next to your workspace and are
-          never returned in plaintext. Environment variables remain the
-          fallback.
+          Configure provider API keys, LLM defaults, local Ollama connectivity,
+          and voice synthesis. Saved settings take precedence over environment
+          variables.
         </p>
       </div>
 
-      {loading ? (
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Loading credentials…
-        </p>
-      ) : error ? (
+      {/* Section 1: API Keys */}
+      <section aria-labelledby="settings-api-keys-heading" className="space-y-4">
         <div
-          className="border px-4 py-3 text-xs"
-          style={{
-            borderColor: "var(--danger)",
-            backgroundColor: "var(--danger-subtle)",
-            color: "var(--text-primary)",
-            borderRadius: "var(--radius-sm)",
-          }}
+          className="border-b pb-2"
+          style={{ borderColor: "var(--border-subtle)" }}
         >
-          {error}
+          <h2
+            id="settings-api-keys-heading"
+            className="text-xl font-medium"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            API Keys
+          </h2>
+          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+            Store API keys for LLM and cloud TTS providers. Keys are encrypted at
+            rest next to your workspace and are never returned in plaintext.
+            Environment variables remain the fallback.
+          </p>
         </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {providers.map((provider) => {
-            const state = testState[provider.id] ?? {
-              testing: false,
-              ok: null,
-              detail: null,
-            };
-            const editing = editingId === provider.id;
-            return (
-              <ProviderCard
-                key={provider.id}
-                label={provider.label}
-                hint={provider.hint}
-                configured={provider.configured}
-                supportsApiBase={provider.supportsApiBase}
-                apiBase={apiBases[provider.id]}
-                apiBaseDraft={apiBaseDrafts[provider.id] ?? apiBases[provider.id] ?? ""}
-                onApiBaseDraftChange={(value) =>
-                  setApiBaseDrafts((prev) => ({ ...prev, [provider.id]: value }))
-                }
-                testing={state.testing}
-                testOk={state.ok}
-                testDetail={state.detail}
-                onToggleEdit={() =>
-                  setEditingId((prev) => (prev === provider.id ? null : provider.id))
-                }
-                onSave={() => void handleSave(provider.id, provider.supportsApiBase)}
-                onClear={() => void handleClear(provider.id, provider.supportsApiBase)}
-                onTest={() => void handleTest(provider.id)}
-                editing={editing}
-                draft={drafts[provider.id] ?? ""}
-                onDraftChange={(value) =>
-                  setDrafts((prev) => ({ ...prev, [provider.id]: value }))
-                }
-              />
-            );
-          })}
+
+        {loading ? (
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Loading credentials…
+          </p>
+        ) : error ? (
+          <div
+            className="border px-4 py-3 text-xs"
+            style={{
+              borderColor: "var(--danger)",
+              backgroundColor: "var(--danger-subtle)",
+              color: "var(--text-primary)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            {error}
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {providers.map((provider) => {
+              const state = testState[provider.id] ?? {
+                testing: false,
+                ok: null,
+                detail: null,
+              };
+              const editing = editingId === provider.id;
+              return (
+                <ProviderCard
+                  key={provider.id}
+                  label={provider.label}
+                  hint={provider.hint}
+                  configured={provider.configured}
+                  supportsApiBase={provider.supportsApiBase}
+                  apiBase={apiBases[provider.id]}
+                  apiBaseDraft={apiBaseDrafts[provider.id] ?? apiBases[provider.id] ?? ""}
+                  onApiBaseDraftChange={(value) =>
+                    setApiBaseDrafts((prev) => ({ ...prev, [provider.id]: value }))
+                  }
+                  testing={state.testing}
+                  testOk={state.ok}
+                  testDetail={state.detail}
+                  onToggleEdit={() =>
+                    setEditingId((prev) => (prev === provider.id ? null : provider.id))
+                  }
+                  onSave={() => void handleSave(provider.id, provider.supportsApiBase)}
+                  onClear={() => void handleClear(provider.id, provider.supportsApiBase)}
+                  onTest={() => void handleTest(provider.id)}
+                  editing={editing}
+                  draft={drafts[provider.id] ?? ""}
+                  onDraftChange={(value) =>
+                    setDrafts((prev) => ({ ...prev, [provider.id]: value }))
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Section 2: LLM & Models */}
+      <LLMSettingsSection />
+
+      {/* Section 3: Ollama & Local */}
+      <section aria-labelledby="settings-ollama-local-heading" className="space-y-4">
+        <div
+          className="border-b pb-2"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <h2
+            id="settings-ollama-local-heading"
+            className="text-xl font-medium"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            Ollama &amp; Local
+          </h2>
+          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+            Configure your local Ollama endpoint. Manage installed local models
+            from the Local Models sidebar view.
+          </p>
         </div>
-      )}
-    </section>
+      </section>
+
+      {/* Section 4: TTS */}
+      <section aria-labelledby="settings-tts-heading" className="space-y-4">
+        <div
+          className="border-b pb-2"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <h2
+            id="settings-tts-heading"
+            className="text-xl font-medium"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            TTS
+          </h2>
+          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+            Configure text-to-speech provider defaults and local Piper voice
+            settings.
+          </p>
+        </div>
+      </section>
+    </div>
   );
 }

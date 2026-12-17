@@ -8,6 +8,7 @@ import type {
   EffectiveLLMConfig,
   GenerateNextSessionInput,
   LLMConfigResponse,
+  LLMConfigUpdate,
   NPCDetail,
   NPCSummary,
   NPCWriteInput,
@@ -61,6 +62,22 @@ export async function getEffectiveLlmConfig(
     `/api/llm/config/effective?${params.toString()}`
   );
   return handleResponse<EffectiveLLMConfig>(res);
+}
+
+export async function getLlmConfig(): Promise<LLMConfigResponse> {
+  const res = await fetch("/api/llm/config");
+  return handleResponse<LLMConfigResponse>(res);
+}
+
+export async function updateLlmConfig(
+  payload: LLMConfigUpdate
+): Promise<LLMConfigResponse> {
+  const res = await fetch("/api/llm/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<LLMConfigResponse>(res);
 }
 
 export async function switchCampaignSystemProfile(

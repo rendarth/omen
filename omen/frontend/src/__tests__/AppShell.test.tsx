@@ -651,4 +651,15 @@ describe("Rendered App Shell Seam", () => {
     expect(container).not.toHaveClass("max-w-3xl");
     expect(container).not.toHaveClass("mx-auto");
   });
+
+  it("keeps Local Models as its own dedicated sidebar item separate from Settings", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const settingsBtn = screen.getByRole("button", { name: /^settings$/i });
+    const localModelsBtn = screen.getByRole("button", { name: /^local models$/i });
+    expect(settingsBtn).toBeInTheDocument();
+    expect(localModelsBtn).toBeInTheDocument();
+    expect(settingsBtn).not.toBe(localModelsBtn);
+  });
 });
