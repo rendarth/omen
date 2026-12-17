@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, st
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from omen.bestiary import build_bestiary_router
 from omen.campaigns import (
     CampaignAlreadyExistsError,
     CampaignNotFoundError,
@@ -576,6 +577,16 @@ def create_app(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    app.include_router(
+        build_bestiary_router(
+            store=store,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
 
     return app
 
