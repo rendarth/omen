@@ -1,4 +1,5 @@
 import { AdHocPanel } from "./adhoc/AdHocPanel";
+import { BestiaryPanel } from "./bestiary/BestiaryPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider } from "./dice/DiceRollerContext";
 import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
@@ -40,6 +41,9 @@ export function App() {
     }
     if (section === "overview") {
       return <CampaignOverview key={activeCampaign.slug} campaign={activeCampaign} />;
+    }
+    if (section === "bestiary") {
+      return <BestiaryPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (
       section === "sessions" ||

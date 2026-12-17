@@ -479,3 +479,47 @@ export interface DiceAppendRequest {
   session_id: string;
   roll: DiceRollResponse;
 }
+
+export type BestiarySource = "system_profile" | "override" | "campaign";
+
+export interface BestiaryEntryWrite {
+  slug?: string | null;
+  name: string;
+  role?: string;
+  threat_value?: number;
+  max_hp: number;
+  hp_dice?: string | null;
+  defense?: string | number | null;
+  attacks?: string[];
+  stats?: Record<string, unknown>;
+  tags?: string[];
+  notes?: string;
+}
+
+export interface BestiaryEntryDetail {
+  id: string;
+  slug: string;
+  name: string;
+  role: string;
+  threat_value: number;
+  max_hp: number;
+  hp_dice: string | null;
+  defense: string | number | null;
+  attacks: string[];
+  stats: Record<string, unknown>;
+  tags: string[];
+  notes: string;
+  source: BestiarySource;
+  markdown: string;
+}
+
+export interface BestiaryDraftRequest {
+  prompt: string;
+  use_rulebooks?: boolean;
+  model?: string | null;
+}
+
+export interface BestiaryDraftResponse {
+  draft: BestiaryEntryWrite;
+  rulebook_citations: string[];
+}

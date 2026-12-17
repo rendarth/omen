@@ -25,6 +25,7 @@ export type WorkspaceSection =
   | "npcs"
   | "threads"
   | "adhoc"
+  | "bestiary"
   | "profile"
   | "settings"
   | "ollama";

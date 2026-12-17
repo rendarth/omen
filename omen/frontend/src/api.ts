@@ -5,9 +5,6 @@ import type {
   CampaignSummary,
   CredentialsConfigured,
   CredentialsTestResponse,
-  DiceAppendRequest,
-  DiceRollRequest,
-  DiceRollResponse,
   EffectiveLLMConfig,
   GenerateNextSessionInput,
   LLMConfigResponse,
@@ -571,24 +568,13 @@ export async function assignOllamaTier(
   return handleResponse<LLMConfigResponse>(res);
 }
 
-export async function rollDice(
-  payload: DiceRollRequest
-): Promise<DiceRollResponse> {
-  const res = await fetch("/api/dice/roll", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return handleResponse<DiceRollResponse>(res);
-}
-
-export async function appendDiceRoll(
-  payload: DiceAppendRequest
-): Promise<DiceRollResponse> {
-  const res = await fetch("/api/dice/append", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return handleResponse<DiceRollResponse>(res);
-}
+export {
+  appendDiceRoll,
+  createBestiaryEntry,
+  deleteBestiaryEntry,
+  draftBestiaryEntry,
+  listBestiary,
+  rollDice,
+  updateBestiaryEntry,
+} from "./api/tabletop";
+export type { BestiaryListFilters } from "./api/tabletop";

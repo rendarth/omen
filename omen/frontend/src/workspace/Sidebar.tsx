@@ -5,6 +5,7 @@ import {
   GitBranch,
   Settings,
   Shield,
+  Skull,
   SlidersHorizontal,
   Sparkles,
   Users,
@@ -83,6 +84,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
     { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
+    { id: "bestiary", label: "Bestiary", icon: Skull },
     {
       id: "profile",
       label: `System Profile & ${terms.rulebooks}`,
