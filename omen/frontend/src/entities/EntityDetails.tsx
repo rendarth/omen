@@ -6,6 +6,8 @@ import {
   getCredentials,
   getEffectiveLlmConfig,
   listOllamaModels,
+  updatePlotThread,
+  updateSession,
   type NPCDetail,
   type PlotThreadDetail,
   type SessionDetail,
@@ -30,10 +32,18 @@ const PROVIDER_DEFAULT_MODELS: Record<string, string[]> = {
   openrouter: ["openrouter/anthropic/claude-sonnet-4"],
 };
 
+function appendDmNotes(existing: string, draft: string): string {
+  const trimmedDraft = draft.trim();
+  if (!trimmedDraft) return existing;
+  const trimmedExisting = existing.trimEnd();
+  return trimmedExisting ? `${trimmedExisting}\n\n${trimmedDraft}` : trimmedDraft;
+}
+
 export function SessionView({
   detail,
   ctx,
   onGenerateNextSession,
+  onDetailUpdated,
 }: DetailProps<SessionDetail>) {
   const terms = useTerms();
   const label = terms.session;
@@ -255,6 +265,18 @@ export function SessionView({
           campaignSlug={ctx.campaignSlug}
           entityType="session"
           entitySlug={detail.slug}
+          onAppendToDmNotes={async (draft) => {
+            const updated = await updateSession(ctx.campaignSlug, detail.slug, {
+              title: detail.title,
+              session_number: detail.session_number,
+              visibility: detail.visibility,
+              prep: detail.prep,
+              play_log: detail.play_log,
+              recap: detail.recap,
+              dm_only_notes: appendDmNotes(detail.dm_only_notes, draft),
+            });
+            onDetailUpdated?.(updated);
+          }}
         />
       </DMOnlyCard>
     </div>
@@ -337,7 +359,11 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
   );
 }
 
-export function ThreadView({ detail, ctx }: DetailProps<PlotThreadDetail>) {
+export function ThreadView({
+  detail,
+  ctx,
+  onDetailUpdated,
+}: DetailProps<PlotThreadDetail>) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
       <div className="space-y-5">
@@ -377,6 +403,18 @@ export function ThreadView({ detail, ctx }: DetailProps<PlotThreadDetail>) {
           campaignSlug={ctx.campaignSlug}
           entityType="plot-thread"
           entitySlug={detail.slug}
+          onAppendToDmNotes={async (draft) => {
+            const updated = await updatePlotThread(ctx.campaignSlug, detail.slug, {
+              title: detail.title,
+              status: detail.status,
+              visibility: detail.visibility,
+              what_happened: detail.what_happened,
+              active_tensions: detail.active_tensions,
+              what_might_happen: detail.what_might_happen,
+              dm_only_notes: appendDmNotes(detail.dm_only_notes, draft),
+            });
+            onDetailUpdated?.(updated);
+          }}
         />
       </DMOnlyCard>
     </div>

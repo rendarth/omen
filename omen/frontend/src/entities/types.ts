@@ -24,6 +24,8 @@ export interface DetailProps<D> {
   ctx: EntityContext;
   /** Optional callback invoked when a derived entity is generated (e.g. next Session). */
   onGenerateNextSession?: (session: D) => void;
+  /** Optional callback invoked when the currently open entity is updated in place (e.g. appending DM Notes). */
+  onDetailUpdated?: (detail: D) => void;
 }
 
 export function entityLabels(terms: Terms): Record<EntityTab, EntityLabels> {

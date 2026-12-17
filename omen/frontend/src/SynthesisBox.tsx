@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, Copy, FilePlus2, Sparkles } from "lucide-react";
 import {
   SynthesisResponse,
   synthesizePlotThread,
@@ -11,18 +11,36 @@ interface SynthesisBoxProps {
   campaignSlug: string;
   entityType: "session" | "plot-thread";
   entitySlug: string;
+  onAppendToDmNotes?: (draft: string) => Promise<void> | void;
 }
 
 export function SynthesisBox({
   campaignSlug,
   entityType,
   entitySlug,
+  onAppendToDmNotes,
 }: SynthesisBoxProps) {
   const [loading, setLoading] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [result, setResult] = useState<SynthesisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [appending, setAppending] = useState(false);
+  const [appended, setAppended] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const appendTimerRef = useRef<number | null>(null);
   const instructionsId = useId();
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      if (appendTimerRef.current !== null) {
+        window.clearTimeout(appendTimerRef.current);
+      }
+    };
+  }, []);
 
   // The parent remounts this component (via a `key` derived from the entity
   // identity) whenever the entity changes, which resets synthesis state.
@@ -31,6 +49,8 @@ export function SynthesisBox({
     if (loading) return;
     setLoading(true);
     setError(null);
+    setCopied(false);
+    setAppended(false);
     const trimmedInstructions = instructions.trim();
     try {
       const response =
@@ -54,6 +74,54 @@ export function SynthesisBox({
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleCopy() {
+    if (!result) return;
+    setError(null);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard is unavailable in this browser.");
+      }
+      await navigator.clipboard.writeText(result.content);
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to copy synthesis draft."
+      );
+    }
+  }
+
+  async function handleAppend() {
+    if (!result || !onAppendToDmNotes || appending) return;
+    setAppending(true);
+    setError(null);
+    try {
+      await onAppendToDmNotes(result.content);
+      setAppended(true);
+      if (appendTimerRef.current !== null) {
+        window.clearTimeout(appendTimerRef.current);
+      }
+      appendTimerRef.current = window.setTimeout(() => {
+        setAppended(false);
+        appendTimerRef.current = null;
+      }, 2500);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to append draft to DM Notes."
+      );
+    } finally {
+      setAppending(false);
     }
   }
 
@@ -172,11 +240,56 @@ export function SynthesisBox({
           }}
         >
           <div
-            className="mb-2 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider"
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider"
             style={{ color: "var(--text-muted)" }}
           >
             <span>Draft: {result.target}</span>
-            <span>{result.model}</span>
+            <div className="flex items-center gap-2">
+              <span>{result.model}</span>
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="inline-flex items-center gap-1 border px-2 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal"
+                style={{
+                  borderColor: "var(--border-strong)",
+                  backgroundColor: "var(--bg-elevated)",
+                  color: "var(--text-primary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                {copied ? (
+                  <Check className="h-3 w-3" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="h-3 w-3" strokeWidth={1.5} />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </button>
+              {onAppendToDmNotes && (
+                <button
+                  type="button"
+                  disabled={appending}
+                  onClick={() => void handleAppend()}
+                  className="inline-flex items-center gap-1 border px-2 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border-strong)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {appended ? (
+                    <Check className="h-3 w-3" strokeWidth={1.5} />
+                  ) : (
+                    <FilePlus2 className="h-3 w-3" strokeWidth={1.5} />
+                  )}
+                  {appending
+                    ? "Appending..."
+                    : appended
+                      ? "Appended"
+                      : "Append to DM Notes"}
+                </button>
+              )}
+            </div>
           </div>
           <MarkdownProse content={result.content} />
         </div>

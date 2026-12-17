@@ -386,6 +386,7 @@ export function EntityWorkspace<
                   detail={selected}
                   ctx={ctx}
                   onGenerateNextSession={handleGenerateNextSession}
+                  onDetailUpdated={setSelected}
                 />
               )}
             </article>
