@@ -77,7 +77,7 @@ from omen.system_profiles import (
     SystemProfileNotFoundError,
     SystemProfileRegistry,
 )
-from omen.tts import TTSProvider, TTSProviderRegistry
+from omen.tts import TTSConfigStore, TTSProvider, TTSProviderRegistry
 
 
 def _event_payload(event: TurnEvent) -> dict[str, object]:
@@ -186,6 +186,7 @@ def create_app(
     entities = EntityStore(store)
     profiles = SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
+    tts_config = TTSConfigStore(resolved_workspace)
     credentials = CredentialsStore(resolved_workspace)
     # Promote stored keys into the process environment so LiteLLM and cloud TTS
     # adapters (which read env vars as fallback) pick them up. Stored keys never
@@ -197,7 +198,7 @@ def create_app(
     elif tts_provider is not None:
         resolved_tts = TTSProviderRegistry(providers={"local": tts_provider})
     else:
-        resolved_tts = TTSProviderRegistry()
+        resolved_tts = TTSProviderRegistry(tts_config=tts_config)
     rulebooks = RulebookStore(
         db_path=resolved_workspace / "rulebooks.db",
         embedding_provider=embedding_provider,
@@ -242,7 +243,7 @@ def create_app(
         _require_profile(system_profile)
         return llm_config.resolve(system_profile)
 
-    app.include_router(build_settings_router(credentials, llm_config))
+    app.include_router(build_settings_router(credentials, llm_config, tts_config))
 
     @app.get("/api/system-profiles", response_model=list[SystemProfile])
     def list_system_profiles() -> list[SystemProfile]:

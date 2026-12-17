@@ -17,6 +17,8 @@ from omen.models import (
     OllamaModel,
     OllamaPullRequest,
     OllamaTierAssignment,
+    TTSConfigResponse,
+    TTSConfigUpdate,
 )
 from omen.ollama import (
     OllamaError,
@@ -25,9 +27,9 @@ from omen.ollama import (
     is_available,
     iter_pull_progress,
     list_models,
-    ollama_base_url,
     pull_model_stream,
 )
+from omen.tts import TTSConfigStore
 
 _KNOWN_PROVIDERS: frozenset[str] = frozenset(PROVIDERS)
 
@@ -40,6 +42,7 @@ def _sse_pull(model: str, stream: Iterator[dict[str, object]]) -> Iterator[str]:
 def build_settings_router(
     credentials: CredentialsStore,
     llm_config: LLMConfigStore,
+    tts_config: TTSConfigStore,
 ) -> APIRouter:
     """Build router for API credential and Ollama management endpoints."""
     router = APIRouter()
@@ -107,7 +110,7 @@ def build_settings_router(
     def list_ollama_models() -> list[OllamaModel]:
         """List installed Ollama models."""
         try:
-            return list_models()
+            return list_models(base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -118,7 +121,7 @@ def build_settings_router(
     def pull_ollama_model(payload: OllamaPullRequest) -> StreamingResponse:
         """Stream Ollama model pull progress as Server-Sent Events."""
         try:
-            stream = pull_model_stream(payload.model)
+            stream = pull_model_stream(payload.model, base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -142,7 +145,7 @@ def build_settings_router(
                 detail="Model name must be non-blank and at most 200 characters.",
             )
         try:
-            delete_model(cleaned)
+            delete_model(cleaned, base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -152,7 +155,8 @@ def build_settings_router(
     @router.get("/api/ollama/status", response_model=dict[str, object])
     def ollama_status() -> dict[str, object]:
         """Report whether Ollama is reachable and which model is assigned to each tier."""
-        return {"available": is_available(), "base_url": ollama_base_url()}
+        base_url = llm_config.ollama_base_url()
+        return {"available": is_available(base_url=base_url), "base_url": base_url}
 
     @router.put(
         "/api/ollama/tier/{tier}",
@@ -172,5 +176,20 @@ def build_settings_router(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    @router.get("/api/tts/config", response_model=TTSConfigResponse)
+    def get_tts_config() -> TTSConfigResponse:
+        """Return effective TTS runtime settings (GUI-saved over env fallback)."""
+        return tts_config.get()
+
+    @router.put("/api/tts/config", response_model=TTSConfigResponse)
+    def update_tts_config(payload: TTSConfigUpdate) -> TTSConfigResponse:
+        """Persist or clear GUI-configured TTS runtime settings."""
+        return tts_config.update(payload)
+
+    @router.delete("/api/tts/config", response_model=TTSConfigResponse)
+    def clear_tts_config() -> TTSConfigResponse:
+        """Clear all GUI-configured TTS settings and revert to env/unset defaults."""
+        return tts_config.clear()
 
     return router

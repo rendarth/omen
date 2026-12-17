@@ -162,6 +162,17 @@ class LLMConfigStore:
         except (OSError, json.JSONDecodeError):
             return {}
 
+    def ollama_base_url(self) -> str:
+        """Return effective Ollama base URL (GUI override > env > localhost default)."""
+        raw = self._read_raw()
+        stored = raw.get("ollama_base_url")
+        if isinstance(stored, str) and stored.strip():
+            return stored.strip().rstrip("/")
+        env_url = os.environ.get("OMEN_OLLAMA_BASE_URL", "").strip()
+        if env_url:
+            return env_url.rstrip("/")
+        return DEFAULT_LOCAL_API_BASE
+
     def get(self) -> LLMConfigResponse:
         raw = self._read_raw()
         mode_val = raw.get("mode", os.environ.get("OMEN_LLM_MODE", "cloud"))
@@ -183,35 +194,62 @@ class LLMConfigStore:
         return LLMConfigResponse(
             mode=mode,
             api_base=api_base,
+            ollama_base_url=self.ollama_base_url(),
             presets={str(k): v for k, v in RECOMMENDED_PRESETS.items()},
             global_overrides=global_overrides,
             profile_overrides=profile_overrides,
         )
 
     def update(self, payload: LLMConfigUpdate) -> LLMConfigResponse:
-        current = self.get()
-        mode = payload.mode if payload.mode is not None else current.mode
-        api_base = payload.api_base if payload.api_base is not None else current.api_base
-        if api_base is not None:
-            api_base = api_base.strip() or None
-        global_overrides = (
-            payload.global_overrides
-            if payload.global_overrides is not None
-            else current.global_overrides
-        )
-        profile_overrides = (
-            payload.profile_overrides
-            if payload.profile_overrides is not None
-            else current.profile_overrides
-        )
-        data = {
-            "mode": mode,
-            "api_base": api_base,
-            "global_overrides": global_overrides,
-            "profile_overrides": profile_overrides,
-        }
+        raw = self._read_raw()
+        fields = payload.model_fields_set
+        if "mode" in fields:
+            if payload.mode is None:
+                raw.pop("mode", None)
+            else:
+                raw["mode"] = payload.mode
+        if "api_base" in fields:
+            cleaned_base = (payload.api_base or "").strip() or None
+            if cleaned_base is None:
+                raw.pop("api_base", None)
+            else:
+                raw["api_base"] = cleaned_base
+        if "ollama_base_url" in fields:
+            cleaned_ollama = (payload.ollama_base_url or "").strip().rstrip("/") or None
+            if cleaned_ollama is None:
+                raw.pop("ollama_base_url", None)
+            else:
+                raw["ollama_base_url"] = cleaned_ollama
+        if "global_overrides" in fields:
+            if payload.global_overrides is None:
+                raw.pop("global_overrides", None)
+            else:
+                cleaned_global = {
+                    str(k): str(v).strip()
+                    for k, v in payload.global_overrides.items()
+                    if str(v).strip()
+                }
+                if cleaned_global:
+                    raw["global_overrides"] = cleaned_global
+                else:
+                    raw.pop("global_overrides", None)
+        if "profile_overrides" in fields:
+            if payload.profile_overrides is None:
+                raw.pop("profile_overrides", None)
+            else:
+                cleaned_profiles: dict[str, dict[str, str]] = {}
+                for profile_id, overrides in payload.profile_overrides.items():
+                    cleaned = {
+                        str(k): str(v).strip() for k, v in overrides.items() if str(v).strip()
+                    }
+                    if cleaned:
+                        cleaned_profiles[str(profile_id)] = cleaned
+                if cleaned_profiles:
+                    raw["profile_overrides"] = cleaned_profiles
+                else:
+                    raw.pop("profile_overrides", None)
         self._config_path.parent.mkdir(parents=True, exist_ok=True)
-        self._config_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        self._config_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
         return self.get()
 
     def resolve(self, system_profile: str) -> EffectiveLLMConfig:
@@ -231,9 +269,7 @@ class LLMConfigStore:
 
         effective_api_base = config.api_base
         if config.mode == "local" and not effective_api_base:
-            effective_api_base = (
-                os.environ.get("OMEN_OLLAMA_BASE_URL", "").strip() or DEFAULT_LOCAL_API_BASE
-            )
+            effective_api_base = config.ollama_base_url
 
         return EffectiveLLMConfig(
             system_profile=system_profile,

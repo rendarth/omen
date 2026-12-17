@@ -318,7 +318,7 @@ export function EntityWorkspace<
           {mode !== "view" && form !== null ? (
             <form
               onSubmit={(e) => void handleSave(e)}
-              className="max-w-3xl space-y-4"
+              className="space-y-4"
             >
               <h3 className="text-base font-semibold">
                 {mode === "create" ? "New" : "Edit"} {tabLabels.singular}
@@ -327,7 +327,7 @@ export function EntityWorkspace<
               <FormActions saving={saving} onCancel={() => setMode("view")} />
             </form>
           ) : selected ? (
-            <article className="max-w-3xl space-y-5">
+            <article className="space-y-5">
               <header
                 className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
                 style={{ borderColor: "var(--border-subtle)" }}

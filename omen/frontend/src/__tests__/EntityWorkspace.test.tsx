@@ -193,4 +193,18 @@ describe("entity workspace (Sessions tab)", () => {
     );
     expect(screen.getByLabelText("Title")).toHaveValue("Session 2");
   });
+
+  it("renders entity detail and edit form without narrow max-w-3xl capping", async () => {
+    const user = userEvent.setup();
+    render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="sessions" />);
+    await screen.findByRole("heading", { name: "Session 1" });
+
+    const article = screen.getByRole("article");
+    expect(article).not.toHaveClass("max-w-3xl");
+
+    await user.click(screen.getByRole("button", { name: /^edit$/i }));
+    const form = screen.getByLabelText("Title").closest("form");
+    expect(form).not.toBeNull();
+    expect(form).not.toHaveClass("max-w-3xl");
+  });
 });

@@ -181,6 +181,7 @@ class LLMTaskPreset(BaseModel):
 class LLMConfigResponse(BaseModel):
     mode: str = "cloud"
     api_base: str | None = None
+    ollama_base_url: str = "http://localhost:11434"
     presets: dict[str, LLMTaskPreset]
     global_overrides: dict[str, str] = Field(default_factory=dict)
     profile_overrides: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -189,6 +190,7 @@ class LLMConfigResponse(BaseModel):
 class LLMConfigUpdate(BaseModel):
     mode: LLMMode | None = None
     api_base: ApiBaseUrl = None
+    ollama_base_url: ApiBaseUrl = None
     global_overrides: dict[LLMTaskTier, str] | None = None
     profile_overrides: dict[str, dict[LLMTaskTier, str]] | None = None
 
@@ -259,3 +261,18 @@ class OllamaPullRequest(BaseModel):
 class OllamaTierAssignment(BaseModel):
     tier: LLMTaskTier
     model: NonBlankStr = Field(..., min_length=1, max_length=200)
+
+
+TTSSettingSource = Literal["gui", "env", "unset"]
+
+
+class TTSConfigResponse(BaseModel):
+    local_tts_url: str | None = None
+    piper_model: str | None = None
+    local_tts_url_source: TTSSettingSource = "unset"
+    piper_model_source: TTSSettingSource = "unset"
+
+
+class TTSConfigUpdate(BaseModel):
+    local_tts_url: ApiBaseUrl = None
+    piper_model: str | None = None

@@ -78,20 +78,30 @@ def test_credential_test_without_key_reports_not_configured(tmp_path: Path) -> N
     assert "No API key stored" in body["detail"]
 
 
-def test_credential_persists_to_gitignored_file_outside_campaign_data(
+def test_credential_persists_encrypted_with_0600_keyfile_and_no_plaintext_on_disk(
     tmp_path: Path,
 ) -> None:
     workspace = tmp_path / "workspace"
     client = TestClient(create_app(workspace_dir=workspace))
-    client.put(
+    secret = "sk_live_super_secret_key_12345"
+    res = client.put(
         "/api/credentials/elevenlabs",
-        json={"key": "sk_live_test"},
+        json={"key": secret},
     )
+    assert res.status_code == 200
 
-    credentials_file = workspace / "credentials.json"
-    assert credentials_file.is_file()
-    # Campaign markdown data is stored under campaigns/, not alongside credentials.
-    assert not (workspace / "credentials.json").read_text().endswith("---\n")
+    assert not (workspace / "credentials.json").exists()
+    encrypted_file = workspace / "credentials.enc"
+    key_file = workspace / "credentials.key"
+    assert encrypted_file.is_file()
+    assert key_file.is_file()
+    assert (key_file.stat().st_mode & 0o777) == 0o600
+    assert (encrypted_file.stat().st_mode & 0o777) == 0o600
+
+    # Plaintext secret must not appear anywhere on disk in the workspace.
+    for path in workspace.rglob("*"):
+        if path.is_file():
+            assert secret.encode("utf-8") not in path.read_bytes()
 
     # A fresh client against the same workspace still sees the stored key.
     client2 = TestClient(create_app(workspace_dir=workspace))
@@ -234,3 +244,59 @@ def test_update_api_base_only_preserves_existing_key_and_clear_removes_both(
     assert clear_res.status_code == 200
     assert clear_res.json()["providers"]["custom-openai-compatible"] is False
     assert "custom-openai-compatible" not in clear_res.json()["api_bases"]
+
+
+def test_legacy_plaintext_credentials_automatically_migrated_on_load(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir(parents=True)
+    legacy_file = workspace / "credentials.json"
+    legacy_file.write_text(
+        '{"openai": "sk-legacy-openai-key", '
+        '"custom-openai-compatible": "sk-legacy-custom", '
+        '"custom-openai-compatible:api_base": "https://legacy.example.com/v1"}',
+        encoding="utf-8",
+    )
+
+    client = TestClient(create_app(workspace_dir=workspace))
+    res = client.get("/api/credentials")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["providers"]["openai"] is True
+    assert body["providers"]["custom-openai-compatible"] is True
+    assert body["api_bases"]["custom-openai-compatible"] == "https://legacy.example.com/v1"
+
+    # Legacy plaintext file must be removed and replaced with encrypted storage.
+    assert not legacy_file.exists()
+    assert (workspace / "credentials.enc").is_file()
+    assert (workspace / "credentials.key").is_file()
+    assert ((workspace / "credentials.key").stat().st_mode & 0o777) == 0o600
+    for path in workspace.rglob("*"):
+        if path.is_file():
+            assert b"sk-legacy-openai-key" not in path.read_bytes()
+            assert b"sk-legacy-custom" not in path.read_bytes()
+    assert os.environ.get("OPENAI_API_KEY") == "sk-legacy-openai-key"
+
+
+def test_gui_saved_key_takes_precedence_over_env_on_startup_and_clear_reverts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    workspace = tmp_path / "workspace"
+    # First save a key via the GUI endpoint.
+    client1 = TestClient(create_app(workspace_dir=workspace))
+    assert client1.put("/api/credentials/openai", json={"key": "sk-gui-saved"}).status_code == 200
+
+    # Simulate an out-of-band env var set before app startup.
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-fallback")
+
+    # Fresh app startup must prefer the GUI-saved key over the env var.
+    client2 = TestClient(create_app(workspace_dir=workspace))
+    assert os.environ.get("OPENAI_API_KEY") == "sk-gui-saved"
+    assert client2.get("/api/credentials").json()["providers"]["openai"] is True
+
+    # Clearing the GUI-saved key must revert to the env fallback.
+    assert client2.delete("/api/credentials/openai").status_code == 204
+    assert os.environ.get("OPENAI_API_KEY") == "sk-env-fallback"
+    assert client2.get("/api/credentials").json()["providers"]["openai"] is False
