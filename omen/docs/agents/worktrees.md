@@ -13,7 +13,8 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 - **Worktree location**: `.worktrees/issue-<number>-<slug>` at the repo root (gitignored). Keeping the directory flat avoids nested folders inside `.worktrees/`.
 - **Commit messages**: Use [Conventional Commits](https://www.conventionalcommits.org/) with a GitHub closing keyword so merging to `main` actually closes the issue:
   - Final/closing commit: `<type>(<scope>): <short summary> (closes #<number>)` — or a `Closes #<number>` line in the commit footer (repeat the keyword for multiple issues: `closes #10, closes #15`; GitHub does **not** close issues on a bare `(#<number>)`).
-  - Intermediate commits (if any): `<type>(<scope>): <short summary> (#<number>)`
+  - Intermediate commits (if any): `<type>(<scope>): <short summary>` with `Refs #<number>` in the commit body/footer.
+  - **Note on `check-commits`**: `./check` rejects `merge(...)` commit subjects and bare `(#<number>)` in commit subjects. When integrating branches, use `git merge --ff-only` (or a Conventional Commit such as `feat(<scope>): ...` with `Refs #<number>` in the body).
   - Examples: `fix(tts): handle empty audio buffer (closes #42)`, `feat(ui): add spoiler gate toggle (closes #43)`
 - **One issue per worktree**: keep each worktree scoped to a single issue, and remove it as soon as the branch is merged so old trees never pile up.
 
@@ -23,22 +24,16 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 
 Before creating a worktree, verify the issue still reproduces on `main`; if already fixed, close the issue referencing the fixing commit instead.
 
-From the repo root, branch off the current integration/main branch (e.g. `HEAD` or `main`):
+From the repo root, use `omen/scripts/worktree-add.sh` (which wraps `git worktree add` and symlinks `omen/backend/.venv` and `omen/frontend/node_modules`):
 
 ```bash
-git worktree add -b <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug>
+./omen/scripts/worktree-add.sh <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> [base-ref]
 ```
 
-To base it on a specific branch or ref:
+Or run `git worktree add` directly:
 
 ```bash
-git worktree add -b <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> <base-ref>
-```
-
-If the branch already exists:
-
-```bash
-git worktree add .worktrees/issue-<number>-<slug> <type>/issue-<number>-<slug>
+git worktree add -b <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> [base-ref]
 ```
 
 ### 2. Work inside the worktree

@@ -176,7 +176,7 @@ export function AdHocPanel({
             className="mt-1 text-sm"
             style={{ color: "var(--text-secondary)" }}
           >
-            Roll ephemeral PC or {terms.npc} scratch cards and quick tables from
+            Roll ephemeral {terms.pc} or {terms.npc} scratch cards and quick tables from
             the active System Profile. Promote keepers to your {terms.campaign}{" "}
             in one click.
           </p>
@@ -211,7 +211,7 @@ export function AdHocPanel({
             }}
           >
             <UserPlus className="h-4 w-4" strokeWidth={1.75} />
-            {rollingKind === "pc" ? "Rolling..." : "Roll PC"}
+            {rollingKind === "pc" ? "Rolling..." : `Roll ${terms.pc}`}
           </button>
         </div>
       </header>
@@ -327,7 +327,7 @@ export function AdHocPanel({
             }}
           >
             No scratch cards yet. Click <strong>Roll {terms.npc}</strong> or{" "}
-            <strong>Roll PC</strong> above to generate an ephemeral character
+            <strong>Roll {terms.pc}</strong> above to generate an ephemeral character
             without cluttering your {terms.campaign} files.
           </div>
         ) : (
@@ -348,7 +348,7 @@ export function AdHocPanel({
                       className="inline-block text-[11px] font-semibold uppercase tracking-wider"
                       style={{ color: "var(--accent-primary)" }}
                     >
-                      {card.kind === "pc" ? "Ephemeral PC" : `Ephemeral ${terms.npc}`}
+                      {card.kind === "pc" ? `Ephemeral ${terms.pc}` : `Ephemeral ${terms.npc}`}
                     </span>
                     <input
                       aria-label="Scratch card name"
@@ -554,7 +554,7 @@ export function AdHocPanel({
                         }
                         className="inline-flex items-center gap-1 text-xs font-medium underline"
                       >
-                        View in {card.promoted.kind === "pc" ? "PCs" : terms.npcs}
+                        View in {card.promoted.kind === "pc" ? terms.pcs : terms.npcs}
                         <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                       </button>
                     </>

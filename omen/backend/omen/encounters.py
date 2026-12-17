@@ -19,7 +19,11 @@ from omen.bestiary import BestiaryStore
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
 from omen.dice import DiceRng
 from omen.entities import EntityStore
-from omen.entity_markdown import parse_known_h2_sections, render_markdown_document
+from omen.entity_markdown import (
+    parse_known_h2_sections,
+    render_markdown_document,
+    safe_markdown_path,
+)
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, is_local_model
 from omen.models import BestiaryEntryDetail, EncounterDifficultyTier, NonBlankStr
 from omen.rulebooks import RulebookStore
@@ -220,9 +224,10 @@ class EncounterStore:
         return self._campaigns.get_campaign_dir(campaign_slug) / ENCOUNTERS_SUBDIR
 
     def _entry_path(self, campaign_slug: str, encounter_slug: str) -> Path:
-        if "/" in encounter_slug or "\\" in encounter_slug or ".." in encounter_slug:
-            raise EncounterNotFoundError(f"Invalid encounter slug '{encounter_slug}'.")
-        return self._encounters_dir(campaign_slug) / f"{encounter_slug}.md"
+        try:
+            return safe_markdown_path(self._encounters_dir(campaign_slug), encounter_slug)
+        except ValueError as exc:
+            raise EncounterNotFoundError(f"Invalid encounter slug '{encounter_slug}'.") from exc
 
     def list_encounters(
         self,

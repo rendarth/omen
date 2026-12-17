@@ -19,6 +19,7 @@ from omen.entity_markdown import (
     parse_known_h2_sections,
     parse_list_items,
     render_markdown_document,
+    safe_markdown_path,
 )
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError, is_local_model
 from omen.models import (
@@ -188,9 +189,10 @@ class BestiaryStore:
         return self._store.get_campaign_dir(campaign_slug) / BESTIARY_SUBDIR
 
     def _entry_path(self, campaign_slug: str, entry_slug: str) -> Path:
-        if "/" in entry_slug or "\\" in entry_slug or ".." in entry_slug:
-            raise BestiaryNotFoundError(f"Invalid bestiary slug '{entry_slug}'.")
-        return self._bestiary_dir(campaign_slug) / f"{entry_slug}.md"
+        try:
+            return safe_markdown_path(self._bestiary_dir(campaign_slug), entry_slug)
+        except ValueError as exc:
+            raise BestiaryNotFoundError(f"Invalid bestiary slug '{entry_slug}'.") from exc
 
     def _base_entries(self, campaign_slug: str) -> dict[str, BestiaryEntryDetail]:
         campaign = self._store.get(campaign_slug)

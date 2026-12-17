@@ -174,3 +174,48 @@ def test_pcs_routes_invalid_payload_return_422(client: TestClient) -> None:
         ).status_code
         == 422
     )
+
+
+def test_update_pc_preserves_hand_edited_markdown(client: TestClient, workspace_dir: Path) -> None:
+    campaign_slug = _create_campaign(client, name="Hand Edited PC Camp")
+    pc_dir = workspace_dir / campaign_slug / "pcs"
+    pc_dir.mkdir(parents=True, exist_ok=True)
+    pc_path = pc_dir / "lyra-vane.md"
+    pc_path.write_text(
+        "---\n"
+        "type: pc\n"
+        "name: Lyra Vane\n"
+        "player_name: Sam\n"
+        "level: 3\n"
+        "hp_current: 24\n"
+        "hp_max: 24\n"
+        "active: true\n"
+        "custom_background: Guild Artisan\n"
+        "---\n\n"
+        "# Lyra Vane\n\n"
+        "A hand-written preamble about Lyra's scarred lute.\n\n"
+        "## Inventory\n\n"
+        "- Silver Lute\n\n"
+        "## Personal Goals\n\n"
+        "Reclaim the stolen ledger from Highbridge.\n",
+        encoding="utf-8",
+    )
+
+    resp = client.put(
+        f"/api/campaigns/{campaign_slug}/pcs/lyra-vane",
+        json={
+            "name": "Lyra Vane",
+            "player_name": "Sam",
+            "level": 4,
+            "hp_current": 30,
+            "hp_max": 30,
+            "inventory": "- Silver Lute\n- Lockpicks",
+            "notes": "Leveled up after the vault heist.",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    updated_raw = pc_path.read_text(encoding="utf-8")
+    assert "custom_background: Guild Artisan" in updated_raw
+    assert "A hand-written preamble about Lyra's scarred lute." in updated_raw
+    assert "## Personal Goals" in updated_raw
+    assert "Reclaim the stolen ledger from Highbridge." in updated_raw

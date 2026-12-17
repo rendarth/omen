@@ -33,6 +33,6 @@ export function entityLabels(terms: Terms): Record<EntityTab, EntityLabels> {
     sessions: { singular: terms.session, plural: terms.sessions },
     npcs: { singular: terms.npc, plural: terms.npcs },
     "plot-threads": { singular: terms.plot_thread, plural: terms.plot_threads },
-    pcs: { singular: "PC", plural: "PCs" },
+    pcs: { singular: terms.pc, plural: terms.pcs },
   };
 }

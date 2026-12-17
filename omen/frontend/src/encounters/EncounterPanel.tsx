@@ -53,7 +53,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
 
   // Active encounter editor/tracker state
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
-  const [name, setName] = useState("New Encounter");
+  const [name, setName] = useState(`New ${terms.encounter}`);
   const [sessionSlug, setSessionSlug] = useState<string>("");
   const [budgetTarget, setBudgetTarget] = useState(0);
   const [budgetUsed, setBudgetUsed] = useState(0);
@@ -91,7 +91,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load encounters");
+        setError(err instanceof Error ? err.message : `Failed to load ${terms.encounters.toLowerCase()}`);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -134,11 +134,11 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       setCombatants(result.combatants);
       setStatusMsg(
         result.used_ai_fallback
-          ? "Generated encounter with AI fallback."
+          ? `Generated ${terms.encounter.toLowerCase()} with AI fallback.`
           : `Generated ${result.combatants.length} combatant(s).`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate encounter");
+      setError(err instanceof Error ? err.message : `Failed to generate ${terms.encounter.toLowerCase()}`);
     } finally {
       setGenerating(false);
     }
@@ -160,7 +160,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       setNotes(detail.notes);
       setCombatants(detail.combatants);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load encounter");
+      setError(err instanceof Error ? err.message : `Failed to load ${terms.encounter.toLowerCase()}`);
     }
   }
 
@@ -185,10 +185,10 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
         ? await updateEncounter(campaignSlug, activeSlug, payload)
         : await createEncounter(campaignSlug, payload);
       setActiveSlug(saved.slug);
-      setStatusMsg("Encounter saved.");
+      setStatusMsg(`${terms.encounter} saved.`);
       await refreshLists();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save encounter");
+      setError(err instanceof Error ? err.message : `Failed to save ${terms.encounter.toLowerCase()}`);
     } finally {
       setSaving(false);
     }
@@ -204,7 +204,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       }
       await refreshLists();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete encounter");
+      setError(err instanceof Error ? err.message : `Failed to delete ${terms.encounter.toLowerCase()}`);
     }
   }
 
@@ -296,9 +296,9 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
         <div className="flex items-center gap-3">
           <Swords className="w-6 h-6 text-[var(--accent-primary)]" strokeWidth={1.75} />
           <div>
-            <h1 className="text-2xl font-serif font-semibold">Encounters</h1>
+            <h1 className="text-2xl font-serif font-semibold">{terms.encounters}</h1>
             <p className="text-sm text-[var(--text-secondary)]">
-              Active Party: {activePcCount} active PCs
+              Active Party: {activePcCount} active {terms.pcs}
               {partySummary ? ` · ${partySummary}` : ""}
             </p>
           </div>
@@ -364,7 +364,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               className="inline-flex items-center gap-2 rounded bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" strokeWidth={1.75} />
-              {generating ? "Generating..." : "Generate Encounter"}
+              {generating ? "Generating..." : `Generate ${terms.encounter}`}
             </button>
           </div>
         </div>
@@ -374,7 +374,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
-            aria-label="Encounter Name"
+            aria-label={`${terms.encounter} Name`}
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -424,7 +424,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               className="inline-flex items-center gap-1 rounded bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
-              {saving ? "Saving..." : "Save Encounter"}
+              {saving ? "Saving..." : `Save ${terms.encounter}`}
             </button>
           </div>
         </div>
@@ -437,7 +437,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
 
         {displayedCombatants.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)] py-6 text-center">
-            No combatants yet. Generate an encounter or add a combatant manually.
+            No combatants yet. Generate an {terms.encounter.toLowerCase()} or add a combatant manually.
           </p>
         ) : (
           <div className="space-y-3">
@@ -467,13 +467,13 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       {/* Saved Encounters */}
       <section className="space-y-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          Saved Encounters
+          Saved {terms.encounters}
         </h2>
         {loading ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading...</p>
         ) : savedEncounters.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">
-            No saved encounters yet.
+            No saved {terms.encounters.toLowerCase()} yet.
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

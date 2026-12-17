@@ -81,7 +81,7 @@ export function BestiaryForm({
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">
-          {form.editingSlug ? `Edit / Override: ${form.name}` : "New Bestiary Entry"}
+          {form.editingSlug ? `Edit / Override: ${form.name}` : `New ${terms.bestiary} Entry`}
         </h2>
         <button
           type="button"

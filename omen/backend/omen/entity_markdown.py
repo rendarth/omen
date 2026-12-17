@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import NamedTuple
 
 import yaml
@@ -32,6 +33,13 @@ PLOT_THREAD_KNOWN_SECTIONS = frozenset(
     {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
 PC_KNOWN_SECTIONS = frozenset({"inventory", "notes", "dm-only notes"})
+
+
+def safe_markdown_path(directory: Path, slug: str) -> Path:
+    """Resolve ``directory / f"{slug}.md"`` while rejecting path traversal."""
+    if not slug or "/" in slug or "\\" in slug or ".." in slug:
+        raise ValueError(f"Invalid entity slug '{slug}'.")
+    return directory / f"{slug}.md"
 
 
 class ParsedBody(NamedTuple):

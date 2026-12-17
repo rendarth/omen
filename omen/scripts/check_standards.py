@@ -9,7 +9,7 @@
 - gitignore:    no source file under backend/omen/ or frontend/src/ may be gitignored.
 - effects:      ratcheted per-file budget for `react-hooks/set-state-in-effect` suppressions.
 - spoiler gate: no visibility/dm-only regexes outside `backend/omen/spoiler_gate.py`.
-- route layer:  `backend/omen/main.py` may not import `omen.npc_context`, `litellm`, or `httpx`.
+- route layer:  `backend/omen/main.py` and `backend/omen/*_routes.py` may not import `omen.npc_context`, `litellm`, or `httpx`.
 - hex colors:   no hard-coded `#RGB`/`#RRGGBB` hex colors in `frontend/src/**/*.tsx`;
                 use design-system CSS tokens (`docs/ui-design-system.md`). Opt out with `// color-ok: <reason>`.
 - css tokens:   every `var(--...)` in `frontend/src/**/*.{ts,tsx,css}` must be declared in `frontend/src/index.css`.
@@ -27,7 +27,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 600
-GLOSSARY = r"NPCs?|Campaigns?|Sessions?|Plot Threads?|Rulebooks?|Dungeon Master"
+GLOSSARY = (
+    r"NPCs?|PCs?|Bestiary|Encounters?|Campaigns?|Sessions?|Plot Threads?|Rulebooks?|Dungeon Master"
+)
 TERM_CAP_RE = re.compile(rf"\b({GLOSSARY})\b")
 TERM_CI_RE = re.compile(rf"\b({GLOSSARY})\b", re.IGNORECASE)
 INTERP_RE = re.compile(r"\$\{[^{}]*\}")
@@ -226,23 +228,25 @@ def check_spoiler_gate_regexes(errors: list[str]) -> None:
 
 
 def check_route_imports(errors: list[str]) -> None:
-    main_py = ROOT / "backend" / "omen" / "main.py"
-    if not main_py.exists():
-        return
-    rel = main_py.relative_to(ROOT).as_posix()
-    tree = ast.parse(main_py.read_text(), filename=rel)
-    for node in ast.walk(tree):
-        modules: list[str] = []
-        if isinstance(node, ast.Import):
-            modules = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            modules = [node.module]
-        for mod in modules:
-            if any(mod == bad or mod.startswith(f"{bad}.") for bad in FORBIDDEN_ROUTE_IMPORTS):
-                errors.append(
-                    f"{rel}:{node.lineno}: route layer must not import `{mod}`;"
-                    " delegate to a domain module (e.g. omen.npc_turn)"
-                )
+    omen_dir = ROOT / "backend" / "omen"
+    route_files = [
+        p for p in [omen_dir / "main.py", *sorted(omen_dir.glob("*_routes.py"))] if p.exists()
+    ]
+    for route_file in route_files:
+        rel = route_file.relative_to(ROOT).as_posix()
+        tree = ast.parse(route_file.read_text(), filename=rel)
+        for node in ast.walk(tree):
+            modules: list[str] = []
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                modules = [node.module]
+            for mod in modules:
+                if any(mod == bad or mod.startswith(f"{bad}.") for bad in FORBIDDEN_ROUTE_IMPORTS):
+                    errors.append(
+                        f"{rel}:{node.lineno}: route layer must not import `{mod}`;"
+                        " delegate to a domain module (e.g. omen.npc_turn)"
+                    )
 
 
 def check_hardcoded_hex_colors(errors: list[str]) -> None:

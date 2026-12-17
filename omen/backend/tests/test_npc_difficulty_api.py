@@ -1,5 +1,7 @@
 """Tests for NPC Difficulty Logic API & Markdown persistence (Slice 7, US 31-33)."""
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 
@@ -135,3 +137,50 @@ def test_npc_difficulty_preview_invalid_payload_returns_422(client: TestClient) 
         json={"disposition": "not-a-valid-disposition"},
     )
     assert resp.status_code == 422
+
+
+def test_update_npc_difficulty_preserves_hand_edited_markdown(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    slug = _create_campaign(client, system_profile="dnd-5e")
+    npc_dir = workspace_dir / slug / "npcs"
+    npc_dir.mkdir(parents=True, exist_ok=True)
+    npc_path = npc_dir / "lady-corvus.md"
+    npc_path.write_text(
+        "---\n"
+        "type: npc\n"
+        "name: Lady Corvus\n"
+        "role: Spymaster\n"
+        "disposition: neutral\n"
+        "resistance: moderate\n"
+        "custom_faction: Velvet Court\n"
+        "---\n\n"
+        "# Lady Corvus\n\n"
+        "Hand-edited preamble describing her silver raven brooch.\n\n"
+        "## Public Knowledge\n\n"
+        "Known patron of the opera house.\n\n"
+        "## Secret Contacts\n\n"
+        "Meets informants behind the bell tower at midnight.\n",
+        encoding="utf-8",
+    )
+
+    resp = client.put(
+        f"/api/campaigns/{slug}/npcs/lady-corvus",
+        json={
+            "name": "Lady Corvus",
+            "role": "Spymaster",
+            "disposition": "hostile",
+            "resistance": "high",
+            "social_stats": {"persuasion": 21, "insight": 18},
+            "roleplay_posture": "Cold, guarded, and quick to end the conversation.",
+            "public_knowledge": "Known patron of the opera house.",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    updated_raw = npc_path.read_text(encoding="utf-8")
+    assert "custom_faction: Velvet Court" in updated_raw
+    assert "Hand-edited preamble describing her silver raven brooch." in updated_raw
+    assert "## Secret Contacts" in updated_raw
+    assert "Meets informants behind the bell tower at midnight." in updated_raw
+    assert "disposition: hostile" in updated_raw
+    assert "resistance: high" in updated_raw

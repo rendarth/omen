@@ -321,3 +321,31 @@ def test_encounters_reject_traversal_slugs(tmp_path: Path) -> None:
             store.update_encounter(slug, bad_slug, payload)
         with pytest.raises(EncounterNotFoundError):
             store.delete_encounter(slug, bad_slug)
+
+
+def test_encounters_routes_invalid_payload_return_422(tmp_path: Path) -> None:
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    assert (
+        client.post(
+            f"/api/campaigns/{slug}/encounters",
+            json={"name": "   "},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            f"/api/campaigns/{slug}/encounters/bridge-ambush",
+            json={"name": "   "},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{slug}/encounters/generate",
+            json={"difficulty": ["invalid-type"]},
+        ).status_code
+        == 422
+    )

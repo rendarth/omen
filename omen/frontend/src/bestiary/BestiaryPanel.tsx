@@ -59,7 +59,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
         prev && data.some((e) => e.slug === prev) ? prev : data[0]?.slug ?? null
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load bestiary.");
+      setError(err instanceof Error ? err.message : `Failed to load ${terms.bestiary.toLowerCase()}.`);
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load bestiary.");
+        setError(err instanceof Error ? err.message : `Failed to load ${terms.bestiary.toLowerCase()}.`);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -167,7 +167,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
             className="text-2xl font-semibold"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            Bestiary
+            {terms.bestiary}
           </h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             System Profile base creatures layered with {terms.campaign} homebrew and overrides.
@@ -257,7 +257,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search bestiary..."
+              placeholder={`Search ${terms.bestiary.toLowerCase()}...`}
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -285,7 +285,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
           <div className="space-y-1">
             {loading ? (
               <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                Loading bestiary...
+                Loading {terms.bestiary.toLowerCase()}...
               </p>
             ) : entries.length === 0 ? (
               <p className="text-xs" style={{ color: "var(--text-muted)" }}>

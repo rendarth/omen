@@ -356,3 +356,30 @@ def test_bestiary_rejects_traversal_slugs(tmp_path: Path) -> None:
             store.update_entry(slug, bad_slug, payload)
         with pytest.raises(BestiaryNotFoundError):
             store.delete_entry(slug, bad_slug)
+
+
+def test_bestiary_routes_invalid_payload_return_422(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    assert (
+        client.post(
+            f"/api/campaigns/{slug}/bestiary",
+            json={"name": "   ", "role": "Minion", "threat_value": 10.0, "max_hp": 5},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            f"/api/campaigns/{slug}/bestiary/goblin",
+            json={"name": "Goblin", "role": "Minion", "threat_value": -1.0, "max_hp": 0},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/campaigns/{slug}/bestiary/draft",
+            json={"prompt": "   "},
+        ).status_code
+        == 422
+    )
