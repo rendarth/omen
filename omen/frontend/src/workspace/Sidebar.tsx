@@ -7,6 +7,7 @@ import {
   Shield,
   Skull,
   SlidersHorizontal,
+  Sparkles,
   Swords,
   Users,
 } from "lucide-react";
@@ -83,6 +84,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "pcs", label: "PCs", icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
     { id: "bestiary", label: "Bestiary", icon: Skull },
     { id: "encounters", label: "Encounters", icon: Swords },
     {

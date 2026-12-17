@@ -1,3 +1,4 @@
+import { AdHocPanel } from "./adhoc/AdHocPanel";
 import { BestiaryPanel } from "./bestiary/BestiaryPanel";
 import { EncounterPanel } from "./encounters/EncounterPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
@@ -59,6 +60,16 @@ export function App() {
           campaignSlug={activeCampaign.slug}
           controlledTab={section === "threads" ? "plot-threads" : section}
           statSchema={activeProfile?.stat_schema ?? []}
+        />
+      );
+    }
+    if (section === "adhoc") {
+      return (
+        <AdHocPanel
+          key={activeCampaign.slug}
+          campaignSlug={activeCampaign.slug}
+          rollTables={activeProfile?.roll_tables ?? []}
+          onNavigateToSection={ws.setSection}
         />
       );
     }

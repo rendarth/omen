@@ -290,6 +290,51 @@ export const getPC = pcClient.get;
 export const updatePC = pcClient.update;
 export const deletePC = pcClient.remove;
 
+export async function rollAdHocCharacter(
+  campaignSlug: string,
+  payload: import("./api/types").AdHocCharacterRequest
+): Promise<import("./api/types").AdHocCharacterResponse> {
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/adhoc/character`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleResponse<import("./api/types").AdHocCharacterResponse>(resp);
+}
+
+export async function rollAdHocTable(
+  campaignSlug: string,
+  tableKey: string
+): Promise<import("./api/types").AdHocTableRollResponse> {
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/adhoc/table`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ table_key: tableKey }),
+    }
+  );
+  return handleResponse<import("./api/types").AdHocTableRollResponse>(resp);
+}
+
+export async function promoteAdHocCharacter(
+  campaignSlug: string,
+  payload: import("./api/types").AdHocPromoteRequest
+): Promise<import("./api/types").AdHocPromoteResponse> {
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/adhoc/promote`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleResponse<import("./api/types").AdHocPromoteResponse>(resp);
+}
+
 export interface DialogueTurn {
   role: "user" | "assistant";
   content: string;

@@ -24,6 +24,7 @@ export type WorkspaceSection =
   | "pcs"
   | "npcs"
   | "threads"
+  | "adhoc"
   | "bestiary"
   | "encounters"
   | "profile"
