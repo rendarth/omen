@@ -13,6 +13,7 @@ import {
   EditorialSection,
   TextAreaField,
 } from "./ui";
+import { RollTriggerButton } from "../dice/RollTriggerButton";
 import type { DetailProps, FormProps } from "./types";
 
 export interface PCForm {
@@ -475,9 +476,11 @@ export function PCView({ detail, ctx, onDetailUpdated }: DetailProps<PCDetail>) 
             {schema.map((field) => {
               const val = detail.stats[field.key];
               return (
-                <div
+                <RollTriggerButton
                   key={field.key}
-                  className="rounded-[var(--radius-sm)] border border-rule bg-surface px-3 py-2"
+                  value={val}
+                  rollLabel={`${detail.name} — ${field.label}`}
+                  className="rounded-[var(--radius-sm)] border border-rule bg-surface px-3 py-2 text-left transition-colors hover:border-accent"
                 >
                   <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-muted">
                     {field.label}
@@ -485,13 +488,15 @@ export function PCView({ detail, ctx, onDetailUpdated }: DetailProps<PCDetail>) 
                   <div className="mt-0.5 font-mono text-base font-semibold text-ink">
                     {val === null || val === undefined ? "—" : String(val)}
                   </div>
-                </div>
+                </RollTriggerButton>
               );
             })}
             {extraStats.map(([key, val]) => (
-              <div
+              <RollTriggerButton
                 key={key}
-                className="rounded-[var(--radius-sm)] border border-dashed border-rule bg-paper px-3 py-2"
+                value={val}
+                rollLabel={`${detail.name} — ${key}`}
+                className="rounded-[var(--radius-sm)] border border-dashed border-rule bg-paper px-3 py-2 text-left transition-colors hover:border-accent"
               >
                 <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">
                   {key}
@@ -499,7 +504,7 @@ export function PCView({ detail, ctx, onDetailUpdated }: DetailProps<PCDetail>) 
                 <div className="mt-0.5 font-mono text-base font-semibold text-ink">
                   {val === null || val === undefined ? "—" : String(val)}
                 </div>
-              </div>
+              </RollTriggerButton>
             ))}
           </div>
         </section>

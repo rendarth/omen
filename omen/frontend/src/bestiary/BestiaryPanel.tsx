@@ -10,6 +10,7 @@ import {
   listBestiary,
   updateBestiaryEntry,
 } from "../api";
+import { RollTriggerButton } from "../dice/RollTriggerButton";
 import { useTerms } from "../terminology";
 import {
   BestiaryForm,
@@ -409,8 +410,10 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-sm">
-                <div
-                  className="border p-2.5"
+                <RollTriggerButton
+                  value={selected.hp_dice ?? selected.max_hp}
+                  rollLabel={`${selected.name} — HP`}
+                  className="border p-2.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
                   <div className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -420,9 +423,11 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
                     {selected.max_hp}
                     {selected.hp_dice ? ` (${selected.hp_dice})` : ""}
                   </div>
-                </div>
-                <div
-                  className="border p-2.5"
+                </RollTriggerButton>
+                <RollTriggerButton
+                  value={selected.defense}
+                  rollLabel={`${selected.name} — Defense`}
+                  className="border p-2.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
                   <div className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -431,16 +436,18 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
                   <div className="font-mono font-semibold">
                     {selected.defense ?? "—"}
                   </div>
-                </div>
-                <div
-                  className="border p-2.5"
+                </RollTriggerButton>
+                <RollTriggerButton
+                  value={selected.threat_value}
+                  rollLabel={`${selected.name} — Threat`}
+                  className="border p-2.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
                   <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                     Threat
                   </div>
                   <div className="font-mono font-semibold">{selected.threat_value}</div>
-                </div>
+                </RollTriggerButton>
               </div>
 
               {selected.attacks.length > 0 && (
@@ -448,9 +455,17 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
                   <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider">
                     Attacks
                   </h3>
-                  <ul className="list-inside list-disc space-y-1 text-sm">
+                  <ul className="space-y-1 text-sm">
                     {selected.attacks.map((atk, idx) => (
-                      <li key={idx}>{atk}</li>
+                      <li key={idx}>
+                        <RollTriggerButton
+                          value={atk}
+                          rollLabel={`${selected.name} — ${atk}`}
+                          className="rounded border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                        >
+                          {atk}
+                        </RollTriggerButton>
+                      </li>
                     ))}
                   </ul>
                 </div>

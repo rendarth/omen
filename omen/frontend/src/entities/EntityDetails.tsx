@@ -12,6 +12,7 @@ import {
   EditorialSection,
   SpoilerGateCallout,
 } from "./ui";
+import { RollTriggerButton } from "../dice/RollTriggerButton";
 import type { DetailProps } from "./types";
 import { useTerms } from "../terminology";
 
@@ -171,10 +172,15 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
           >
             <div className="flex flex-wrap gap-3 font-mono text-xs">
               {Object.entries(detail.social_stats).map(([key, val]) => (
-                <span key={key}>
+                <RollTriggerButton
+                  key={key}
+                  value={val}
+                  rollLabel={`${detail.name} — ${key}`}
+                  className="rounded border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                >
                   <span style={{ color: "var(--text-muted)" }}>{key}: </span>
                   <strong style={{ color: "var(--text-primary)" }}>{val}</strong>
-                </span>
+                </RollTriggerButton>
               ))}
             </div>
           </SpoilerGateCallout>

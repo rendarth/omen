@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownUp,
-  Copy,
   Plus,
   Save,
   Sparkles,
   Swords,
   Trash2,
 } from "lucide-react";
+import { CombatantCard } from "./CombatantCard";
 
 import {
   createEncounter,
@@ -253,12 +253,11 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
   }
 
   function duplicateCombatant(combatant: EncounterCombatant) {
-    const copyId = `${combatant.instance_id}-copy-${Date.now()}`;
     setCombatants((prev) => [
       ...prev,
       {
         ...combatant,
-        instance_id: copyId,
+        instance_id: `${combatant.instance_id}-copy-${prev.length + 1}`,
         label: `${combatant.label} (copy)`,
         statuses: [...combatant.statuses],
       },
@@ -443,110 +442,23 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
         ) : (
           <div className="space-y-3">
             {displayedCombatants.map((c) => (
-              <div
+              <CombatantCard
                 key={c.instance_id}
-                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-medium">{c.label}</span>
-                    {c.role && (
-                      <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                        {c.role}
-                      </span>
-                    )}
-                    {c.defense !== null && (
-                      <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                        Def: {c.defense}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <span>Init</span>
-                      <input
-                        aria-label={`Initiative for ${c.label}`}
-                        type="number"
-                        value={c.initiative ?? ""}
-                        onChange={(e) => setInitiative(c.instance_id, e.target.value)}
-                        className="w-14 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs"
-                      />
-                    </label>
-
-                    <span className="font-mono text-sm font-semibold px-2">
-                      {c.hp_current} / {c.hp_max} HP
-                    </span>
-
-                    {([-5, -1, 1, 5] as const).map((delta) => (
-                      <button
-                        key={delta}
-                        type="button"
-                        onClick={() => adjustHp(c.instance_id, delta)}
-                        className="rounded border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-mono hover:bg-[var(--bg-surface)]"
-                      >
-                        {delta > 0 ? `+${delta}` : `${delta}`}
-                      </button>
-                    ))}
-
-                    <button
-                      type="button"
-                      aria-label={`Duplicate ${c.label}`}
-                      onClick={() => duplicateCombatant(c)}
-                      className="rounded border border-[var(--border-subtle)] p-1 text-xs hover:bg-[var(--bg-surface)]"
-                    >
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={`Remove ${c.label}`}
-                      onClick={() => removeCombatant(c.instance_id)}
-                      className="rounded border border-[var(--border-subtle)] p-1 text-xs text-red-400 hover:bg-[var(--bg-surface)]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Statuses */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {c.statuses.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-0.5 text-xs"
-                    >
-                      {tag}
-                      <button
-                        type="button"
-                        aria-label={`Remove status ${tag}`}
-                        onClick={() => removeStatus(c.instance_id, tag)}
-                        className="text-[var(--text-secondary)] hover:text-red-400"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  <input
-                    type="text"
-                    placeholder="Add status..."
-                    value={statusDrafts[c.instance_id] ?? ""}
-                    onChange={(e) =>
-                      setStatusDrafts((prev) => ({
-                        ...prev,
-                        [c.instance_id]: e.target.value,
-                      }))
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addStatus(c.instance_id);
-                      }
-                    }}
-                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs w-32"
-                  />
-                </div>
-              </div>
+                combatant={c}
+                statusDraft={statusDrafts[c.instance_id] ?? ""}
+                onStatusDraftChange={(val) =>
+                  setStatusDrafts((prev) => ({
+                    ...prev,
+                    [c.instance_id]: val,
+                  }))
+                }
+                onSetInitiative={(val) => setInitiative(c.instance_id, val)}
+                onAdjustHp={(delta) => adjustHp(c.instance_id, delta)}
+                onDuplicate={() => duplicateCombatant(c)}
+                onRemove={() => removeCombatant(c.instance_id)}
+                onAddStatus={() => addStatus(c.instance_id)}
+                onRemoveStatus={(tag) => removeStatus(c.instance_id, tag)}
+              />
             ))}
           </div>
         )}
