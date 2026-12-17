@@ -1,7 +1,7 @@
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from omen.spoiler_gate import validate_visibility
 
@@ -69,7 +69,82 @@ class CampaignDetail(CampaignSummary):
     markdown: str
 
 
+class StatFieldSchema(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    key: str
+    label: str
+    field_type: Literal["integer", "modifier", "string", "dice", "boolean"] = "integer"
+    category: Literal["ability", "combat", "resource", "info"] = "ability"
+    default: int | str | bool | None = None
+    roll_expression: str | None = None
+    min_value: int | None = None
+    max_value: int | None = None
+
+
+class RollTableEntry(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    min_roll: int
+    max_roll: int
+    result: str
+    effect: str | None = None
+
+
+class RollTableDefinition(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    name: str
+    category: Literal["pc_gen", "npc_gen", "status", "outcome", "misc"] = "misc"
+    dice: str
+    entries: list[RollTableEntry] = Field(default_factory=list)
+
+
+class SocialDifficultyRule(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    disposition: str
+    resistance: str
+    dc: int | None = None
+    stat_modifiers: dict[str, int] = Field(default_factory=dict)
+    roleplay_posture: str
+
+
+class EncounterDifficultyTier(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    label: str
+    multiplier: float
+    notes: str = ""
+
+
+class EncounterBalanceConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    party_power_metric: str
+    creature_threat_metric: str
+    tiers: dict[str, EncounterDifficultyTier] = Field(default_factory=dict)
+
+
+class BestiaryEntryTemplate(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    name: str
+    role: str = ""
+    threat_value: float = 1.0
+    max_hp: int
+    hp_dice: str | None = None
+    defense: str | int | None = None
+    attacks: list[str] = Field(default_factory=list)
+    stats: dict[str, Any] = Field(default_factory=dict)
+    notes: str = ""
+
+
 class SystemProfile(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     id: str
     name: str
     description: str
@@ -79,6 +154,11 @@ class SystemProfile(BaseModel):
     theme_overrides: dict[str, str] = Field(default_factory=dict)
     resolved_theme: dict[str, str] = Field(default_factory=dict)
     polarity: Literal["dark", "light"] = "dark"
+    stat_schema: list[StatFieldSchema] = Field(default_factory=list)
+    roll_tables: list[RollTableDefinition] = Field(default_factory=list)
+    social_difficulty: list[SocialDifficultyRule] = Field(default_factory=list)
+    encounter_balance: EncounterBalanceConfig | None = None
+    starter_bestiary: list[BestiaryEntryTemplate] = Field(default_factory=list)
 
 
 class SystemProfileSwitchRequest(BaseModel):

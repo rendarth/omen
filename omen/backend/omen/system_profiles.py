@@ -1,6 +1,7 @@
 from typing import Literal
 
 from omen.models import SystemProfile
+from omen.system_profile_mechanics import BUILTIN_PROFILE_MECHANICS, ProfileMechanics
 
 BASE_DARK_THEME: dict[str, str] = {
     "--bg-canvas": "#111110",
@@ -61,6 +62,7 @@ def _build_profile(
     theme_overrides: dict[str, str],
     polarity: Literal["dark", "light"] = "dark",
 ) -> SystemProfile:
+    mechanics = BUILTIN_PROFILE_MECHANICS.get(id, ProfileMechanics())
     return SystemProfile(
         id=id,
         name=name,
@@ -71,6 +73,11 @@ def _build_profile(
         theme_overrides=theme_overrides,
         resolved_theme=resolve_theme(theme_overrides),
         polarity=polarity,
+        stat_schema=mechanics.stat_schema,
+        roll_tables=mechanics.roll_tables,
+        social_difficulty=mechanics.social_difficulty,
+        encounter_balance=mechanics.encounter_balance,
+        starter_bestiary=mechanics.starter_bestiary,
     )
 
 

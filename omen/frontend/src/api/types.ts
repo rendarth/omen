@@ -15,6 +15,65 @@ export interface CampaignCreateInput {
   description: string;
 }
 
+export interface StatFieldSchema {
+  key: string;
+  label: string;
+  field_type: "integer" | "modifier" | "string" | "dice" | "boolean";
+  category: "ability" | "combat" | "resource" | "info";
+  default?: number | string | boolean | null;
+  roll_expression?: string | null;
+  min_value?: number | null;
+  max_value?: number | null;
+}
+
+export interface RollTableEntry {
+  min_roll: number;
+  max_roll: number;
+  result: string;
+  effect?: string | null;
+}
+
+export interface RollTableDefinition {
+  id: string;
+  name: string;
+  category: "pc_gen" | "npc_gen" | "status" | "outcome" | "misc";
+  dice: string;
+  entries: RollTableEntry[];
+}
+
+export interface SocialDifficultyRule {
+  disposition: string;
+  resistance: string;
+  dc?: number | null;
+  stat_modifiers: Record<string, number>;
+  roleplay_posture: string;
+}
+
+export interface EncounterDifficultyTier {
+  label: string;
+  multiplier: number;
+  notes: string;
+}
+
+export interface EncounterBalanceConfig {
+  party_power_metric: string;
+  creature_threat_metric: string;
+  tiers: Record<string, EncounterDifficultyTier>;
+}
+
+export interface BestiaryEntryTemplate {
+  id: string;
+  name: string;
+  role: string;
+  threat_value: number;
+  max_hp: number;
+  hp_dice?: string | null;
+  defense?: string | number | null;
+  attacks: string[];
+  stats: Record<string, unknown>;
+  notes: string;
+}
+
 export interface SystemProfile {
   id: string;
   name: string;
@@ -25,6 +84,11 @@ export interface SystemProfile {
   theme_overrides: Record<string, string>;
   resolved_theme: Record<string, string>;
   polarity: "dark" | "light";
+  stat_schema?: StatFieldSchema[];
+  roll_tables?: RollTableDefinition[];
+  social_difficulty?: SocialDifficultyRule[];
+  encounter_balance?: EncounterBalanceConfig | null;
+  starter_bestiary?: BestiaryEntryTemplate[];
 }
 
 export interface EffectiveLLMConfig {
