@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { DocumentViewToggle } from "../DocumentViewToggle";
+import { useOptionalDiceRoller } from "../dice/DiceRollerContext";
 import type { EntityKind } from "./entityKinds";
 import { GenerateNextSessionPanel } from "./GenerateNextSessionPanel";
 import { useTerms } from "../terminology";
@@ -22,7 +23,7 @@ interface LoadOptions {
 
 interface EntityWorkspaceProps<
   S extends { slug: string },
-  D extends { slug: string; visibility: string; markdown: string },
+  D extends { slug: string; visibility?: string; markdown: string },
   F,
 > {
   kind: EntityKind<S, D, F>;
@@ -39,10 +40,11 @@ interface EntityWorkspaceProps<
  */
 export function EntityWorkspace<
   S extends { slug: string },
-  D extends { slug: string; visibility: string; markdown: string },
+  D extends { slug: string; visibility?: string; markdown: string },
   F,
 >({ kind, ctx, onGenerateNextSession }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
+  const diceRoller = useOptionalDiceRoller();
   const { campaignSlug } = ctx;
   const tabLabels = entityLabels(terms)[kind.tab];
 
@@ -110,6 +112,30 @@ export function EntityWorkspace<
       cancelled = true;
     };
   }, [load]);
+
+  const setActiveSession = diceRoller?.setActiveSession;
+  useEffect(() => {
+    if (!setActiveSession) return;
+    if (kind.tab !== "sessions") {
+      setActiveSession((prev) =>
+        prev && prev.campaignSlug !== campaignSlug ? null : prev
+      );
+      return;
+    }
+    if (selected) {
+      const title =
+        "title" in selected && typeof selected.title === "string"
+          ? selected.title
+          : selected.slug;
+      setActiveSession({
+        campaignSlug,
+        sessionSlug: selected.slug,
+        sessionTitle: title,
+      });
+    } else {
+      setActiveSession(null);
+    }
+  }, [setActiveSession, kind.tab, campaignSlug, selected]);
 
   function resetTransient() {
     setError(null);

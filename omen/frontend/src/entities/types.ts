@@ -1,6 +1,7 @@
+import type { StatFieldSchema } from "../api";
 import type { Terms } from "../terminology";
 
-export type EntityTab = "sessions" | "npcs" | "plot-threads";
+export type EntityTab = "sessions" | "npcs" | "plot-threads" | "pcs";
 
 export interface EntityLabels {
   singular: string;
@@ -11,6 +12,7 @@ export interface EntityLabels {
 export interface EntityContext {
   campaignSlug: string;
   voiceProviders: string[];
+  statSchema?: StatFieldSchema[];
 }
 
 export interface FormProps<F> {
@@ -31,5 +33,6 @@ export function entityLabels(terms: Terms): Record<EntityTab, EntityLabels> {
     sessions: { singular: terms.session, plural: terms.sessions },
     npcs: { singular: terms.npc, plural: terms.npcs },
     "plot-threads": { singular: terms.plot_thread, plural: terms.plot_threads },
+    pcs: { singular: terms.pc, plural: terms.pcs },
   };
 }

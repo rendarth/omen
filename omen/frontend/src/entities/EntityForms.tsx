@@ -1,3 +1,6 @@
+import { useState } from "react";
+
+import { previewNpcDifficulty } from "../api";
 import { useTerms } from "../terminology";
 import {
   DMOnlyField,
@@ -29,6 +32,10 @@ export interface NpcForm {
   relationships: string;
   publicKnowledge: string;
   dmOnly: string;
+  disposition: string;
+  resistance: string;
+  socialStats: Record<string, number>;
+  roleplayPosture: string;
 }
 
 export interface ThreadForm {
@@ -97,7 +104,63 @@ export function SessionFields({ form, setField }: FormProps<SessionForm>) {
   );
 }
 
+const DISPOSITION_OPTIONS = [
+  { value: "", label: "Unset" },
+  { value: "cooperative", label: "Cooperative / Friendly" },
+  { value: "neutral", label: "Neutral" },
+  { value: "guarded", label: "Guarded" },
+  { value: "hostile", label: "Hostile" },
+];
+
+const RESISTANCE_OPTIONS = [
+  { value: "", label: "Unset" },
+  { value: "pushover", label: "Pushover / Low" },
+  { value: "moderate", label: "Moderate" },
+  { value: "stubborn", label: "Stubborn" },
+  { value: "high", label: "Unyielding / High" },
+];
+
 export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
+  const terms = useTerms();
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const runPreview = async (nextDisposition: string, nextResistance: string) => {
+    if (!nextDisposition || !nextResistance) return;
+    setPreviewError(null);
+    try {
+      const result = await previewNpcDifficulty(ctx.campaignSlug, {
+        disposition: nextDisposition,
+        resistance: nextResistance,
+        social_stats: {},
+      });
+      setField("socialStats", result.social_stats);
+      setField("roleplayPosture", result.roleplay_posture);
+    } catch {
+      setPreviewError("Could not compute difficulty stats from the active System Profile.");
+    }
+  };
+
+  const handleDispositionChange = (value: string) => {
+    setField("disposition", value);
+    void runPreview(value, form.resistance);
+  };
+
+  const handleResistanceChange = (value: string) => {
+    setField("resistance", value);
+    void runPreview(form.disposition, value);
+  };
+
+  const handleStatOverride = (key: string, raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isNaN(parsed)) return;
+    setField("socialStats", {
+      ...form.socialStats,
+      [key]: parsed,
+    });
+  };
+
+  const statEntries = Object.entries(form.socialStats);
+
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_130px]">
@@ -139,6 +202,135 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
           placeholder="e.g. af_heart or elevenlabs voice ID"
         />
       </div>
+
+      <div
+        className="space-y-3 rounded-lg border p-3"
+        style={{
+          borderColor: "var(--border-subtle)",
+          backgroundColor: "var(--bg-elevated)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h4
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            Social Difficulty Tuning
+          </h4>
+          <span
+            className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+            style={{
+              backgroundColor: "var(--spoiler-dm-bg)",
+              color: "var(--spoiler-dm-border)",
+            }}
+          >
+            DM-only stats
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="npc-disposition"
+              className="mb-1 block text-xs font-medium"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Disposition
+            </label>
+            <select
+              id="npc-disposition"
+              value={form.disposition}
+              onChange={(e) => handleDispositionChange(e.target.value)}
+              className="w-full rounded-md border px-2.5 py-1.5 text-sm"
+              style={{
+                borderColor: "var(--border-subtle)",
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {DISPOSITION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="npc-resistance"
+              className="mb-1 block text-xs font-medium"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Resistance
+            </label>
+            <select
+              id="npc-resistance"
+              value={form.resistance}
+              onChange={(e) => handleResistanceChange(e.target.value)}
+              className="w-full rounded-md border px-2.5 py-1.5 text-sm"
+              style={{
+                borderColor: "var(--border-subtle)",
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {RESISTANCE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {previewError && (
+          <p className="text-xs" style={{ color: "var(--danger)" }}>
+            {previewError}
+          </p>
+        )}
+
+        {statEntries.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              Mechanical Social Stats &amp; DCs (hidden from AI {terms.npc} via Spoiler Gate; edit any value to override):
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {statEntries.map(([key, val]) => (
+                <div key={key}>
+                  <label
+                    htmlFor={`npc-stat-${key}`}
+                    className="mb-1 block font-mono text-xs"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {key}
+                  </label>
+                  <input
+                    id={`npc-stat-${key}`}
+                    type="number"
+                    value={val}
+                    onChange={(e) => handleStatOverride(key, e.target.value)}
+                    className="w-full rounded-md border px-2 py-1 font-mono text-sm"
+                    style={{
+                      borderColor: "var(--border-subtle)",
+                      backgroundColor: "var(--bg-surface)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <TextAreaField
+          id="npc-roleplay-posture"
+          label={`Roleplay Posture Guidance (injected into AI ${terms.npc} prompt)`}
+          value={form.roleplayPosture}
+          onChange={(v) => setField("roleplayPosture", v)}
+          placeholder={`Natural-language guidance for how this ${terms.npc} responds to persuasion or pressure...`}
+        />
+      </div>
+
       <TextAreaField
         id="npc-relationships"
         label="Relationships (one per line)"

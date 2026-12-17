@@ -9,12 +9,17 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, st
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from omen.adhoc import register_adhoc_routes
+from omen.bestiary import build_bestiary_router
 from omen.campaigns import (
     CampaignAlreadyExistsError,
     CampaignNotFoundError,
     CampaignStore,
 )
 from omen.credentials import CredentialsStore
+from omen.dice import DiceRng
+from omen.dice_routes import build_dice_router
+from omen.encounter_routes import build_encounter_router
 from omen.entities import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -51,6 +56,7 @@ from omen.models import (
     SystemProfile,
     SystemProfileSwitchRequest,
 )
+from omen.npc_difficulty import apply_npc_difficulty, register_npc_difficulty_routes
 from omen.npc_turn import (
     AudioErrorEvent,
     AudioEvent,
@@ -61,6 +67,7 @@ from omen.npc_turn import (
     TurnEvent,
     start_npc_turn,
 )
+from omen.pc_routes import register_pc_routes
 from omen.routes_settings import build_settings_router
 from omen.rulebooks import (
     EmbeddingProvider,
@@ -176,6 +183,7 @@ def create_app(
     embedding_provider: EmbeddingProvider | None = None,
     llm_provider: LLMProvider | None = None,
     tts_provider: TTSProvider | TTSProviderRegistry | None = None,
+    dice_rng: DiceRng | None = None,
 ) -> FastAPI:
     resolved_workspace = (
         workspace_dir
@@ -220,6 +228,8 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    app.include_router(build_dice_router(entities=entities, dice_rng=dice_rng))
 
     @app.get("/api/tts/providers")
     def list_tts_providers() -> dict[str, list[str]]:
@@ -418,6 +428,11 @@ def create_app(
         update=entities.update_session,
         delete=entities.delete_session,
     )
+    register_npc_difficulty_routes(app, store=store, profiles=profiles)
+
+    def _npc_profile(slug: str) -> SystemProfile:
+        return profiles.get(store.get(slug).system_profile)
+
     _register_entity_routes(
         app,
         path="npcs",
@@ -425,9 +440,13 @@ def create_app(
         detail=NPCDetail,
         write=NPCWrite,
         list_=entities.list_npcs,
-        create=entities.create_npc,
+        create=lambda slug, payload: entities.create_npc(
+            slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
         get=entities.get_npc,
-        update=entities.update_npc,
+        update=lambda slug, npc_slug, payload: entities.update_npc(
+            slug, npc_slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
         delete=entities.delete_npc,
     )
     _register_entity_routes(
@@ -442,6 +461,8 @@ def create_app(
         update=entities.update_plot_thread,
         delete=entities.delete_plot_thread,
     )
+    register_pc_routes(app, entities)
+    register_adhoc_routes(app, store, entities, profiles, dice_rng=dice_rng)
 
     @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
     def stream_npc_dialogue(
@@ -532,6 +553,27 @@ def create_app(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    app.include_router(
+        build_bestiary_router(
+            store=store,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
+    app.include_router(
+        build_encounter_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            dice_rng=dice_rng,
+        )
+    )
 
     return app
 

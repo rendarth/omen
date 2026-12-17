@@ -1,4 +1,9 @@
+import { AdHocPanel } from "./adhoc/AdHocPanel";
+import { BestiaryPanel } from "./bestiary/BestiaryPanel";
+import { EncounterPanel } from "./encounters/EncounterPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
+import { DiceRollerProvider } from "./dice/DiceRollerContext";
+import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
 import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
 import { TerminologyContext } from "./terminology";
@@ -38,11 +43,33 @@ export function App() {
     if (section === "overview") {
       return <CampaignOverview key={activeCampaign.slug} campaign={activeCampaign} />;
     }
-    if (section === "sessions" || section === "npcs" || section === "threads") {
+    if (section === "bestiary") {
+      return <BestiaryPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+    }
+    if (section === "encounters") {
+      return <EncounterPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+    }
+    if (
+      section === "sessions" ||
+      section === "pcs" ||
+      section === "npcs" ||
+      section === "threads"
+    ) {
       return (
         <CampaignEntitiesPanel
           campaignSlug={activeCampaign.slug}
           controlledTab={section === "threads" ? "plot-threads" : section}
+          statSchema={activeProfile?.stat_schema ?? []}
+        />
+      );
+    }
+    if (section === "adhoc") {
+      return (
+        <AdHocPanel
+          key={activeCampaign.slug}
+          campaignSlug={activeCampaign.slug}
+          rollTables={activeProfile?.roll_tables ?? []}
+          onNavigateToSection={ws.setSection}
         />
       );
     }
@@ -58,6 +85,7 @@ export function App() {
 
   return (
     <TerminologyContext.Provider value={terms}>
+      <DiceRollerProvider>
       <div
         className="flex min-h-screen"
         style={{
@@ -111,7 +139,10 @@ export function App() {
             onCancel={ws.cancelProfileSwitch}
           />
         )}
+
+        <DiceRollerDrawer />
       </div>
+      </DiceRollerProvider>
     </TerminologyContext.Provider>
   );
 }

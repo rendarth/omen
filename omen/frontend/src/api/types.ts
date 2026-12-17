@@ -15,6 +15,65 @@ export interface CampaignCreateInput {
   description: string;
 }
 
+export interface StatFieldSchema {
+  key: string;
+  label: string;
+  field_type: "integer" | "modifier" | "string" | "dice" | "boolean";
+  category: "ability" | "combat" | "resource" | "info";
+  default?: number | string | boolean | null;
+  roll_expression?: string | null;
+  min_value?: number | null;
+  max_value?: number | null;
+}
+
+export interface RollTableEntry {
+  min_roll: number;
+  max_roll: number;
+  result: string;
+  effect?: string | null;
+}
+
+export interface RollTableDefinition {
+  id: string;
+  name: string;
+  category: "pc_gen" | "npc_gen" | "status" | "outcome" | "misc";
+  dice: string;
+  entries: RollTableEntry[];
+}
+
+export interface SocialDifficultyRule {
+  disposition: string;
+  resistance: string;
+  dc?: number | null;
+  stat_modifiers: Record<string, number>;
+  roleplay_posture: string;
+}
+
+export interface EncounterDifficultyTier {
+  label: string;
+  multiplier: number;
+  notes: string;
+}
+
+export interface EncounterBalanceConfig {
+  party_power_metric: string;
+  creature_threat_metric: string;
+  tiers: Record<string, EncounterDifficultyTier>;
+}
+
+export interface BestiaryEntryTemplate {
+  id: string;
+  name: string;
+  role: string;
+  threat_value: number;
+  max_hp: number;
+  hp_dice?: string | null;
+  defense?: string | number | null;
+  attacks: string[];
+  stats: Record<string, unknown>;
+  notes: string;
+}
+
 export interface SystemProfile {
   id: string;
   name: string;
@@ -25,6 +84,11 @@ export interface SystemProfile {
   theme_overrides: Record<string, string>;
   resolved_theme: Record<string, string>;
   polarity: "dark" | "light";
+  stat_schema?: StatFieldSchema[];
+  roll_tables?: RollTableDefinition[];
+  social_difficulty?: SocialDifficultyRule[];
+  encounter_balance?: EncounterBalanceConfig | null;
+  starter_bestiary?: BestiaryEntryTemplate[];
 }
 
 export interface EffectiveLLMConfig {
@@ -100,6 +164,10 @@ export interface NPCWriteInput {
   relationships: string[];
   public_knowledge: string;
   dm_only_notes: string;
+  disposition?: string | null;
+  resistance?: string | null;
+  social_stats?: Record<string, number>;
+  roleplay_posture?: string;
 }
 
 export interface NPCSummary {
@@ -108,6 +176,8 @@ export interface NPCSummary {
   role: string;
   visibility: string;
   voice: NPCVoiceConfig;
+  disposition?: string | null;
+  resistance?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -116,7 +186,23 @@ export interface NPCDetail extends NPCSummary {
   relationships: string[];
   public_knowledge: string;
   dm_only_notes: string;
+  social_stats?: Record<string, number>;
+  roleplay_posture?: string;
   markdown: string;
+}
+
+export interface NPCDifficultyPreviewRequest {
+  disposition: string;
+  resistance: string;
+  social_stats?: Record<string, number>;
+}
+
+export interface NPCDifficultyPreviewResponse {
+  disposition: string;
+  resistance: string;
+  dc: number | null;
+  social_stats: Record<string, number>;
+  roleplay_posture: string;
 }
 
 export interface PlotThreadWriteInput {
@@ -144,6 +230,95 @@ export interface PlotThreadDetail extends PlotThreadSummary {
   what_might_happen: string;
   dm_only_notes: string;
   markdown: string;
+}
+
+export type StatValue = number | string | boolean | null;
+
+export interface PCWriteInput {
+  name: string;
+  active?: boolean;
+  level?: number | null;
+  hp_current?: number | null;
+  hp_max?: number | null;
+  stats?: Record<string, StatValue>;
+  resources?: Record<string, StatValue>;
+  statuses?: string[];
+  inventory?: string;
+  notes?: string;
+  dm_only_notes?: string;
+}
+
+export interface PCSummary {
+  slug: string;
+  name: string;
+  active: boolean;
+  level: number | null;
+  hp_current: number | null;
+  hp_max: number | null;
+  statuses: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PCDetail extends PCSummary {
+  stats: Record<string, StatValue>;
+  resources: Record<string, StatValue>;
+  inventory: string;
+  notes: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
+export type AdHocKind = "pc" | "npc";
+
+export interface AdHocCharacterRequest {
+  kind: AdHocKind;
+  name?: string | null;
+}
+
+export interface AdHocTableRollResponse {
+  table_id: string;
+  table_name: string;
+  category: string;
+  dice: string;
+  total: number;
+  result: string;
+  effect: string | null;
+  roll: DiceRollResponse;
+}
+
+export interface AdHocCharacterResponse {
+  scratch_id: string;
+  kind: AdHocKind;
+  name: string;
+  system_profile_id: string;
+  stats: Record<string, StatValue>;
+  hp_current: number | null;
+  hp_max: number | null;
+  traits: string[];
+  statuses: string[];
+  stat_rolls: Record<string, DiceRollResponse>;
+  table_rolls: AdHocTableRollResponse[];
+}
+
+export interface AdHocPromoteRequest {
+  kind: AdHocKind;
+  name: string;
+  hp_current?: number | null;
+  hp_max?: number | null;
+  stats?: Record<string, StatValue>;
+  traits?: string[];
+  statuses?: string[];
+  notes?: string;
+  role?: string;
+}
+
+export interface AdHocPromoteResponse {
+  kind: AdHocKind;
+  slug: string;
+  name: string;
+  pc: PCDetail | null;
+  npc: NPCDetail | null;
 }
 
 export interface CredentialsConfigured {
@@ -257,4 +432,94 @@ export interface TTSConfigResponse {
 export interface TTSConfigUpdate {
   local_tts_url?: string | null;
   piper_model?: string | null;
+}
+
+export interface DieRoll {
+  sides: number;
+  value: number;
+  kept: boolean;
+  dropped: boolean;
+  exploded: boolean;
+  is_crit: boolean;
+  is_fumble: boolean;
+}
+
+export interface DiceTermResult {
+  sign: 1 | -1;
+  kind: "dice" | "modifier";
+  count?: number | null;
+  sides?: number | null;
+  keep_drop?: string | null;
+  exploding: boolean;
+  rolls: DieRoll[];
+  value?: number | null;
+  subtotal: number;
+}
+
+export interface DiceRollRequest {
+  expression: string;
+  label?: string | null;
+  campaign_id?: string | null;
+  session_id?: string | null;
+  append_to_session?: boolean;
+}
+
+export interface DiceRollResponse {
+  expression: string;
+  label?: string | null;
+  terms: DiceTermResult[];
+  rolls: DieRoll[];
+  modifier: number;
+  total: number;
+  appended_to_session: boolean;
+}
+
+export interface DiceAppendRequest {
+  campaign_id: string;
+  session_id: string;
+  roll: DiceRollResponse;
+}
+
+export type BestiarySource = "system_profile" | "override" | "campaign";
+
+export interface BestiaryEntryWrite {
+  slug?: string | null;
+  name: string;
+  role?: string;
+  threat_value?: number;
+  max_hp: number;
+  hp_dice?: string | null;
+  defense?: string | number | null;
+  attacks?: string[];
+  stats?: Record<string, unknown>;
+  tags?: string[];
+  notes?: string;
+}
+
+export interface BestiaryEntryDetail {
+  id: string;
+  slug: string;
+  name: string;
+  role: string;
+  threat_value: number;
+  max_hp: number;
+  hp_dice: string | null;
+  defense: string | number | null;
+  attacks: string[];
+  stats: Record<string, unknown>;
+  tags: string[];
+  notes: string;
+  source: BestiarySource;
+  markdown: string;
+}
+
+export interface BestiaryDraftRequest {
+  prompt: string;
+  use_rulebooks?: boolean;
+  model?: string | null;
+}
+
+export interface BestiaryDraftResponse {
+  draft: BestiaryEntryWrite;
+  rulebook_citations: string[];
 }

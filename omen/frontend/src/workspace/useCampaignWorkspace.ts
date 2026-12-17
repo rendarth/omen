@@ -21,8 +21,12 @@ import { resolveTerms } from "../terminology";
 export type WorkspaceSection =
   | "overview"
   | "sessions"
+  | "pcs"
   | "npcs"
   | "threads"
+  | "adhoc"
+  | "bestiary"
+  | "encounters"
   | "profile"
   | "settings"
   | "ollama";

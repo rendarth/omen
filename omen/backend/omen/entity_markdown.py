@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import NamedTuple
 
 import yaml
@@ -9,6 +10,8 @@ from omen.models import (
     NPCDetail,
     NPCVoiceConfig,
     NPCWrite,
+    PCDetail,
+    PCWrite,
     PlotThreadDetail,
     PlotThreadWrite,
     SessionDetail,
@@ -29,6 +32,14 @@ NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only no
 PLOT_THREAD_KNOWN_SECTIONS = frozenset(
     {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
+PC_KNOWN_SECTIONS = frozenset({"inventory", "notes", "dm-only notes"})
+
+
+def safe_markdown_path(directory: Path, slug: str) -> Path:
+    """Resolve ``directory / f"{slug}.md"`` while rejecting path traversal."""
+    if not slug or "/" in slug or "\\" in slug or ".." in slug:
+        raise ValueError(f"Invalid entity slug '{slug}'.")
+    return directory / f"{slug}.md"
 
 
 class ParsedBody(NamedTuple):
@@ -122,7 +133,7 @@ class RenderContext:
     heading_override: str | None = None
 
 
-def _render_markdown_document(
+def render_markdown_document(
     *,
     frontmatter_data: dict[str, object],
     heading: str,
@@ -130,7 +141,7 @@ def _render_markdown_document(
     extra_sections: list[tuple[str, str]] | None = None,
     preamble: str = "",
 ) -> str:
-    frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False).strip()
+    frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False, allow_unicode=True).strip()
     parts: list[str] = [f"# {heading}"]
     if preamble.strip():
         parts.append(preamble.strip())
@@ -145,6 +156,9 @@ def _render_markdown_document(
     return f"---\n{frontmatter}\n---\n\n{body}"
 
 
+_render_markdown_document = render_markdown_document
+
+
 def _parse_optional_int(value: object) -> int | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -155,7 +169,7 @@ def _parse_optional_int(value: object) -> int | None:
     return None
 
 
-def _parse_list_items(section: str) -> list[str]:
+def parse_list_items(section: str) -> list[str]:
     """Parse relationship entries, tolerating hand-edited bullet styles.
 
     Bullets (``-``, ``*``, ``+``), numbered items, plain lines, and indented
@@ -250,6 +264,24 @@ def render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> str
             "updated_at": ctx.updated_at,
         }
     )
+    if payload.disposition and payload.disposition.strip():
+        meta["disposition"] = payload.disposition.strip().lower()
+    else:
+        meta.pop("disposition", None)
+    if payload.resistance and payload.resistance.strip():
+        meta["resistance"] = payload.resistance.strip().lower()
+    else:
+        meta.pop("resistance", None)
+    if payload.social_stats:
+        meta["social_stats"] = {
+            k.strip(): int(v) for k, v in payload.social_stats.items() if k.strip()
+        }
+    else:
+        meta.pop("social_stats", None)
+    if payload.roleplay_posture and payload.roleplay_posture.strip():
+        meta["roleplay_posture"] = payload.roleplay_posture.strip()
+    else:
+        meta.pop("roleplay_posture", None)
     return _render_markdown_document(
         frontmatter_data=meta,
         heading=ctx.heading_override or payload.name.strip(),
@@ -280,15 +312,32 @@ def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         voice = NPCVoiceConfig()
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
+    raw_disposition = meta.get("disposition")
+    disposition = str(raw_disposition).strip().lower() if raw_disposition else None
+    raw_resistance = meta.get("resistance")
+    resistance = str(raw_resistance).strip().lower() if raw_resistance else None
+    raw_social_stats = meta.get("social_stats")
+    social_stats: dict[str, int] = {}
+    if isinstance(raw_social_stats, dict):
+        for k, v in raw_social_stats.items():
+            try:
+                social_stats[str(k).strip()] = int(v)
+            except (TypeError, ValueError):
+                continue
+    roleplay_posture = str(meta.get("roleplay_posture") or "").strip()
     return NPCDetail(
         slug=slug,
         name=name,
         role=role,
         visibility=visibility,
         voice=voice,
-        relationships=_parse_list_items(parsed.sections.get("relationships", "")),
+        disposition=disposition or None,
+        resistance=resistance or None,
+        relationships=parse_list_items(parsed.sections.get("relationships", "")),
         public_knowledge=parsed.sections.get("public knowledge", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        social_stats=social_stats,
+        roleplay_posture=roleplay_posture,
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
@@ -341,6 +390,95 @@ def parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail
         what_happened=parsed.sections.get("what happened", ""),
         active_tensions=parsed.sections.get("active tensions", ""),
         what_might_happen=parsed.sections.get("what might happen", ""),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
+
+
+# --- PC serialization ---
+
+
+def _parse_stat_dict(raw: object) -> dict[str, int | float | str | bool | None]:
+    if not isinstance(raw, dict):
+        return {}
+    result: dict[str, int | float | str | bool | None] = {}
+    for k, v in raw.items():
+        key = str(k).strip()
+        if not key:
+            continue
+        if isinstance(v, (int, float, str, bool)) or v is None:
+            result[key] = v
+        else:
+            result[key] = str(v)
+    return result
+
+
+def _parse_string_list(raw: object) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    return [str(item).strip() for item in raw if str(item).strip()]
+
+
+def render_pc_markdown(slug: str, payload: PCWrite, ctx: RenderContext) -> str:
+    cleaned_statuses = [s.strip() for s in payload.statuses if s.strip()]
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "name": payload.name.strip(),
+            "active": payload.active,
+            "level": payload.level,
+            "hp_current": payload.hp_current,
+            "hp_max": payload.hp_max,
+            "stats": dict(payload.stats),
+            "resources": dict(payload.resources),
+            "statuses": cleaned_statuses,
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return _render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.name.strip(),
+        sections=[
+            ("Inventory", payload.inventory),
+            ("Notes", payload.notes),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
+        ],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_pc_markdown(raw: str, fallback_slug: str) -> PCDetail:
+    meta, body = split_frontmatter(raw)
+    parsed = parse_known_h2_sections(body, PC_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    name = str(meta.get("name") or slug)
+    raw_active = meta.get("active")
+    active = raw_active if isinstance(raw_active, bool) else True
+    level = _parse_optional_int(meta.get("level"))
+    hp_current = _parse_optional_int(meta.get("hp_current"))
+    hp_max = _parse_optional_int(meta.get("hp_max"))
+    stats = _parse_stat_dict(meta.get("stats"))
+    resources = _parse_stat_dict(meta.get("resources"))
+    statuses = _parse_string_list(meta.get("statuses"))
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return PCDetail(
+        slug=slug,
+        name=name,
+        active=active,
+        level=level,
+        hp_current=hp_current,
+        hp_max=hp_max,
+        stats=stats,
+        resources=resources,
+        statuses=statuses,
+        inventory=parsed.sections.get("inventory", ""),
+        notes=parsed.sections.get("notes", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,

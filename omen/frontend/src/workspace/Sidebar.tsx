@@ -4,7 +4,11 @@ import {
   FileText,
   GitBranch,
   Settings,
+  Shield,
+  Skull,
   SlidersHorizontal,
+  Sparkles,
+  Swords,
   Users,
 } from "lucide-react";
 import { useTerms } from "../terminology";
@@ -77,8 +81,12 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
   const navItems: NavItem[] = [
     { id: "overview", label: "Overview", icon: FileText },
     { id: "sessions", label: terms.sessions, icon: Calendar, count: ws.sessions.length },
+    { id: "pcs", label: terms.pcs, icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
+    { id: "bestiary", label: terms.bestiary, icon: Skull },
+    { id: "encounters", label: terms.encounters, icon: Swords },
     {
       id: "profile",
       label: `System Profile & ${terms.rulebooks}`,

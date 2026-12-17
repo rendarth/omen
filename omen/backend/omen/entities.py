@@ -7,14 +7,17 @@ from typing import Generic, TypeVar
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
 from omen.entity_markdown import (
     NPC_KNOWN_SECTIONS,
+    PC_KNOWN_SECTIONS,
     PLOT_THREAD_KNOWN_SECTIONS,
     SESSION_KNOWN_SECTIONS,
     RenderContext,
     parse_known_h2_sections,
     parse_npc_markdown,
+    parse_pc_markdown,
     parse_plot_thread_markdown,
     parse_session_markdown,
     render_npc_markdown,
+    render_pc_markdown,
     render_plot_thread_markdown,
     render_session_markdown,
 )
@@ -22,6 +25,9 @@ from omen.models import (
     NPCDetail,
     NPCSummary,
     NPCWrite,
+    PCDetail,
+    PCSummary,
+    PCWrite,
     PlotThreadDetail,
     PlotThreadSummary,
     PlotThreadWrite,
@@ -86,6 +92,8 @@ _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
         role=d.role,
         visibility=d.visibility,
         voice=d.voice,
+        disposition=d.disposition,
+        resistance=d.resistance,
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),
@@ -107,6 +115,26 @@ _PLOT_THREAD_SPEC: _EntitySpec[PlotThreadWrite, PlotThreadSummary, PlotThreadDet
         updated_at=d.updated_at,
     ),
     render=render_plot_thread_markdown,
+)
+
+_PC_SPEC: _EntitySpec[PCWrite, PCSummary, PCDetail] = _EntitySpec(
+    subdir="pcs",
+    label="PC",
+    known_headings=PC_KNOWN_SECTIONS,
+    get_heading=lambda p: p.name,
+    parse=parse_pc_markdown,
+    to_summary=lambda d: PCSummary(
+        slug=d.slug,
+        name=d.name,
+        active=d.active,
+        level=d.level,
+        hp_current=d.hp_current,
+        hp_max=d.hp_max,
+        statuses=d.statuses,
+        created_at=d.created_at,
+        updated_at=d.updated_at,
+    ),
+    render=render_pc_markdown,
 )
 
 
@@ -241,6 +269,24 @@ class EntityStore:
     def delete_session(self, campaign_slug: str, session_slug: str) -> None:
         self._delete(campaign_slug, _SESSION_SPEC, session_slug)
 
+    def append_session_play_log(
+        self, campaign_slug: str, session_slug: str, entry: str
+    ) -> SessionDetail:
+        """Append a line to a Session's Play Log section, preserving frontmatter and extra sections."""
+        session = self.get_session(campaign_slug, session_slug)
+        existing_log = session.play_log.rstrip()
+        updated_log = f"{existing_log}\n{entry}" if existing_log else entry
+        payload = SessionWrite(
+            title=session.title,
+            session_number=session.session_number,
+            visibility=session.visibility,
+            prep=session.prep,
+            play_log=updated_log,
+            recap=session.recap,
+            dm_only_notes=session.dm_only_notes,
+        )
+        return self.update_session(campaign_slug, session_slug, payload)
+
     def list_npcs(self, campaign_slug: str) -> list[NPCSummary]:
         return self._list(campaign_slug, _NPC_SPEC)
 
@@ -273,6 +319,24 @@ class EntityStore:
     def delete_plot_thread(self, campaign_slug: str, thread_slug: str) -> None:
         self._delete(campaign_slug, _PLOT_THREAD_SPEC, thread_slug)
 
+    def list_pcs(self, campaign_slug: str, *, active_only: bool = False) -> list[PCSummary]:
+        pcs = self._list(campaign_slug, _PC_SPEC)
+        if active_only:
+            return [pc for pc in pcs if pc.active]
+        return pcs
+
+    def create_pc(self, campaign_slug: str, payload: PCWrite) -> PCDetail:
+        return self._create(campaign_slug, _PC_SPEC, payload)
+
+    def get_pc(self, campaign_slug: str, pc_slug: str) -> PCDetail:
+        return self._get(campaign_slug, _PC_SPEC, pc_slug)
+
+    def update_pc(self, campaign_slug: str, pc_slug: str, payload: PCWrite) -> PCDetail:
+        return self._update(campaign_slug, _PC_SPEC, pc_slug, payload)
+
+    def delete_pc(self, campaign_slug: str, pc_slug: str) -> None:
+        self._delete(campaign_slug, _PC_SPEC, pc_slug)
+
     # --- Full-detail reads (one pass, no per-item re-read) ---
 
     def list_session_details(self, campaign_slug: str) -> list[SessionDetail]:
@@ -283,3 +347,9 @@ class EntityStore:
 
     def list_plot_thread_details(self, campaign_slug: str) -> list[PlotThreadDetail]:
         return self._list_details(campaign_slug, _PLOT_THREAD_SPEC)
+
+    def list_pc_details(self, campaign_slug: str, *, active_only: bool = False) -> list[PCDetail]:
+        pcs = self._list_details(campaign_slug, _PC_SPEC)
+        if active_only:
+            return [pc for pc in pcs if pc.active]
+        return pcs

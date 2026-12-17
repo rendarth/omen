@@ -151,3 +151,96 @@ def test_switch_system_profile_returns_404_for_unknown_campaign_or_profile(
         json={"system_profile": "unknown-ruleset", "confirmed": True},
     )
     assert unknown_profile.status_code == 404
+
+
+def test_builtin_system_profiles_expose_mechanical_extensions(
+    client: TestClient,
+) -> None:
+    response = client.get("/api/system-profiles")
+    assert response.status_code == 200
+    by_id = {p["id"]: p for p in response.json()}
+
+    for profile_id in ("generic", "dnd5e", "mork-borg", "cy-borg"):
+        profile = by_id[profile_id]
+        assert isinstance(profile["stat_schema"], list)
+        assert len(profile["stat_schema"]) > 0
+        assert isinstance(profile["roll_tables"], list)
+        assert len(profile["roll_tables"]) > 0
+        assert isinstance(profile["social_difficulty"], list)
+        assert len(profile["social_difficulty"]) > 0
+        assert profile["encounter_balance"] is not None
+        assert set(profile["encounter_balance"]["tiers"].keys()) >= {
+            "easy",
+            "medium",
+            "hard",
+            "deadly",
+        }
+        assert isinstance(profile["starter_bestiary"], list)
+        assert len(profile["starter_bestiary"]) > 0
+
+    dnd5e = by_id["dnd5e"]
+    dnd5e_keys = {field["key"] for field in dnd5e["stat_schema"]}
+    assert {"str", "dex", "con", "int", "wis", "cha", "hp_max", "ac"} <= dnd5e_keys
+    assert any(entry["id"] == "goblin" for entry in dnd5e["starter_bestiary"])
+
+    mork_borg = by_id["mork-borg"]
+    mb_keys = {field["key"] for field in mork_borg["stat_schema"]}
+    assert {"agility", "presence", "strength", "toughness", "hp_max"} <= mb_keys
+
+    cy_borg = by_id["cy-borg"]
+    cb_keys = {field["key"] for field in cy_borg["stat_schema"]}
+    assert {"agility", "knowledge", "presence", "strength", "toughness", "hp_max"} <= cb_keys
+
+
+def test_switch_system_profile_preserves_and_reads_entities_with_other_schema_fields(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    client.post("/api/campaigns", json={"name": "Cross System", "description": "Test."})
+    client.patch(
+        "/api/campaigns/cross-system/system-profile",
+        json={"system_profile": "dnd5e", "confirmed": True},
+    )
+
+    # Create an NPC and add D&D 5e-specific frontmatter fields
+    create_resp = client.post(
+        "/api/campaigns/cross-system/npcs",
+        json={
+            "name": "Ser Aldric",
+            "role": "Knight",
+            "markdown": "# Ser Aldric\nSworn to the crown.\n",
+        },
+    )
+    assert create_resp.status_code == 201
+    npc_slug = create_resp.json()["slug"]
+    npc_file = workspace_dir / "cross-system" / "npcs" / f"{npc_slug}.md"
+    original_text = npc_file.read_text(encoding="utf-8")
+    # Inject D&D 5e schema fields into frontmatter
+    patched_text = original_text.replace(
+        "role: Knight\n",
+        "role: Knight\nstr: 18\nac: 17\n",
+        1,
+    )
+    npc_file.write_text(patched_text, encoding="utf-8")
+
+    # Switch to Mörk Borg (different stat_schema)
+    switch_resp = client.patch(
+        "/api/campaigns/cross-system/system-profile",
+        json={"system_profile": "mork-borg", "confirmed": True},
+    )
+    assert switch_resp.status_code == 200
+
+    # NPC remains readable and editable without crashing
+    get_resp = client.get(f"/api/campaigns/cross-system/npcs/{npc_slug}")
+    assert get_resp.status_code == 200
+    assert get_resp.json()["name"] == "Ser Aldric"
+
+    put_resp = client.put(
+        f"/api/campaigns/cross-system/npcs/{npc_slug}",
+        json={
+            "name": "Ser Aldric",
+            "role": "Fallen Knight",
+            "markdown": "# Ser Aldric\nNow wandering the Dying Lands.\n",
+        },
+    )
+    assert put_resp.status_code == 200
+    assert put_resp.json()["role"] == "Fallen Knight"

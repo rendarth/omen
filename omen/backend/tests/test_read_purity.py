@@ -13,6 +13,7 @@ PARAMS = {
     "session_slug": "missing",
     "npc_slug": "missing",
     "thread_slug": "missing",
+    "entry_slug": "missing",
 }
 
 

@@ -7,6 +7,11 @@ export type CanonicalTermKey =
   | "sessions"
   | "npc"
   | "npcs"
+  | "pc"
+  | "pcs"
+  | "bestiary"
+  | "encounter"
+  | "encounters"
   | "plot_thread"
   | "plot_threads"
   | "rulebooks";
@@ -18,6 +23,11 @@ const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
   sessions: "Sessions",
   npc: "NPC",
   npcs: "NPCs",
+  pc: "PC",
+  pcs: "PCs",
+  bestiary: "Bestiary",
+  encounter: "Encounter",
+  encounters: "Encounters",
   plot_thread: "Plot Thread",
   plot_threads: "Plot Threads",
   rulebooks: "Rulebooks",
@@ -26,6 +36,8 @@ const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
 const SINGULAR_TO_PLURAL: Partial<Record<CanonicalTermKey, CanonicalTermKey>> = {
   session: "sessions",
   npc: "npcs",
+  pc: "pcs",
+  encounter: "encounters",
   plot_thread: "plot_threads",
 };
 
