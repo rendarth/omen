@@ -17,6 +17,8 @@ from omen.models import (
     OllamaModel,
     OllamaPullRequest,
     OllamaTierAssignment,
+    TTSConfigResponse,
+    TTSConfigUpdate,
 )
 from omen.ollama import (
     OllamaError,
@@ -27,6 +29,7 @@ from omen.ollama import (
     list_models,
     pull_model_stream,
 )
+from omen.tts import TTSConfigStore
 
 _KNOWN_PROVIDERS: frozenset[str] = frozenset(PROVIDERS)
 
@@ -39,6 +42,7 @@ def _sse_pull(model: str, stream: Iterator[dict[str, object]]) -> Iterator[str]:
 def build_settings_router(
     credentials: CredentialsStore,
     llm_config: LLMConfigStore,
+    tts_config: TTSConfigStore,
 ) -> APIRouter:
     """Build router for API credential and Ollama management endpoints."""
     router = APIRouter()
@@ -172,5 +176,20 @@ def build_settings_router(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    @router.get("/api/tts/config", response_model=TTSConfigResponse)
+    def get_tts_config() -> TTSConfigResponse:
+        """Return effective TTS runtime settings (GUI-saved over env fallback)."""
+        return tts_config.get()
+
+    @router.put("/api/tts/config", response_model=TTSConfigResponse)
+    def update_tts_config(payload: TTSConfigUpdate) -> TTSConfigResponse:
+        """Persist or clear GUI-configured TTS runtime settings."""
+        return tts_config.update(payload)
+
+    @router.delete("/api/tts/config", response_model=TTSConfigResponse)
+    def clear_tts_config() -> TTSConfigResponse:
+        """Clear all GUI-configured TTS settings and revert to env/unset defaults."""
+        return tts_config.clear()
 
     return router
