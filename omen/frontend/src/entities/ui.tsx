@@ -70,21 +70,6 @@ export function SpoilerGateCallout({
   );
 }
 
-export function DMOnlyBlock({ content }: { content: string }) {
-  const terms = useTerms();
-  return (
-    <SpoilerGateCallout headerText={`Hidden from AI ${terms.npcs} by Spoiler Gate`}>
-      {content.trim() ? (
-        <MarkdownProse content={content} />
-      ) : (
-        <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
-          No restricted DM-only notes.
-        </p>
-      )}
-    </SpoilerGateCallout>
-  );
-}
-
 export function DMOnlyCard({
   notes,
   children,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { getLlmConfig, updateLlmConfig } from "./api";
+import { useCallback, useState } from "react";
+import { updateLlmConfig } from "./api";
 import type { LLMConfigResponse, LLMMode, LLMTaskTier } from "./api";
 import { SettingsActionButtons } from "./SettingsActionButtons";
 
@@ -22,10 +22,10 @@ const LLM_TIERS: Array<{ id: LLMTaskTier; label: string; description: string }> 
 ];
 
 interface LLMSettingsSectionProps {
-  sharedConfig?: LLMConfigResponse | null;
-  sharedLoading?: boolean;
-  sharedLoadError?: string | null;
-  onConfigUpdated?: (config: LLMConfigResponse) => void;
+  sharedConfig: LLMConfigResponse | null;
+  sharedLoading: boolean;
+  sharedLoadError: string | null;
+  onConfigUpdated: (config: LLMConfigResponse) => void;
 }
 
 export function LLMSettingsSection({
@@ -33,19 +33,17 @@ export function LLMSettingsSection({
   sharedLoading,
   sharedLoadError,
   onConfigUpdated,
-}: LLMSettingsSectionProps = {}) {
-  const isShared = sharedConfig !== undefined || sharedLoading !== undefined;
-  const [config, setConfig] = useState<LLMConfigResponse | null>(
-    sharedConfig ?? null
+}: LLMSettingsSectionProps) {
+  const [config, setConfig] = useState<LLMConfigResponse | null>(sharedConfig);
+  const [mode, setMode] = useState<LLMMode>(
+    sharedConfig?.mode === "local" ? "local" : "cloud"
   );
-  const [mode, setMode] = useState<LLMMode>("cloud");
   const [overrides, setOverrides] = useState<Record<LLMTaskTier, string>>({
-    npc_dialogue: "",
-    synthesis: "",
-    embeddings: "",
+    npc_dialogue: sharedConfig?.global_overrides.npc_dialogue ?? "",
+    synthesis: sharedConfig?.global_overrides.synthesis ?? "",
+    embeddings: sharedConfig?.global_overrides.embeddings ?? "",
   });
-  const [localLoading, setLocalLoading] = useState(!isShared);
-  const loading = isShared ? Boolean(sharedLoading) : localLoading;
+  const loading = sharedLoading;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -60,35 +58,9 @@ export function LLMSettingsSection({
     });
   }, []);
 
-  if (isShared && sharedConfig && sharedConfig !== config) {
+  if (sharedConfig && sharedConfig !== config) {
     applyConfig(sharedConfig);
   }
-
-  useEffect(() => {
-    if (isShared) {
-      return;
-    }
-    let cancelled = false;
-    getLlmConfig()
-      .then((data) => {
-        if (!cancelled) {
-          applyConfig(data);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load LLM settings."
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLocalLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isShared, applyConfig]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -104,7 +76,7 @@ export function LLMSettingsSection({
         },
       });
       applyConfig(updated);
-      onConfigUpdated?.(updated);
+      onConfigUpdated(updated);
       setSavedMessage("LLM settings saved.");
     } catch (err) {
       setError(
@@ -125,7 +97,7 @@ export function LLMSettingsSection({
         global_overrides: null,
       });
       applyConfig(updated);
-      onConfigUpdated?.(updated);
+      onConfigUpdated(updated);
       setSavedMessage("LLM settings reset to fallback.");
     } catch (err) {
       setError(
@@ -136,7 +108,7 @@ export function LLMSettingsSection({
     }
   }, [applyConfig, onConfigUpdated]);
 
-  const displayError = error ?? (isShared ? (sharedLoadError ?? null) : null);
+  const displayError = error ?? sharedLoadError;
 
   return (
     <section aria-labelledby="settings-llm-models-heading" className="space-y-4">

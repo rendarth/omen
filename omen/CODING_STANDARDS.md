@@ -30,6 +30,7 @@ Every item is a **blocking** finding unless marked otherwise.
 ### Frontend
 - UI follows `docs/ui-design-system.md`. Interactive widgets use the correct complete ARIA pattern or native elements; partial patterns (tabs without tabpanel/keyboard) are findings.
 - State that resets on a key change uses a `key` prop or derived state, not an effect. The existing `eslint-disable` sites are debt: touching one means removing it.
+- Mechanical checks in `scripts/check_standards.py` enforce that every `var(--...)` CSS token is declared in `frontend/src/index.css` and that `frontend/src/` uses `OMEN_`-prefixed env-var names (`OMEN_OLLAMA_BASE_URL`, `OMEN_LOCAL_TTS_URL`, `OMEN_PIPER_MODEL`).
 
 ### Terminology
 - User-facing labels come from the active System Profile terminology (`resolveTerm`, see `GLOSSARY.md`). The check catches glossary words in literals; the reviewer catches labels that should be glossary terms but are not yet.

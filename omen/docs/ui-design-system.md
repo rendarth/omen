@@ -8,7 +8,7 @@ Omen is a local-first **DM** companion built on Markdown files (see [ADR-0001](.
 
 - **Typography-first hierarchy**: Use real display/serif headings, legible body copy, and purposeful monospace for metadata, slugs, and raw Markdown.
 - **Tactile surface hierarchy**: Separate canvas, surface, and elevated layers through tonal contrast, hairline rules, and subtle texture—not floating card grids.
-- **Restrained chrome**: Keep navigation quiet and content prominent. Generous whitespace and deliberate reading measure (`max-w-3xl` for prose).
+- **Restrained chrome**: Keep navigation quiet and content prominent. Generous whitespace on a fluid full-width workspace canvas (no narrow `max-w-3xl` cap) so multi-column reading and side-by-side DM notes breathe naturally.
 - **Dark-mode-first**: Default to dark polarity for dimly lit table/DM-screen use, while allowing individual **System Profiles** to declare either dark or light base polarity.
 
 ## 2. Explicit Anti-AI-Slop Rules
@@ -96,5 +96,5 @@ Because the **Spoiler Gate** (see [ADR-0002](./adr/0002-backend-enforced-spoiler
 - **Component primitives**: Keep the frontend free of opinionated UI kits. Build small, bespoke accessible components on **Tailwind CSS v4 + semantic CSS tokens**, pulling in unstyled headless primitives (e.g., Radix) only where accessibility warrants it (dialogs, Campaign switcher popover).
 - **Primary layout (Ledger & Margin)**:
   - Left two-level sidebar (`240px`): Campaign switcher popover at the top + active Campaign section navigation below.
-  - Main editorial reading/editing sheet (`max-w-3xl`) with masthead, `Prose | Source` segmented toggle, and inline **Spoiler Gate** callouts.
+  - Fluid full-width main workspace (no `max-w-3xl` cap) with masthead, `Prose | Source` segmented toggle, and a side-by-side ~60/40 **Player Card** + sticky **`DMOnlyCard`** split on desktop (`lg+`) so player-safe content and restricted DM notes/synthesis stay visible together.
   - Quiet right margin rail (`256px`, `xl+`) for active **System Profile** switching and quick-reference ledger (active Plot Threads, key NPCs).

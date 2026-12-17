@@ -12,6 +12,8 @@
 - route layer:  `backend/omen/main.py` may not import `omen.npc_context`, `litellm`, or `httpx`.
 - hex colors:   no hard-coded `#RGB`/`#RRGGBB` hex colors in `frontend/src/**/*.tsx`;
                 use design-system CSS tokens (`docs/ui-design-system.md`). Opt out with `// color-ok: <reason>`.
+- css tokens:   every `var(--...)` in `frontend/src/**/*.{ts,tsx,css}` must be declared in `frontend/src/index.css`.
+- env vars:     `frontend/src/` must not mention unprefixed `OLLAMA_BASE_URL`, `LOCAL_TTS_URL`, or `PIPER_MODEL` (must be `OMEN_`-prefixed).
 - file length:  no non-test source file may exceed MAX_LINES.
 """
 
@@ -35,6 +37,9 @@ EFFECT_DISABLE_RE = re.compile(r"eslint-disable.*react-hooks/set-state-in-effect
 STRING_RE = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`")
 JSX_TEXT_RE = re.compile(r">([^<>{}\n]+)<|>([^<>{}\n]+)$|^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*)$")
 HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b")
+CSS_TOKEN_DECL_RE = re.compile(r"(--[a-z0-9-]+)\s*:")
+CSS_TOKEN_REF_RE = re.compile(r"var\(\s*(--[a-z0-9-]+)\b")
+UNPREFIXED_ENV_RE = re.compile(r"(?<!OMEN_)\b(OLLAMA_BASE_URL|LOCAL_TTS_URL|PIPER_MODEL)\b")
 
 RE_CALLS = frozenset(
     {
@@ -367,6 +372,36 @@ def check_compose(errors: list[str]) -> None:
                     )
 
 
+def check_css_tokens(errors: list[str]) -> None:
+    index_css = ROOT / "frontend" / "src" / "index.css"
+    if not index_css.exists():
+        return
+    declared = set(CSS_TOKEN_DECL_RE.findall(index_css.read_text()))
+    src = ROOT / "frontend" / "src"
+    for path in sorted(src.rglob("*")):
+        if not path.is_file() or path.suffix not in {".ts", ".tsx", ".css"}:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            for token in CSS_TOKEN_REF_RE.findall(line):
+                if token not in declared:
+                    errors.append(
+                        f"{rel}:{n}: undefined CSS token `var({token})`;"
+                        " declare it in frontend/src/index.css"
+                    )
+
+
+def check_unprefixed_env_vars(errors: list[str]) -> None:
+    src = ROOT / "frontend" / "src"
+    for path in sorted(src.rglob("*")):
+        if not path.is_file() or path.suffix not in {".ts", ".tsx", ".css"}:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            for var in UNPREFIXED_ENV_RE.findall(line):
+                errors.append(f"{rel}:{n}: unprefixed env var `{var}`; use `OMEN_{var}`")
+
+
 def main() -> int:
     errors: list[str] = []
     check_noqa(errors)
@@ -376,6 +411,8 @@ def main() -> int:
     check_spoiler_gate_regexes(errors)
     check_route_imports(errors)
     check_hardcoded_hex_colors(errors)
+    check_css_tokens(errors)
+    check_unprefixed_env_vars(errors)
     check_lucide_stroke_width(errors)
     check_compose(errors)
     check_file_length(errors)
