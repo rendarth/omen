@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from fakes import FakeLLMProvider
 from fastapi.testclient import TestClient
 
@@ -263,3 +264,142 @@ def test_session_and_plot_thread_synthesis(tmp_path: Path) -> None:
     assert thread_res.status_code == 200
     assert thread_res.json()["content"] == "Synthesized notes."
     assert len(fake_llm.calls) == 2
+
+
+def test_llm_mode_gui_over_env_precedence_and_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_LLM_MODE", "local")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    # Env var acts as initial fallback when unset in GUI
+    assert client.get("/api/llm/config").json()["mode"] == "local"
+    assert client.get("/api/llm/config/effective").json()["mode"] == "local"
+
+    # Updating an unrelated field must not pin the env fallback into GUI storage
+    res = client.put(
+        "/api/llm/config", json={"global_overrides": {"npc_dialogue": "openai/gpt-4o"}}
+    )
+    assert res.status_code == 200
+    monkeypatch.setenv("OMEN_LLM_MODE", "cloud")
+    assert client.get("/api/llm/config").json()["mode"] == "cloud"
+
+    # GUI-saved mode takes precedence over env var
+    monkeypatch.setenv("OMEN_LLM_MODE", "local")
+    res = client.put("/api/llm/config", json={"mode": "cloud"})
+    assert res.status_code == 200
+    assert res.json()["mode"] == "cloud"
+    assert client.get("/api/llm/config/effective").json()["mode"] == "cloud"
+
+    # Clearing GUI-saved mode falls back to env var
+    cleared = client.put("/api/llm/config", json={"mode": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["mode"] == "local"
+    assert client.get("/api/llm/config/effective").json()["mode"] == "local"
+
+    # When env var is also unset, falls back to default "cloud"
+    monkeypatch.delenv("OMEN_LLM_MODE", raising=False)
+    assert client.get("/api/llm/config").json()["mode"] == "cloud"
+
+
+def test_tier_default_models_gui_over_env_precedence_and_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_DEFAULT_NPC_DIALOGUE_MODEL", "openai/gpt-4o-mini")
+    monkeypatch.setenv("OMEN_DEFAULT_SYNTHESIS_MODEL", "openai/gpt-4o")
+    monkeypatch.setenv("OMEN_DEFAULT_EMBEDDINGS_MODEL", "openai/text-embedding-3-large")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    # Env vars act as fallback when GUI overrides are unset
+    eff = client.get("/api/llm/config/effective").json()
+    assert eff["npc_dialogue"] == "openai/gpt-4o-mini"
+    assert eff["synthesis"] == "openai/gpt-4o"
+    assert eff["embeddings"] == "openai/text-embedding-3-large"
+
+    # GUI-saved per-tier defaults take precedence over env vars
+    res = client.put(
+        "/api/llm/config",
+        json={
+            "global_overrides": {
+                "npc_dialogue": "gemini/gemini-2.5-pro",
+                "synthesis": "anthropic/claude-opus-4-20250514",
+                "embeddings": "ollama/mxbai-embed-large",
+            }
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["global_overrides"] == {
+        "npc_dialogue": "gemini/gemini-2.5-pro",
+        "synthesis": "anthropic/claude-opus-4-20250514",
+        "embeddings": "ollama/mxbai-embed-large",
+    }
+    eff = client.get("/api/llm/config/effective").json()
+    assert eff["npc_dialogue"] == "gemini/gemini-2.5-pro"
+    assert eff["synthesis"] == "anthropic/claude-opus-4-20250514"
+    assert eff["embeddings"] == "ollama/mxbai-embed-large"
+
+    # Clearing a single tier with blank string falls back to env var for that tier
+    res = client.put(
+        "/api/llm/config",
+        json={
+            "global_overrides": {
+                "npc_dialogue": "   ",
+                "synthesis": "anthropic/claude-opus-4-20250514",
+            }
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["global_overrides"] == {"synthesis": "anthropic/claude-opus-4-20250514"}
+    eff = client.get("/api/llm/config/effective").json()
+    assert eff["npc_dialogue"] == "openai/gpt-4o-mini"
+    assert eff["synthesis"] == "anthropic/claude-opus-4-20250514"
+    assert eff["embeddings"] == "openai/text-embedding-3-large"
+
+    # Clearing all global_overrides with null falls back to env vars, then presets when env unset
+    res = client.put("/api/llm/config", json={"global_overrides": None})
+    assert res.status_code == 200
+    assert res.json()["global_overrides"] == {}
+    assert client.get("/api/llm/config/effective").json()["synthesis"] == "openai/gpt-4o"
+
+    monkeypatch.delenv("OMEN_DEFAULT_SYNTHESIS_MODEL", raising=False)
+    assert "claude-sonnet-4" in client.get("/api/llm/config/effective").json()["synthesis"]
+
+
+def test_ollama_base_url_gui_over_env_precedence_and_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://env-ollama:11434/")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    # Env var acts as fallback when unset in GUI (trailing slash stripped)
+    assert client.get("/api/llm/config").json()["ollama_base_url"] == "http://env-ollama:11434"
+
+    # Invalid URL is rejected with 422
+    for bad_url in ("not-a-url", "file:///etc/passwd", "ftp://ollama:11434"):
+        assert client.put("/api/llm/config", json={"ollama_base_url": bad_url}).status_code == 422
+
+    # GUI-saved ollama_base_url takes precedence over env var
+    res = client.put(
+        "/api/llm/config",
+        json={"mode": "local", "ollama_base_url": "http://gui-ollama:11434/"},
+    )
+    assert res.status_code == 200
+    assert res.json()["ollama_base_url"] == "http://gui-ollama:11434"
+    eff = client.get("/api/llm/config/effective").json()
+    assert eff["api_base"] == "http://gui-ollama:11434"
+
+    # Clearing via null falls back to env var
+    cleared = client.put("/api/llm/config", json={"ollama_base_url": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["ollama_base_url"] == "http://env-ollama:11434"
+    assert client.get("/api/llm/config/effective").json()["api_base"] == "http://env-ollama:11434"
+
+    # Clearing via blank string also falls back; when env is unset, falls back to localhost default
+    client.put("/api/llm/config", json={"ollama_base_url": "https://remote-ollama.local:11434"})
+    assert (
+        client.put("/api/llm/config", json={"ollama_base_url": "   "}).json()["ollama_base_url"]
+        == "http://env-ollama:11434"
+    )
+    monkeypatch.delenv("OMEN_OLLAMA_BASE_URL", raising=False)
+    assert client.get("/api/llm/config").json()["ollama_base_url"] == "http://localhost:11434"
+    assert client.get("/api/llm/config/effective").json()["api_base"] == "http://localhost:11434"

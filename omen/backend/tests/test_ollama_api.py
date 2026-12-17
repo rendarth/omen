@@ -1,6 +1,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from omen.main import create_app
@@ -275,3 +276,61 @@ def test_pull_ollama_model_validation_and_502(tmp_path: Path) -> None:
     with patch("omen.ollama.urllib.request.urlopen", opener):
         res = client.post("/api/ollama/models/pull", json={"model": "rocinante-12b"})
     assert res.status_code == 502
+
+
+def test_ollama_routes_use_gui_base_url_over_env_and_fallback_on_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://env-ollama:11434")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    # Save GUI-configured Ollama base URL
+    assert (
+        client.put(
+            "/api/llm/config", json={"ollama_base_url": "http://gui-ollama:11434"}
+        ).status_code
+        == 200
+    )
+
+    opener = FakeURLOpener(
+        [
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/status
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/models
+            [{"status": "success"}],  # /api/ollama/models/pull
+            None,  # /api/ollama/models/{name}
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/tier/{tier}
+        ]
+    )
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        status_res = client.get("/api/ollama/status")
+        assert status_res.status_code == 200
+        assert status_res.json() == {"available": True, "base_url": "http://gui-ollama:11434"}
+
+        assert client.get("/api/ollama/models").status_code == 200
+        assert (
+            client.post("/api/ollama/models/pull", json={"model": "llama3.1:8b"}).status_code == 200
+        )
+        assert client.delete("/api/ollama/models/llama3.1:8b").status_code == 204
+        tier_res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "ollama/llama3.1:8b"},
+        )
+        assert tier_res.status_code == 200
+        assert tier_res.json()["api_base"] == "http://gui-ollama:11434"
+
+    assert [call[0] for call in opener.calls] == [
+        "http://gui-ollama:11434/api/tags",
+        "http://gui-ollama:11434/api/tags",
+        "http://gui-ollama:11434/api/pull",
+        "http://gui-ollama:11434/api/delete",
+        "http://gui-ollama:11434/api/tags",
+    ]
+
+    # Clear GUI-saved ollama_base_url -> falls back to env var
+    assert client.put("/api/llm/config", json={"ollama_base_url": None}).status_code == 200
+    fallback_opener = FakeURLOpener([{"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", fallback_opener):
+        status_res = client.get("/api/ollama/status")
+    assert status_res.status_code == 200
+    assert status_res.json() == {"available": True, "base_url": "http://env-ollama:11434"}
+    assert fallback_opener.calls[0][0] == "http://env-ollama:11434/api/tags"

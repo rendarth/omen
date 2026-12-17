@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, Copy, FilePlus2, Sparkles } from "lucide-react";
 import {
   SynthesisResponse,
   synthesizePlotThread,
@@ -11,16 +11,36 @@ interface SynthesisBoxProps {
   campaignSlug: string;
   entityType: "session" | "plot-thread";
   entitySlug: string;
+  onAppendToDmNotes?: (draft: string) => Promise<void> | void;
 }
 
 export function SynthesisBox({
   campaignSlug,
   entityType,
   entitySlug,
+  onAppendToDmNotes,
 }: SynthesisBoxProps) {
   const [loading, setLoading] = useState(false);
+  const [instructions, setInstructions] = useState("");
   const [result, setResult] = useState<SynthesisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [appending, setAppending] = useState(false);
+  const [appended, setAppended] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const appendTimerRef = useRef<number | null>(null);
+  const instructionsId = useId();
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      if (appendTimerRef.current !== null) {
+        window.clearTimeout(appendTimerRef.current);
+      }
+    };
+  }, []);
 
   // The parent remounts this component (via a `key` derived from the entity
   // identity) whenever the entity changes, which resets synthesis state.
@@ -29,15 +49,24 @@ export function SynthesisBox({
     if (loading) return;
     setLoading(true);
     setError(null);
+    setCopied(false);
+    setAppended(false);
+    const trimmedInstructions = instructions.trim();
     try {
       const response =
         entityType === "session"
           ? await synthesizeSession(
               campaignSlug,
               entitySlug,
-              target === "prep" ? "prep" : "recap"
+              target === "prep" ? "prep" : "recap",
+              trimmedInstructions
             )
-          : await synthesizePlotThread(campaignSlug, entitySlug, target);
+          : await synthesizePlotThread(
+              campaignSlug,
+              entitySlug,
+              target,
+              trimmedInstructions
+            );
       setResult(response);
     } catch (err) {
       setError(
@@ -48,9 +77,57 @@ export function SynthesisBox({
     }
   }
 
+  async function handleCopy() {
+    if (!result) return;
+    setError(null);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard is unavailable in this browser.");
+      }
+      await navigator.clipboard.writeText(result.content);
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to copy synthesis draft."
+      );
+    }
+  }
+
+  async function handleAppend() {
+    if (!result || !onAppendToDmNotes || appending) return;
+    setAppending(true);
+    setError(null);
+    try {
+      await onAppendToDmNotes(result.content);
+      setAppended(true);
+      if (appendTimerRef.current !== null) {
+        window.clearTimeout(appendTimerRef.current);
+      }
+      appendTimerRef.current = window.setTimeout(() => {
+        setAppended(false);
+        appendTimerRef.current = null;
+      }, 2500);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to append draft to DM Notes."
+      );
+    } finally {
+      setAppending(false);
+    }
+  }
+
   return (
     <div
-      className="mt-6 border-t pt-5"
+      className="border-t pt-4"
       style={{ borderColor: "var(--border-subtle)" }}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -63,45 +140,44 @@ export function SynthesisBox({
         >
           DM Synthesis
         </h4>
-        <div className="flex flex-wrap gap-2">
-          {entityType === "session" ? (
-            <>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void runSynthesis("prep")}
-                className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
-                style={{
-                  borderColor: "var(--border-strong)",
-                  backgroundColor: "var(--bg-elevated)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-                {loading ? "Synthesizing..." : "Synthesize Prep"}
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void runSynthesis("recap")}
-                className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
-                style={{
-                  borderColor: "var(--border-strong)",
-                  backgroundColor: "var(--bg-elevated)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-                {loading ? "Synthesizing..." : "Synthesize Recap"}
-              </button>
-            </>
-          ) : (
+      </div>
+
+      <div className="mb-3 space-y-1.5">
+        <label
+          htmlFor={instructionsId}
+          className="block text-xs font-medium"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          Steering instructions (optional)
+        </label>
+        <textarea
+          id={instructionsId}
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          disabled={loading}
+          rows={2}
+          placeholder={
+            entityType === "session"
+              ? "e.g., Focus on faction fallout, keep pacing tight..."
+              : "e.g., Escalate tension with the rival guild, add a twist..."
+          }
+          className="w-full resize-y border px-2.5 py-1.5 text-xs disabled:opacity-50"
+          style={{
+            backgroundColor: "var(--bg-elevated)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-primary)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        />
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        {entityType === "session" ? (
+          <>
             <button
               type="button"
               disabled={loading}
-              onClick={() => void runSynthesis("what_might_happen")}
+              onClick={() => void runSynthesis("prep")}
               className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
               style={{
                 borderColor: "var(--border-strong)",
@@ -111,10 +187,41 @@ export function SynthesisBox({
               }}
             >
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-              {loading ? "Synthesizing..." : "Synthesize Next Developments"}
+              {loading ? "Synthesizing..." : "Synthesize Prep"}
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void runSynthesis("recap")}
+              className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
+              style={{
+                borderColor: "var(--border-strong)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--text-primary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
+              {loading ? "Synthesizing..." : "Synthesize Recap"}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void runSynthesis("what_might_happen")}
+            className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
+            style={{
+              borderColor: "var(--border-strong)",
+              backgroundColor: "var(--bg-elevated)",
+              color: "var(--text-primary)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
+            {loading ? "Synthesizing..." : "Synthesize Next Developments"}
+          </button>
+        )}
       </div>
 
       {error && (
@@ -133,11 +240,56 @@ export function SynthesisBox({
           }}
         >
           <div
-            className="mb-2 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider"
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider"
             style={{ color: "var(--text-muted)" }}
           >
             <span>Draft: {result.target}</span>
-            <span>{result.model}</span>
+            <div className="flex items-center gap-2">
+              <span>{result.model}</span>
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="inline-flex items-center gap-1 border px-2 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal"
+                style={{
+                  borderColor: "var(--border-strong)",
+                  backgroundColor: "var(--bg-elevated)",
+                  color: "var(--text-primary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                {copied ? (
+                  <Check className="h-3 w-3" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="h-3 w-3" strokeWidth={1.5} />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </button>
+              {onAppendToDmNotes && (
+                <button
+                  type="button"
+                  disabled={appending}
+                  onClick={() => void handleAppend()}
+                  className="inline-flex items-center gap-1 border px-2 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border-strong)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {appended ? (
+                    <Check className="h-3 w-3" strokeWidth={1.5} />
+                  ) : (
+                    <FilePlus2 className="h-3 w-3" strokeWidth={1.5} />
+                  )}
+                  {appending
+                    ? "Appending..."
+                    : appended
+                      ? "Appended"
+                      : "Append to DM Notes"}
+                </button>
+              )}
+            </div>
           </div>
           <MarkdownProse content={result.content} />
         </div>

@@ -12,6 +12,7 @@ dependencies = [
     "sqlite-vec>=0.1.6",
     "python-multipart>=0.0.12",
     "litellm>=1.60.0",
+    "cryptography>=51.0.1",
 ]
 
 [project.optional-dependencies]

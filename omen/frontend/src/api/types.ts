@@ -224,10 +224,37 @@ export interface LLMTaskPreset {
   alternatives: string[];
 }
 
+export type LLMMode = "cloud" | "local";
+
+export type LLMTaskTier = "npc_dialogue" | "synthesis" | "embeddings";
+
 export interface LLMConfigResponse {
   mode: string;
   api_base: string | null;
+  ollama_base_url?: string;
   presets: Record<string, LLMTaskPreset>;
   global_overrides: Record<string, string>;
   profile_overrides: Record<string, Record<string, string>>;
+}
+
+export interface LLMConfigUpdate {
+  mode?: LLMMode | null;
+  api_base?: string | null;
+  ollama_base_url?: string | null;
+  global_overrides?: Partial<Record<LLMTaskTier, string>> | null;
+  profile_overrides?: Record<string, Partial<Record<LLMTaskTier, string>>> | null;
+}
+
+export type TTSSettingSource = "gui" | "env" | "unset";
+
+export interface TTSConfigResponse {
+  local_tts_url: string | null;
+  piper_model: string | null;
+  local_tts_url_source: TTSSettingSource;
+  piper_model_source: TTSSettingSource;
+}
+
+export interface TTSConfigUpdate {
+  local_tts_url?: string | null;
+  piper_model?: string | null;
 }

@@ -45,8 +45,10 @@ def _request(
     *,
     payload: dict[str, object] | None = None,
     timeout: float = 30.0,
+    base_url: str | None = None,
 ) -> object:
-    url = f"{ollama_base_url()}{path}"
+    resolved_base = (base_url or ollama_base_url()).rstrip("/")
+    url = f"{resolved_base}{path}"
     data: bytes | None = None
     headers: dict[str, str] = {}
     if payload is not None:
@@ -70,9 +72,9 @@ def _request(
         return body.decode("utf-8")
 
 
-def list_models() -> list[OllamaModel]:
+def list_models(*, base_url: str | None = None) -> list[OllamaModel]:
     """Return installed Ollama models via GET /api/tags."""
-    data = _request("GET", "/api/tags", timeout=15.0)
+    data = _request("GET", "/api/tags", timeout=15.0, base_url=base_url)
     if not isinstance(data, dict):
         return []
     models: list[OllamaModel] = []
@@ -89,9 +91,14 @@ def list_models() -> list[OllamaModel]:
     return models
 
 
-def pull_model_stream(model: str) -> Iterator[dict[str, object]]:
+def pull_model_stream(
+    model: str,
+    *,
+    base_url: str | None = None,
+) -> Iterator[dict[str, object]]:
     """Stream NDJSON progress events from Ollama POST /api/pull."""
-    url = f"{ollama_base_url()}/api/pull"
+    resolved_base = (base_url or ollama_base_url()).rstrip("/")
+    url = f"{resolved_base}/api/pull"
     data = json.dumps({"name": model, "stream": True}).encode("utf-8")
     req = urllib.request.Request(  # noqa: S310 - Ollama base URL is operator-configured
         url,
@@ -160,22 +167,22 @@ def iter_pull_progress(
         yield {"status": "success", "done": True, "model": model}
 
 
-def pull_model(model: str) -> None:
+def pull_model(model: str, *, base_url: str | None = None) -> None:
     """Pull a model via POST /api/pull and wait for completion."""
-    for event in pull_model_stream(model):
+    for event in pull_model_stream(model, base_url=base_url):
         if "error" in event:
             raise OllamaError(str(event["error"]))
 
 
-def delete_model(model: str) -> None:
+def delete_model(model: str, *, base_url: str | None = None) -> None:
     """Delete a model via DELETE /api/delete."""
-    _request("DELETE", "/api/delete", payload={"name": model}, timeout=60.0)
+    _request("DELETE", "/api/delete", payload={"name": model}, timeout=60.0, base_url=base_url)
 
 
-def is_available() -> bool:
+def is_available(*, base_url: str | None = None) -> bool:
     """Return True if Ollama is reachable."""
     try:
-        list_models()
+        list_models(base_url=base_url)
         return True
     except OllamaError:
         return False
@@ -187,7 +194,8 @@ def assign_tier(
     model: str,
 ) -> LLMConfigResponse:
     """Verify Ollama is reachable and assign *model* to *tier* across profiles."""
-    list_models()
+    resolved_base = llm_config.ollama_base_url()
+    list_models(base_url=resolved_base)
     current = llm_config.get()
     overrides_map: dict[str, dict[LLMTaskTier, str]] = {
         pid: cast(dict[LLMTaskTier, str], {**overrides, tier: model})
@@ -198,7 +206,7 @@ def assign_tier(
     return llm_config.update(
         LLMConfigUpdate(
             mode="local",
-            api_base=ollama_base_url(),
+            api_base=resolved_base,
             profile_overrides=overrides_map,
         )
     )

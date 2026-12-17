@@ -11,11 +11,80 @@ import urllib.request
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+
+from omen.models import TTSConfigResponse, TTSConfigUpdate, TTSSettingSource
 
 
 class TTSProviderError(RuntimeError):
     """Raised when a TTS provider cannot synthesize audio."""
+
+
+class TTSConfigStore:
+    """Persists GUI-configured TTS settings with GUI-over-env precedence."""
+
+    def __init__(self, workspace_dir: Path) -> None:
+        self._config_path = workspace_dir / "tts_config.json"
+
+    def _load(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self._config_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, OSError, json.JSONDecodeError):
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    def _resolve_field(
+        self, raw: dict[str, Any], key: str, env_var: str
+    ) -> tuple[str | None, TTSSettingSource]:
+        raw_val = raw.get(key)
+        if isinstance(raw_val, str) and raw_val.strip():
+            return raw_val.strip(), "gui"
+        env_val = os.environ.get(env_var, "").strip()
+        if env_val:
+            return env_val, "env"
+        return None, "unset"
+
+    def get(self) -> TTSConfigResponse:
+        raw = self._load()
+        local_tts_url, local_tts_url_source = self._resolve_field(
+            raw, "local_tts_url", "OMEN_LOCAL_TTS_URL"
+        )
+        piper_model, piper_model_source = self._resolve_field(
+            raw, "piper_model", "OMEN_PIPER_MODEL"
+        )
+        return TTSConfigResponse(
+            local_tts_url=local_tts_url,
+            piper_model=piper_model,
+            local_tts_url_source=local_tts_url_source,
+            piper_model_source=piper_model_source,
+        )
+
+    def _write_raw(self, data: dict[str, Any]) -> None:
+        self._config_path.parent.mkdir(parents=True, exist_ok=True)
+        self._config_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def update(self, payload: TTSConfigUpdate) -> TTSConfigResponse:
+        raw = self._load()
+        fields = payload.model_fields_set
+        if "local_tts_url" in fields:
+            cleaned = (payload.local_tts_url or "").strip()
+            if cleaned:
+                raw["local_tts_url"] = cleaned
+            else:
+                raw.pop("local_tts_url", None)
+        if "piper_model" in fields:
+            cleaned = (payload.piper_model or "").strip()
+            if cleaned:
+                raw["piper_model"] = cleaned
+            else:
+                raw.pop("piper_model", None)
+        self._write_raw(raw)
+        return self.get()
+
+    def clear(self) -> TTSConfigResponse:
+        if self._config_path.exists():
+            self._config_path.unlink()
+        return self.get()
 
 
 @dataclass(frozen=True)
@@ -127,21 +196,32 @@ class LocalTTSProvider(_BaseTTSProvider):
         *,
         base_url: str | None = None,
         piper_model: str | None = None,
+        config_store: TTSConfigStore | None = None,
         default_voice: str = "af_heart",
         timeout: float = 30.0,
     ) -> None:
         self._base_url = base_url
         self._piper_model = piper_model
+        self._config_store = config_store
         self._default_voice = default_voice
         self._timeout = timeout
 
     def _synthesize_cleaned(self, text: str, *, voice_id: str = "") -> AudioChunk:
-        url = self._base_url or os.environ.get("OMEN_LOCAL_TTS_URL", "").strip()
+        cfg = self._config_store.get() if self._config_store is not None else None
+        url = (
+            self._base_url
+            or (cfg.local_tts_url if cfg is not None else None)
+            or ("" if cfg is not None else os.environ.get("OMEN_LOCAL_TTS_URL", "").strip())
+        )
         if url:
             return self._synthesize_http(url, text, voice_id or self._default_voice)
 
         piper_bin = shutil.which("piper")
-        model = self._piper_model or os.environ.get("OMEN_PIPER_MODEL", "").strip()
+        model = (
+            self._piper_model
+            or (cfg.piper_model if cfg is not None else None)
+            or ("" if cfg is not None else os.environ.get("OMEN_PIPER_MODEL", "").strip())
+        )
         if piper_bin and model:
             speaker = voice_id.strip() if voice_id.strip().isdigit() else None
             return self._synthesize_piper(piper_bin, model, text, speaker=speaker)
@@ -275,6 +355,7 @@ class TTSProviderRegistry:
         self,
         providers: dict[str, TTSProvider] | None = None,
         default_provider: str = "local",
+        tts_config: TTSConfigStore | None = None,
     ) -> None:
         self._default_provider = default_provider
         if providers is not None:
@@ -282,7 +363,7 @@ class TTSProviderRegistry:
                 k.strip().lower(): v for k, v in providers.items()
             }
         else:
-            local = LocalTTSProvider()
+            local = LocalTTSProvider(config_store=tts_config)
             self._providers = {
                 "local": local,
                 "kokoro": local,

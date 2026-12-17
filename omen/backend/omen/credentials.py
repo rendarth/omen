@@ -1,10 +1,10 @@
 """Local credentials store for LLM and cloud TTS provider API keys.
 
-Keys are persisted to a single gitignored JSON file next to the campaign
-workspace (never inside campaign Markdown data) and are never returned in
-plaintext from backend endpoints - only masked/configured status is exposed.
-Environment variables remain the fallback for LiteLLM and cloud TTS so an
-operator can still configure keys out-of-band.
+Keys are persisted to a Fernet-encrypted file beside the campaign workspace
+(paired with an auto-generated 0600 keyfile, never inside campaign Markdown
+data) and are never returned in plaintext from backend endpoints - only
+masked/configured status is exposed. Environment variables remain the fallback
+for LiteLLM and cloud TTS when no GUI-saved key is configured.
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from cryptography.fernet import Fernet, InvalidToken
 
 # Providers the Settings UI can manage. Values are the env-var fallbacks each
 # provider reads when no stored key is present.
@@ -28,29 +30,62 @@ PROVIDERS: dict[str, str] = {
 
 
 class CredentialsStore:
-    """Persists provider API keys to a gitignored JSON file."""
+    """Persists provider API keys to a Fernet-encrypted workspace file."""
 
     def __init__(self, workspace_dir: Path) -> None:
         # Credentials live beside the campaign workspace, not inside the
         # campaign Markdown tree, and the whole workspace dir is gitignored.
-        self._path = workspace_dir / "credentials.json"
+        self._path = workspace_dir / "credentials.enc"
+        self._key_path = workspace_dir / "credentials.key"
+        self._legacy_path = workspace_dir / "credentials.json"
         # Track out-of-band env var values and which providers we wrote to
         # os.environ so clearing a stored key restores any env fallback.
         self._env_fallback: dict[str, str | None] = {}
         self._managed_env: set[str] = set()
+        self._migrate_legacy_if_needed()
+
+    def _migrate_legacy_if_needed(self) -> None:
+        if not self._legacy_path.is_file():
+            return
+        legacy_data: dict[str, str] = {}
+        try:
+            raw = json.loads(self._legacy_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                legacy_data = {str(k): str(v) for k, v in raw.items() if v is not None}
+        except (OSError, json.JSONDecodeError):
+            legacy_data = {}
+        existing = self._read()
+        merged = {**legacy_data, **existing}
+        self._write(merged)
+        self._legacy_path.unlink(missing_ok=True)
+
+    def _ensure_key(self) -> bytes:
+        self._key_path.parent.mkdir(parents=True, exist_ok=True)
+        if not self._key_path.exists():
+            key = Fernet.generate_key()
+            self._key_path.write_bytes(key)
+            self._key_path.chmod(0o600)
+            return key
+        self._key_path.chmod(0o600)
+        return self._key_path.read_bytes().strip()
 
     def _read(self) -> dict[str, str]:
-        if not self._path.exists():
+        if not self._path.exists() or not self._key_path.exists():
             return {}
         try:
-            data = json.loads(self._path.read_text(encoding="utf-8"))
+            fernet = Fernet(self._key_path.read_bytes().strip())
+            decrypted = fernet.decrypt(self._path.read_bytes())
+            data = json.loads(decrypted.decode("utf-8"))
             return data if isinstance(data, dict) else {}
-        except (OSError, json.JSONDecodeError):
+        except (OSError, InvalidToken, ValueError, json.JSONDecodeError):
             return {}
 
     def _write(self, data: dict[str, str]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        fernet = Fernet(self._ensure_key())
+        encrypted = fernet.encrypt(json.dumps(data, indent=2).encode("utf-8"))
+        self._path.write_bytes(encrypted)
+        self._path.chmod(0o600)
 
     def get_key(self, provider: str) -> str | None:
         """Return the stored key for a provider, or None if unset."""
@@ -85,16 +120,14 @@ class CredentialsStore:
         self._write(data)
 
     def sync_to_env(self) -> None:
-        """Promote stored keys into the process environment for providers whose
-        key is not already set out-of-band. Stored keys never overwrite an
-        existing env var."""
+        """Promote stored keys into the process environment with GUI-over-env
+        precedence, remembering any pre-existing env var as fallback."""
         for provider, env_var in PROVIDERS.items():
-            if os.environ.get(env_var, "").strip():
-                continue
             stored = self.get_key(provider)
             if stored:
-                self._env_fallback[provider] = None
-                self._managed_env.add(provider)
+                if provider not in self._managed_env:
+                    self._env_fallback[provider] = os.environ.get(env_var)
+                    self._managed_env.add(provider)
                 os.environ[env_var] = stored
 
     def get_api_base(self, provider: str) -> str | None:

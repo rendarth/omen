@@ -49,4 +49,23 @@ describe("NPC dialogue reset on NPC switch", () => {
     rerender(<NpcView detail={VEX} ctx={ctx} />);
     expect(await screen.findByPlaceholderText(/prompt vex/i)).toHaveValue("");
   });
+
+  it("renders DM-Only notes in the side-by-side DMOnlyCard without synthesis", () => {
+    const npcWithSecret: api.NPCDetail = {
+      ...MIRA,
+      dm_only_notes: "Secretly works for the Obsidian Syndicate.",
+    };
+    render(<NpcView detail={npcWithSecret} ctx={ctx} />);
+
+    const dmAside = screen.getByRole("complementary", {
+      name: /dm-only notes/i,
+    });
+    expect(dmAside).toBeInTheDocument();
+    expect(dmAside).toHaveTextContent(
+      "Secretly works for the Obsidian Syndicate."
+    );
+    expect(
+      screen.queryByRole("button", { name: /synthesize/i })
+    ).not.toBeInTheDocument();
+  });
 });

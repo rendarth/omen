@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { DocumentViewToggle } from "../DocumentViewToggle";
 import type { EntityKind } from "./entityKinds";
+import { GenerateNextSessionPanel } from "./GenerateNextSessionPanel";
 import { useTerms } from "../terminology";
 import { entityLabels } from "./types";
 import type { EntityContext } from "./types";
@@ -54,6 +55,7 @@ export function EntityWorkspace<
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [generateOpen, setGenerateOpen] = useState(false);
 
   /**
    * Loads the list (and optionally one entry). All state updates happen in
@@ -140,6 +142,7 @@ export function EntityWorkspace<
 
   function handleGenerateNextSession(session: D) {
     resetTransient();
+    setGenerateOpen(false);
     setSelected(session);
     setForm(kind.toForm(session));
     setMode("edit");
@@ -194,6 +197,8 @@ export function EntityWorkspace<
   }
 
   const listItems = items.map((s) => ({ slug: s.slug, ...kind.listItem(s) }));
+  const previousSessionSlug =
+    kind.tab === "sessions" ? (selected?.slug ?? items[0]?.slug ?? null) : null;
 
   return (
     <section
@@ -215,16 +220,51 @@ export function EntityWorkspace<
           {tabLabels.plural}
         </h2>
 
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-          style={PRIMARY_BTN_STYLE}
-        >
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-          New {tabLabels.singular}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {kind.tab === "sessions" && (
+            <button
+              type="button"
+              onClick={() => setGenerateOpen((open) => !open)}
+              disabled={!previousSessionSlug}
+              title={
+                previousSessionSlug
+                  ? undefined
+                  : `Create a ${tabLabels.singular.toLowerCase()} first to generate the next one`
+              }
+              className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+              style={{
+                borderColor: "var(--border-strong)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--text-primary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
+              Generate Next {tabLabels.singular}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
+            style={PRIMARY_BTN_STYLE}
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            New {tabLabels.singular}
+          </button>
+        </div>
       </div>
+
+      {kind.tab === "sessions" && generateOpen && previousSessionSlug && (
+        <GenerateNextSessionPanel
+          campaignSlug={campaignSlug}
+          previousSessionSlug={previousSessionSlug}
+          onGenerated={(created) =>
+            handleGenerateNextSession(created as unknown as D)
+          }
+          onClose={() => setGenerateOpen(false)}
+        />
+      )}
 
       {error && (
         <div
@@ -278,7 +318,7 @@ export function EntityWorkspace<
           {mode !== "view" && form !== null ? (
             <form
               onSubmit={(e) => void handleSave(e)}
-              className="max-w-3xl space-y-4"
+              className="space-y-4"
             >
               <h3 className="text-base font-semibold">
                 {mode === "create" ? "New" : "Edit"} {tabLabels.singular}
@@ -287,7 +327,7 @@ export function EntityWorkspace<
               <FormActions saving={saving} onCancel={() => setMode("view")} />
             </form>
           ) : selected ? (
-            <article className="max-w-3xl space-y-5">
+            <article className="space-y-5">
               <header
                 className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
                 style={{ borderColor: "var(--border-subtle)" }}
@@ -385,7 +425,7 @@ export function EntityWorkspace<
                 <kind.View
                   detail={selected}
                   ctx={ctx}
-                  onGenerateNextSession={handleGenerateNextSession}
+                  onDetailUpdated={setSelected}
                 />
               )}
             </article>

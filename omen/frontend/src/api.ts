@@ -8,6 +8,7 @@ import type {
   EffectiveLLMConfig,
   GenerateNextSessionInput,
   LLMConfigResponse,
+  LLMConfigUpdate,
   NPCDetail,
   NPCSummary,
   NPCWriteInput,
@@ -23,6 +24,8 @@ import type {
   SessionSummary,
   SessionWriteInput,
   SystemProfile,
+  TTSConfigResponse,
+  TTSConfigUpdate,
 } from "./api/types";
 
 export * from "./api/types";
@@ -61,6 +64,45 @@ export async function getEffectiveLlmConfig(
     `/api/llm/config/effective?${params.toString()}`
   );
   return handleResponse<EffectiveLLMConfig>(res);
+}
+
+export async function getLlmConfig(): Promise<LLMConfigResponse> {
+  const res = await fetch("/api/llm/config");
+  return handleResponse<LLMConfigResponse>(res);
+}
+
+export async function updateLlmConfig(
+  payload: LLMConfigUpdate
+): Promise<LLMConfigResponse> {
+  const res = await fetch("/api/llm/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<LLMConfigResponse>(res);
+}
+
+export async function getTtsConfig(): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config");
+  return handleResponse<TTSConfigResponse>(res);
+}
+
+export async function updateTtsConfig(
+  payload: TTSConfigUpdate
+): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<TTSConfigResponse>(res);
+}
+
+export async function clearTtsConfig(): Promise<TTSConfigResponse> {
+  const res = await fetch("/api/tts/config", {
+    method: "DELETE",
+  });
+  return handleResponse<TTSConfigResponse>(res);
 }
 
 export async function switchCampaignSystemProfile(
