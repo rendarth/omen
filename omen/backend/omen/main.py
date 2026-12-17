@@ -9,21 +9,15 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, st
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from omen.bestiary import build_bestiary_router
 from omen.campaigns import (
     CampaignAlreadyExistsError,
     CampaignNotFoundError,
     CampaignStore,
 )
 from omen.credentials import CredentialsStore
-from omen.dice import (
-    DiceAppendRequest,
-    DiceNotationError,
-    DiceRng,
-    DiceRollRequest,
-    DiceRollResponse,
-    format_roll_markdown,
-    roll_expression,
-)
+from omen.dice import DiceRng
+from omen.dice_routes import build_dice_router
 from omen.entities import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -233,39 +227,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/dice/roll", response_model=DiceRollResponse)
-    def roll_dice(payload: DiceRollRequest) -> DiceRollResponse:
-        if payload.append_to_session and (not payload.campaign_id or not payload.session_id):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="campaign_id and session_id are required when append_to_session is true.",
-            )
-        try:
-            result = roll_expression(payload.expression, label=payload.label, rng=dice_rng)
-        except DiceNotationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-
-        if payload.append_to_session and payload.campaign_id and payload.session_id:
-            entities.append_session_play_log(
-                payload.campaign_id,
-                payload.session_id,
-                format_roll_markdown(result),
-            )
-            result = result.model_copy(update={"appended_to_session": True})
-
-        return result
-
-    @app.post("/api/dice/append", response_model=DiceRollResponse)
-    def append_dice_roll(payload: DiceAppendRequest) -> DiceRollResponse:
-        entities.append_session_play_log(
-            payload.campaign_id,
-            payload.session_id,
-            format_roll_markdown(payload.roll),
-        )
-        return payload.roll.model_copy(update={"appended_to_session": True})
+    app.include_router(build_dice_router(entities=entities, dice_rng=dice_rng))
 
     @app.get("/api/tts/providers")
     def list_tts_providers() -> dict[str, list[str]]:
@@ -588,6 +550,16 @@ def create_app(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    app.include_router(
+        build_bestiary_router(
+            store=store,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
 
     return app
 

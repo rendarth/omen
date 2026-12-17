@@ -5,6 +5,7 @@ import {
   GitBranch,
   Settings,
   Shield,
+  Skull,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -81,6 +82,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "pcs", label: "PCs", icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "bestiary", label: "Bestiary", icon: Skull },
     {
       id: "profile",
       label: `System Profile & ${terms.rulebooks}`,
