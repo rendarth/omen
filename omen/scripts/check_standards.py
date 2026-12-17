@@ -270,6 +270,103 @@ def check_file_length(errors: list[str]) -> None:
             )
 
 
+def check_lucide_stroke_width(errors: list[str]) -> None:
+    import_re = re.compile(r"import\s*\{([^}]+)\}\s*from\s*[\"']lucide-react[\"']")
+    for path in tsx_files():
+        if path.suffix != ".tsx":
+            continue
+        text = path.read_text()
+        icons: set[str] = set()
+        for m in import_re.finditer(text):
+            for raw in m.group(1).split(","):
+                name = raw.strip().split(" as ")[-1].strip()
+                if name:
+                    icons.add(name)
+        if not icons:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        tag_re = re.compile(rf"<({'|'.join(sorted(icons))})\b([^>]*)>")
+        for m in tag_re.finditer(text):
+            attrs = m.group(2)
+            if "strokeWidth=" in attrs or "stroke-ok:" in attrs:
+                continue
+            line_no = text.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"{rel}:{line_no}: lucide-react icon <{m.group(1)}> must specify `strokeWidth`"
+                " (e.g. `strokeWidth={1.5}` or `1.75`; see docs/ui-design-system.md)"
+            )
+
+
+def check_compose(errors: list[str]) -> None:
+    compose = next(
+        (p for p in (ROOT / "compose.yml", ROOT / "docker-compose.yml") if p.exists()),
+        None,
+    )
+    if compose is None:
+        return
+    lines = compose.read_text().splitlines()
+    in_backend = False
+    in_env = False
+    backend_env_vars: list[tuple[int, str]] = []
+    current_service: str | None = None
+    service_profiles: dict[str, list[str]] = {}
+    service_ports: dict[str, list[tuple[int, str]]] = {}
+    in_ports = False
+    for idx, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent == 2 and stripped.endswith(":"):
+            current_service = stripped[:-1]
+            service_profiles.setdefault(current_service, [])
+            service_ports.setdefault(current_service, [])
+            in_backend = current_service == "backend"
+            in_env = False
+            in_ports = False
+            continue
+        if indent == 4:
+            in_env = in_backend and stripped == "environment:"
+            in_ports = stripped == "ports:"
+            if current_service and stripped.startswith("profiles:"):
+                raw_p = stripped.split(":", 1)[1].strip().strip("[]")
+                service_profiles[current_service] = [
+                    p.strip().strip("\"'") for p in raw_p.split(",") if p.strip()
+                ]
+            continue
+        if in_env and indent >= 6 and (":" in stripped or "=" in stripped):
+            sep = "=" if stripped.startswith("-") and "=" in stripped else ":"
+            var = stripped.split(sep, 1)[0].lstrip("- ").strip()
+            if var.startswith("OMEN_"):
+                backend_env_vars.append((idx, var))
+        if in_ports and current_service and indent >= 6 and stripped.startswith("-"):
+            port_spec = stripped.lstrip("- ").strip().strip("\"'")
+            host_port = port_spec.split(":")[0]
+            service_ports[current_service].append((idx, host_port))
+
+    backend_code = "\n".join(p.read_text() for p in (ROOT / "backend" / "omen").rglob("*.py"))
+    for idx, var in backend_env_vars:
+        if var not in backend_code:
+            errors.append(
+                f"{compose.name}:{idx}: env var `{var}` is set on backend"
+                " but never read in backend/omen/"
+            )
+
+    seen_unprofiled: dict[str, str] = {}
+    for svc, ports in service_ports.items():
+        if not service_profiles.get(svc):
+            for _, hp in ports:
+                seen_unprofiled[hp] = svc
+    for svc, ports in service_ports.items():
+        if service_profiles.get(svc):
+            for idx, hp in ports:
+                if hp in seen_unprofiled:
+                    errors.append(
+                        f"{compose.name}:{idx}: profiled service `{svc}` binds host port {hp}"
+                        f" already bound by unprofiled service `{seen_unprofiled[hp]}`"
+                    )
+
+
 def main() -> int:
     errors: list[str] = []
     check_noqa(errors)
@@ -279,6 +376,8 @@ def main() -> int:
     check_spoiler_gate_regexes(errors)
     check_route_imports(errors)
     check_hardcoded_hex_colors(errors)
+    check_lucide_stroke_width(errors)
+    check_compose(errors)
     check_file_length(errors)
     for e in errors:
         print(e)

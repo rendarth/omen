@@ -42,7 +42,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/api.ts", "src/__tests__/**/*.{ts,tsx}"],
+    files: ["src/api.ts", "src/api/**/*.ts", "src/**/api.ts", "src/__tests__/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-globals": "off",
       "no-restricted-syntax": "off",
