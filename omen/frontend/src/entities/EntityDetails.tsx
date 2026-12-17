@@ -12,6 +12,7 @@ import {
 } from "../api";
 import {
   DMOnlyBlock,
+  DMOnlyCard,
   EditorialSection,
   PRIMARY_BTN_STYLE,
   SelectField,
@@ -111,32 +112,26 @@ export function SessionView({
     }
   }, [ctx.campaignSlug, detail.slug, terms.session, model, instructions, onGenerateNextSession]);
   return (
-    <div className="space-y-5">
-      <EditorialSection
-        heading={`Pre-${label} Prep`}
-        content={detail.prep}
-        emptyLabel="No prep notes recorded."
-      />
-      <EditorialSection
-        heading="Live Play Log"
-        content={detail.play_log}
-        emptyLabel="No play log entries yet."
-      />
-      <EditorialSection
-        heading={`Post-${label} Recap`}
-        content={detail.recap}
-        emptyLabel="No recap written yet."
-      />
-      <DMOnlyBlock content={detail.dm_only_notes} />
-      <SynthesisBox
-        key={`session-${ctx.campaignSlug}-${detail.slug}`}
-        campaignSlug={ctx.campaignSlug}
-        entityType="session"
-        entitySlug={detail.slug}
-      />
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="space-y-5">
+        <EditorialSection
+          heading={`Pre-${label} Prep`}
+          content={detail.prep}
+          emptyLabel="No prep notes recorded."
+        />
+        <EditorialSection
+          heading="Live Play Log"
+          content={detail.play_log}
+          emptyLabel="No play log entries yet."
+        />
+        <EditorialSection
+          heading={`Post-${label} Recap`}
+          content={detail.recap}
+          emptyLabel="No recap written yet."
+        />
 
-      {/* Generate Next Session */}
-      <section
+        {/* Generate Next Session */}
+        <section
         className="border p-5"
         style={{
           backgroundColor: "var(--bg-surface)",
@@ -252,6 +247,16 @@ export function SessionView({
           </div>
         )}
       </section>
+      </div>
+
+      <DMOnlyCard notes={detail.dm_only_notes}>
+        <SynthesisBox
+          key={`session-${ctx.campaignSlug}-${detail.slug}`}
+          campaignSlug={ctx.campaignSlug}
+          entityType="session"
+          entitySlug={detail.slug}
+        />
+      </DMOnlyCard>
     </div>
   );
 }
@@ -334,42 +339,46 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
 
 export function ThreadView({ detail, ctx }: DetailProps<PlotThreadDetail>) {
   return (
-    <div className="space-y-5">
-      <div className="text-xs">
-        <span style={{ color: "var(--text-muted)" }}>Status: </span>
-        <span
-          className="border px-2 py-0.5 font-mono uppercase"
-          style={{
-            borderColor: "var(--border-subtle)",
-            backgroundColor: "var(--bg-elevated)",
-            borderRadius: "var(--radius-sm)",
-          }}
-        >
-          {detail.status}
-        </span>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="space-y-5">
+        <div className="text-xs">
+          <span style={{ color: "var(--text-muted)" }}>Status: </span>
+          <span
+            className="border px-2 py-0.5 font-mono uppercase"
+            style={{
+              borderColor: "var(--border-subtle)",
+              backgroundColor: "var(--bg-elevated)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            {detail.status}
+          </span>
+        </div>
+        <EditorialSection
+          heading="What Happened"
+          content={detail.what_happened}
+          emptyLabel="Nothing logged yet."
+        />
+        <EditorialSection
+          heading="Active Tensions"
+          content={detail.active_tensions}
+          emptyLabel="No active tensions recorded."
+        />
+        <EditorialSection
+          heading="What Might Happen"
+          content={detail.what_might_happen}
+          emptyLabel="No future developments drafted."
+        />
       </div>
-      <EditorialSection
-        heading="What Happened"
-        content={detail.what_happened}
-        emptyLabel="Nothing logged yet."
-      />
-      <EditorialSection
-        heading="Active Tensions"
-        content={detail.active_tensions}
-        emptyLabel="No active tensions recorded."
-      />
-      <EditorialSection
-        heading="What Might Happen"
-        content={detail.what_might_happen}
-        emptyLabel="No future developments drafted."
-      />
-      <DMOnlyBlock content={detail.dm_only_notes} />
-      <SynthesisBox
-        key={`thread-${ctx.campaignSlug}-${detail.slug}`}
-        campaignSlug={ctx.campaignSlug}
-        entityType="plot-thread"
-        entitySlug={detail.slug}
-      />
+
+      <DMOnlyCard notes={detail.dm_only_notes}>
+        <SynthesisBox
+          key={`thread-${ctx.campaignSlug}-${detail.slug}`}
+          campaignSlug={ctx.campaignSlug}
+          entityType="plot-thread"
+          entitySlug={detail.slug}
+        />
+      </DMOnlyCard>
     </div>
   );
 }

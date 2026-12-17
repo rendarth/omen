@@ -85,6 +85,51 @@ export function DMOnlyBlock({ content }: { content: string }) {
   );
 }
 
+export function DMOnlyCard({
+  notes,
+  children,
+}: {
+  notes: string;
+  children?: ReactNode;
+}) {
+  const terms = useTerms();
+  return (
+    <aside
+      aria-label="DM-Only Notes and Synthesis"
+      className="space-y-4 border border-l-2 p-5 lg:sticky lg:top-6"
+      style={{
+        backgroundColor: "var(--spoiler-dm-bg)",
+        borderColor: "var(--border-subtle)",
+        borderLeftColor: "var(--spoiler-dm-border)",
+        borderRadius: "var(--radius-md)",
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <DMOnlyPill />
+        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          Hidden from AI {terms.npcs} by Spoiler Gate
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        <h4
+          className="text-xs font-semibold uppercase tracking-wider"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          DM-Only Notes
+        </h4>
+        {notes.trim() ? (
+          <MarkdownProse content={notes} />
+        ) : (
+          <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
+            No restricted DM-only notes.
+          </p>
+        )}
+      </div>
+      {children}
+    </aside>
+  );
+}
+
 export function EditorialSection({
   heading,
   content,
