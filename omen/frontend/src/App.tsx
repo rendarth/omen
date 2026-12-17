@@ -1,3 +1,4 @@
+import { AdHocPanel } from "./adhoc/AdHocPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider } from "./dice/DiceRollerContext";
 import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
@@ -51,6 +52,16 @@ export function App() {
           campaignSlug={activeCampaign.slug}
           controlledTab={section === "threads" ? "plot-threads" : section}
           statSchema={activeProfile?.stat_schema ?? []}
+        />
+      );
+    }
+    if (section === "adhoc") {
+      return (
+        <AdHocPanel
+          key={activeCampaign.slug}
+          campaignSlug={activeCampaign.slug}
+          rollTables={activeProfile?.roll_tables ?? []}
+          onNavigateToSection={ws.setSection}
         />
       );
     }

@@ -269,6 +269,58 @@ export interface PCDetail extends PCSummary {
   markdown: string;
 }
 
+export type AdHocKind = "pc" | "npc";
+
+export interface AdHocCharacterRequest {
+  kind: AdHocKind;
+  name?: string | null;
+}
+
+export interface AdHocTableRollResponse {
+  table_id: string;
+  table_name: string;
+  category: string;
+  dice: string;
+  total: number;
+  result: string;
+  effect: string | null;
+  roll: DiceRollResponse;
+}
+
+export interface AdHocCharacterResponse {
+  scratch_id: string;
+  kind: AdHocKind;
+  name: string;
+  system_profile_id: string;
+  stats: Record<string, StatValue>;
+  hp_current: number | null;
+  hp_max: number | null;
+  traits: string[];
+  statuses: string[];
+  stat_rolls: Record<string, DiceRollResponse>;
+  table_rolls: AdHocTableRollResponse[];
+}
+
+export interface AdHocPromoteRequest {
+  kind: AdHocKind;
+  name: string;
+  hp_current?: number | null;
+  hp_max?: number | null;
+  stats?: Record<string, StatValue>;
+  traits?: string[];
+  statuses?: string[];
+  notes?: string;
+  role?: string;
+}
+
+export interface AdHocPromoteResponse {
+  kind: AdHocKind;
+  slug: string;
+  name: string;
+  pc: PCDetail | null;
+  npc: NPCDetail | null;
+}
+
 export interface CredentialsConfigured {
   providers: Record<string, boolean>;
   api_bases?: Record<string, string>;

@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, st
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from omen.adhoc import register_adhoc_routes
 from omen.campaigns import (
     CampaignAlreadyExistsError,
     CampaignNotFoundError,
@@ -498,6 +499,7 @@ def create_app(
         delete=entities.delete_plot_thread,
     )
     register_pc_routes(app, entities)
+    register_adhoc_routes(app, store, entities, profiles, dice_rng=dice_rng)
 
     @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
     def stream_npc_dialogue(

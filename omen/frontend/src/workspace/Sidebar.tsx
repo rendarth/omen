@@ -6,6 +6,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useTerms } from "../terminology";
@@ -81,6 +82,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "pcs", label: "PCs", icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
     {
       id: "profile",
       label: `System Profile & ${terms.rulebooks}`,
