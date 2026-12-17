@@ -77,10 +77,10 @@ def is_dm_fence_close(line: str) -> bool:
 
 
 def wrap_dm_only(text: str) -> str:
-    stripped = text.strip()
-    if not stripped:
+    cleaned = unwrap_dm_only(text)
+    if not cleaned:
         return ""
-    return f":::dm-only\n{stripped}\n:::"
+    return f":::dm-only\n{cleaned}\n:::"
 
 
 def unwrap_dm_only(text: str) -> str:

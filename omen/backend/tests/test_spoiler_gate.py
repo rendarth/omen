@@ -125,3 +125,22 @@ def test_all_input_models_validate_visibility_at_boundary() -> None:
         assert any(err["loc"] == ("visibility",) for err in exc_info.value.errors()), (
             f"{model_cls.__name__}.visibility must validate against ADR-0002 grammar"
         )
+
+
+def test_wrap_dm_only_neutralizes_embedded_fences_from_appended_drafts() -> None:
+    draft_with_fence = (
+        "Existing secret.\n\n"
+        "Draft part 1.\n"
+        ":::\n"
+        "## Leaked Heading\n"
+        "Draft secret after closing fence."
+    )
+    wrapped = wrap_dm_only(draft_with_fence)
+    doc = f"## Prep\nPublic prep.\n\n## DM-Only Notes\n\n{wrapped}\n"
+
+    stripped = strip_restricted_markdown(doc, "mira")
+    assert "Public prep." in stripped
+    assert "Existing secret." not in stripped
+    assert "Draft part 1." not in stripped
+    assert "Leaked Heading" not in stripped
+    assert "Draft secret after closing fence." not in stripped
