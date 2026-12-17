@@ -64,12 +64,12 @@ git diff main...HEAD              # full diff for this issue
 git worktree list
 ```
 
-### 5. Clean up after merge
+### 5. Clean up after merge (required)
 
-Once the issue branch is merged and closed, remove the worktree and delete the local branch from the repo root:
+Immediately after a branch is merged (including squash-merged PRs) and no longer needed, remove its worktree and delete its local branch from the repo root so stale worktrees do not accumulate:
 
 ```bash
-git worktree remove .worktrees/issue-<number>-<slug>
-git branch -d <type>/issue-<number>-<slug>
+git worktree remove --force .worktrees/issue-<number>-<slug>   # --force handles untracked .venv/node_modules
+git branch -D <type>/issue-<number>-<slug>                     # -D handles squash-merged branches
 git worktree prune
 ```
