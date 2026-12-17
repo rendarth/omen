@@ -25,7 +25,6 @@ from omen.ollama import (
     is_available,
     iter_pull_progress,
     list_models,
-    ollama_base_url,
     pull_model_stream,
 )
 
@@ -107,7 +106,7 @@ def build_settings_router(
     def list_ollama_models() -> list[OllamaModel]:
         """List installed Ollama models."""
         try:
-            return list_models()
+            return list_models(base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -118,7 +117,7 @@ def build_settings_router(
     def pull_ollama_model(payload: OllamaPullRequest) -> StreamingResponse:
         """Stream Ollama model pull progress as Server-Sent Events."""
         try:
-            stream = pull_model_stream(payload.model)
+            stream = pull_model_stream(payload.model, base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -142,7 +141,7 @@ def build_settings_router(
                 detail="Model name must be non-blank and at most 200 characters.",
             )
         try:
-            delete_model(cleaned)
+            delete_model(cleaned, base_url=llm_config.ollama_base_url())
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -152,7 +151,8 @@ def build_settings_router(
     @router.get("/api/ollama/status", response_model=dict[str, object])
     def ollama_status() -> dict[str, object]:
         """Report whether Ollama is reachable and which model is assigned to each tier."""
-        return {"available": is_available(), "base_url": ollama_base_url()}
+        base_url = llm_config.ollama_base_url()
+        return {"available": is_available(base_url=base_url), "base_url": base_url}
 
     @router.put(
         "/api/ollama/tier/{tier}",
