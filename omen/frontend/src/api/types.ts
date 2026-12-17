@@ -232,6 +232,43 @@ export interface PlotThreadDetail extends PlotThreadSummary {
   markdown: string;
 }
 
+export type StatValue = number | string | boolean | null;
+
+export interface PCWriteInput {
+  name: string;
+  active?: boolean;
+  level?: number | null;
+  hp_current?: number | null;
+  hp_max?: number | null;
+  stats?: Record<string, StatValue>;
+  resources?: Record<string, StatValue>;
+  statuses?: string[];
+  inventory?: string;
+  notes?: string;
+  dm_only_notes?: string;
+}
+
+export interface PCSummary {
+  slug: string;
+  name: string;
+  active: boolean;
+  level: number | null;
+  hp_current: number | null;
+  hp_max: number | null;
+  statuses: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PCDetail extends PCSummary {
+  stats: Record<string, StatValue>;
+  resources: Record<string, StatValue>;
+  inventory: string;
+  notes: string;
+  dm_only_notes: string;
+  markdown: string;
+}
+
 export interface CredentialsConfigured {
   providers: Record<string, boolean>;
   api_bases?: Record<string, string>;

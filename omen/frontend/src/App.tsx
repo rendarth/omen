@@ -40,11 +40,17 @@ export function App() {
     if (section === "overview") {
       return <CampaignOverview key={activeCampaign.slug} campaign={activeCampaign} />;
     }
-    if (section === "sessions" || section === "npcs" || section === "threads") {
+    if (
+      section === "sessions" ||
+      section === "pcs" ||
+      section === "npcs" ||
+      section === "threads"
+    ) {
       return (
         <CampaignEntitiesPanel
           campaignSlug={activeCampaign.slug}
           controlledTab={section === "threads" ? "plot-threads" : section}
+          statSchema={activeProfile?.stat_schema ?? []}
         />
       );
     }

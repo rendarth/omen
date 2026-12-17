@@ -292,6 +292,44 @@ class PlotThreadDetail(PlotThreadSummary):
     markdown: str
 
 
+StatValue = int | float | str | bool | None
+
+
+class PCWrite(BaseModel):
+    name: NonBlankStr = Field(..., min_length=1, max_length=200)
+    active: bool = Field(default=True)
+    level: int | None = Field(default=None, ge=0)
+    hp_current: int | None = Field(default=None)
+    hp_max: int | None = Field(default=None, ge=0)
+    stats: dict[str, StatValue] = Field(default_factory=dict)
+    resources: dict[str, StatValue] = Field(default_factory=dict)
+    statuses: list[str] = Field(default_factory=list)
+    inventory: str = Field(default="")
+    notes: str = Field(default="")
+    dm_only_notes: str = Field(default="")
+
+
+class PCSummary(BaseModel):
+    slug: str
+    name: str
+    active: bool = True
+    level: int | None = None
+    hp_current: int | None = None
+    hp_max: int | None = None
+    statuses: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class PCDetail(PCSummary):
+    stats: dict[str, StatValue] = Field(default_factory=dict)
+    resources: dict[str, StatValue] = Field(default_factory=dict)
+    inventory: str = ""
+    notes: str = ""
+    dm_only_notes: str = ""
+    markdown: str
+
+
 class LLMTaskPreset(BaseModel):
     cloud: str
     local: str
