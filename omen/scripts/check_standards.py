@@ -10,6 +10,8 @@
 - effects:      ratcheted per-file budget for `react-hooks/set-state-in-effect` suppressions.
 - spoiler gate: no visibility/dm-only regexes outside `backend/omen/spoiler_gate.py`.
 - route layer:  `backend/omen/main.py` may not import `omen.npc_context`, `litellm`, or `httpx`.
+- hex colors:   no hard-coded `#RGB`/`#RRGGBB` hex colors in `frontend/src/**/*.tsx`;
+                use design-system CSS tokens (`docs/ui-design-system.md`). Opt out with `// color-ok: <reason>`.
 - file length:  no non-test source file may exceed MAX_LINES.
 """
 
@@ -31,7 +33,8 @@ NOQA_RE = re.compile(r"#\s*noqa\b(?P<rest>.*)$")
 S101_RE = re.compile(r"\bS101\b")
 EFFECT_DISABLE_RE = re.compile(r"eslint-disable.*react-hooks/set-state-in-effect")
 STRING_RE = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`")
-JSX_TEXT_RE = re.compile(r">([^<>{}\n]+)<|^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*)$")
+JSX_TEXT_RE = re.compile(r">([^<>{}\n]+)<|>([^<>{}\n]+)$|^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*)$")
+HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b")
 
 RE_CALLS = frozenset(
     {
@@ -108,7 +111,7 @@ def literals(line: str, *, is_tsx: bool) -> list[str]:
         found.append(INTERP_RE.sub("", raw) if raw.startswith("`") else raw)
     if is_tsx:
         for m in JSX_TEXT_RE.finditer(re.sub(r"\{[^{}]*\}", " ", code)):
-            found.append(m.group(1) or m.group(2) or "")
+            found.append(m.group(1) or m.group(2) or m.group(3) or "")
     return found
 
 
@@ -237,6 +240,25 @@ def check_route_imports(errors: list[str]) -> None:
                 )
 
 
+def check_hardcoded_hex_colors(errors: list[str]) -> None:
+    for path in tsx_files():
+        if path.suffix != ".tsx" or path.name == "theme.ts":
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            s = line.strip()
+            if s.startswith(("//", "*", "/*")) or "color-ok:" in line:
+                continue
+            code = line.split("//")[0] if "http" not in line else line
+            for raw in STRING_RE.findall(code):
+                if HEX_COLOR_RE.search(raw):
+                    errors.append(
+                        f"{rel}:{n}: hard-coded hex color in {raw!r};"
+                        " use a theme CSS token or add `// color-ok: reason`"
+                    )
+                    break
+
+
 def check_file_length(errors: list[str]) -> None:
     for path in [*py_files(), *tsx_files()]:
         if "tests" in path.parts:
@@ -248,6 +270,103 @@ def check_file_length(errors: list[str]) -> None:
             )
 
 
+def check_lucide_stroke_width(errors: list[str]) -> None:
+    import_re = re.compile(r"import\s*\{([^}]+)\}\s*from\s*[\"']lucide-react[\"']")
+    for path in tsx_files():
+        if path.suffix != ".tsx":
+            continue
+        text = path.read_text()
+        icons: set[str] = set()
+        for m in import_re.finditer(text):
+            for raw in m.group(1).split(","):
+                name = raw.strip().split(" as ")[-1].strip()
+                if name:
+                    icons.add(name)
+        if not icons:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        tag_re = re.compile(rf"<({'|'.join(sorted(icons))})\b([^>]*)>")
+        for m in tag_re.finditer(text):
+            attrs = m.group(2)
+            if "strokeWidth=" in attrs or "stroke-ok:" in attrs:
+                continue
+            line_no = text.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"{rel}:{line_no}: lucide-react icon <{m.group(1)}> must specify `strokeWidth`"
+                " (e.g. `strokeWidth={1.5}` or `1.75`; see docs/ui-design-system.md)"
+            )
+
+
+def check_compose(errors: list[str]) -> None:
+    compose = next(
+        (p for p in (ROOT / "compose.yml", ROOT / "docker-compose.yml") if p.exists()),
+        None,
+    )
+    if compose is None:
+        return
+    lines = compose.read_text().splitlines()
+    in_backend = False
+    in_env = False
+    backend_env_vars: list[tuple[int, str]] = []
+    current_service: str | None = None
+    service_profiles: dict[str, list[str]] = {}
+    service_ports: dict[str, list[tuple[int, str]]] = {}
+    in_ports = False
+    for idx, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent == 2 and stripped.endswith(":"):
+            current_service = stripped[:-1]
+            service_profiles.setdefault(current_service, [])
+            service_ports.setdefault(current_service, [])
+            in_backend = current_service == "backend"
+            in_env = False
+            in_ports = False
+            continue
+        if indent == 4:
+            in_env = in_backend and stripped == "environment:"
+            in_ports = stripped == "ports:"
+            if current_service and stripped.startswith("profiles:"):
+                raw_p = stripped.split(":", 1)[1].strip().strip("[]")
+                service_profiles[current_service] = [
+                    p.strip().strip("\"'") for p in raw_p.split(",") if p.strip()
+                ]
+            continue
+        if in_env and indent >= 6 and (":" in stripped or "=" in stripped):
+            sep = "=" if stripped.startswith("-") and "=" in stripped else ":"
+            var = stripped.split(sep, 1)[0].lstrip("- ").strip()
+            if var.startswith("OMEN_"):
+                backend_env_vars.append((idx, var))
+        if in_ports and current_service and indent >= 6 and stripped.startswith("-"):
+            port_spec = stripped.lstrip("- ").strip().strip("\"'")
+            host_port = port_spec.split(":")[0]
+            service_ports[current_service].append((idx, host_port))
+
+    backend_code = "\n".join(p.read_text() for p in (ROOT / "backend" / "omen").rglob("*.py"))
+    for idx, var in backend_env_vars:
+        if var not in backend_code:
+            errors.append(
+                f"{compose.name}:{idx}: env var `{var}` is set on backend"
+                " but never read in backend/omen/"
+            )
+
+    seen_unprofiled: dict[str, str] = {}
+    for svc, ports in service_ports.items():
+        if not service_profiles.get(svc):
+            for _, hp in ports:
+                seen_unprofiled[hp] = svc
+    for svc, ports in service_ports.items():
+        if service_profiles.get(svc):
+            for idx, hp in ports:
+                if hp in seen_unprofiled:
+                    errors.append(
+                        f"{compose.name}:{idx}: profiled service `{svc}` binds host port {hp}"
+                        f" already bound by unprofiled service `{seen_unprofiled[hp]}`"
+                    )
+
+
 def main() -> int:
     errors: list[str] = []
     check_noqa(errors)
@@ -256,6 +375,9 @@ def main() -> int:
     check_effect_suppressions(errors)
     check_spoiler_gate_regexes(errors)
     check_route_imports(errors)
+    check_hardcoded_hex_colors(errors)
+    check_lucide_stroke_width(errors)
+    check_compose(errors)
     check_file_length(errors)
     for e in errors:
         print(e)
