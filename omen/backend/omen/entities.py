@@ -241,6 +241,24 @@ class EntityStore:
     def delete_session(self, campaign_slug: str, session_slug: str) -> None:
         self._delete(campaign_slug, _SESSION_SPEC, session_slug)
 
+    def append_session_play_log(
+        self, campaign_slug: str, session_slug: str, entry: str
+    ) -> SessionDetail:
+        """Append a line to a Session's Play Log section, preserving frontmatter and extra sections."""
+        session = self.get_session(campaign_slug, session_slug)
+        existing_log = session.play_log.rstrip()
+        updated_log = f"{existing_log}\n{entry}" if existing_log else entry
+        payload = SessionWrite(
+            title=session.title,
+            session_number=session.session_number,
+            visibility=session.visibility,
+            prep=session.prep,
+            play_log=updated_log,
+            recap=session.recap,
+            dm_only_notes=session.dm_only_notes,
+        )
+        return self.update_session(campaign_slug, session_slug, payload)
+
     def list_npcs(self, campaign_slug: str) -> list[NPCSummary]:
         return self._list(campaign_slug, _NPC_SPEC)
 

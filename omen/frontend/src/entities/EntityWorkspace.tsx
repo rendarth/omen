@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { DocumentViewToggle } from "../DocumentViewToggle";
+import { useOptionalDiceRoller } from "../dice/DiceRollerContext";
 import type { EntityKind } from "./entityKinds";
 import { GenerateNextSessionPanel } from "./GenerateNextSessionPanel";
 import { useTerms } from "../terminology";
@@ -43,6 +44,7 @@ export function EntityWorkspace<
   F,
 >({ kind, ctx, onGenerateNextSession }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
+  const diceRoller = useOptionalDiceRoller();
   const { campaignSlug } = ctx;
   const tabLabels = entityLabels(terms)[kind.tab];
 
@@ -110,6 +112,27 @@ export function EntityWorkspace<
       cancelled = true;
     };
   }, [load]);
+
+  const setActiveSession = diceRoller?.setActiveSession;
+  useEffect(() => {
+    if (!setActiveSession || kind.tab !== "sessions") return;
+    if (selected) {
+      const title =
+        "title" in selected && typeof selected.title === "string"
+          ? selected.title
+          : selected.slug;
+      setActiveSession({
+        campaignSlug,
+        sessionSlug: selected.slug,
+        sessionTitle: title,
+      });
+    } else {
+      setActiveSession(null);
+    }
+    return () => {
+      setActiveSession(null);
+    };
+  }, [setActiveSession, kind.tab, campaignSlug, selected]);
 
   function resetTransient() {
     setError(null);

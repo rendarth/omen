@@ -1,4 +1,6 @@
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
+import { DiceRollerProvider } from "./dice/DiceRollerContext";
+import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
 import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
 import { TerminologyContext } from "./terminology";
@@ -58,6 +60,7 @@ export function App() {
 
   return (
     <TerminologyContext.Provider value={terms}>
+      <DiceRollerProvider>
       <div
         className="flex min-h-screen"
         style={{
@@ -111,7 +114,10 @@ export function App() {
             onCancel={ws.cancelProfileSwitch}
           />
         )}
+
+        <DiceRollerDrawer />
       </div>
+      </DiceRollerProvider>
     </TerminologyContext.Provider>
   );
 }

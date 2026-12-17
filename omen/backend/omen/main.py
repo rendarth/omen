@@ -15,6 +15,15 @@ from omen.campaigns import (
     CampaignStore,
 )
 from omen.credentials import CredentialsStore
+from omen.dice import (
+    DiceAppendRequest,
+    DiceNotationError,
+    DiceRng,
+    DiceRollRequest,
+    DiceRollResponse,
+    format_roll_markdown,
+    roll_expression,
+)
 from omen.entities import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -176,6 +185,7 @@ def create_app(
     embedding_provider: EmbeddingProvider | None = None,
     llm_provider: LLMProvider | None = None,
     tts_provider: TTSProvider | TTSProviderRegistry | None = None,
+    dice_rng: DiceRng | None = None,
 ) -> FastAPI:
     resolved_workspace = (
         workspace_dir
@@ -220,6 +230,40 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.post("/api/dice/roll", response_model=DiceRollResponse)
+    def roll_dice(payload: DiceRollRequest) -> DiceRollResponse:
+        if payload.append_to_session and (not payload.campaign_id or not payload.session_id):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="campaign_id and session_id are required when append_to_session is true.",
+            )
+        try:
+            result = roll_expression(payload.expression, label=payload.label, rng=dice_rng)
+        except DiceNotationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+        if payload.append_to_session and payload.campaign_id and payload.session_id:
+            entities.append_session_play_log(
+                payload.campaign_id,
+                payload.session_id,
+                format_roll_markdown(result),
+            )
+            result = result.model_copy(update={"appended_to_session": True})
+
+        return result
+
+    @app.post("/api/dice/append", response_model=DiceRollResponse)
+    def append_dice_roll(payload: DiceAppendRequest) -> DiceRollResponse:
+        entities.append_session_play_log(
+            payload.campaign_id,
+            payload.session_id,
+            format_roll_markdown(payload.roll),
+        )
+        return payload.roll.model_copy(update={"appended_to_session": True})
 
     @app.get("/api/tts/providers")
     def list_tts_providers() -> dict[str, list[str]]:

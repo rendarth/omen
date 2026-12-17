@@ -258,3 +258,49 @@ export interface TTSConfigUpdate {
   local_tts_url?: string | null;
   piper_model?: string | null;
 }
+
+export interface DieRoll {
+  sides: number;
+  value: number;
+  kept: boolean;
+  dropped: boolean;
+  exploded: boolean;
+  is_crit: boolean;
+  is_fumble: boolean;
+}
+
+export interface DiceTermResult {
+  sign: 1 | -1;
+  kind: "dice" | "modifier";
+  count?: number | null;
+  sides?: number | null;
+  keep_drop?: string | null;
+  exploding: boolean;
+  rolls: DieRoll[];
+  value?: number | null;
+  subtotal: number;
+}
+
+export interface DiceRollRequest {
+  expression: string;
+  label?: string | null;
+  campaign_id?: string | null;
+  session_id?: string | null;
+  append_to_session?: boolean;
+}
+
+export interface DiceRollResponse {
+  expression: string;
+  label?: string | null;
+  terms: DiceTermResult[];
+  rolls: DieRoll[];
+  modifier: number;
+  total: number;
+  appended_to_session: boolean;
+}
+
+export interface DiceAppendRequest {
+  campaign_id: string;
+  session_id: string;
+  roll: DiceRollResponse;
+}
