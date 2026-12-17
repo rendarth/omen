@@ -125,7 +125,7 @@ class RenderContext:
     heading_override: str | None = None
 
 
-def _render_markdown_document(
+def render_markdown_document(
     *,
     frontmatter_data: dict[str, object],
     heading: str,
@@ -133,7 +133,7 @@ def _render_markdown_document(
     extra_sections: list[tuple[str, str]] | None = None,
     preamble: str = "",
 ) -> str:
-    frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False).strip()
+    frontmatter = yaml.safe_dump(frontmatter_data, sort_keys=False, allow_unicode=True).strip()
     parts: list[str] = [f"# {heading}"]
     if preamble.strip():
         parts.append(preamble.strip())
@@ -148,6 +148,9 @@ def _render_markdown_document(
     return f"---\n{frontmatter}\n---\n\n{body}"
 
 
+_render_markdown_document = render_markdown_document
+
+
 def _parse_optional_int(value: object) -> int | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -158,7 +161,7 @@ def _parse_optional_int(value: object) -> int | None:
     return None
 
 
-def _parse_list_items(section: str) -> list[str]:
+def parse_list_items(section: str) -> list[str]:
     """Parse relationship entries, tolerating hand-edited bullet styles.
 
     Bullets (``-``, ``*``, ``+``), numbered items, plain lines, and indented
@@ -322,7 +325,7 @@ def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         voice=voice,
         disposition=disposition or None,
         resistance=resistance or None,
-        relationships=_parse_list_items(parsed.sections.get("relationships", "")),
+        relationships=parse_list_items(parsed.sections.get("relationships", "")),
         public_knowledge=parsed.sections.get("public knowledge", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         social_stats=social_stats,

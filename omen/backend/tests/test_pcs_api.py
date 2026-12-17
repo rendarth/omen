@@ -138,3 +138,39 @@ def test_pc_active_only_filtering_and_profile_switch_preserves_stats(
 
     bram = client.get(f"/api/campaigns/{campaign_slug}/pcs/bram").json()
     assert bram["stats"] == {"str": 18, "con": 16}
+
+
+def test_pcs_routes_unknown_campaign_and_entity_return_404(client: TestClient) -> None:
+    assert client.get("/api/campaigns/missing/pcs").status_code == 404
+    assert client.post("/api/campaigns/missing/pcs", json={"name": "Aria"}).status_code == 404
+
+    created = client.post(
+        "/api/campaigns",
+        json={"name": "PC 404 Camp", "system_profile": "dnd5e"},
+    )
+    slug = created.json()["slug"]
+    assert client.get(f"/api/campaigns/{slug}/pcs/no-such-pc").status_code == 404
+    assert (
+        client.put(
+            f"/api/campaigns/{slug}/pcs/no-such-pc",
+            json={"name": "Aria"},
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/campaigns/{slug}/pcs/no-such-pc").status_code == 404
+
+
+def test_pcs_routes_invalid_payload_return_422(client: TestClient) -> None:
+    created = client.post(
+        "/api/campaigns",
+        json={"name": "PC 422 Camp", "system_profile": "dnd5e"},
+    )
+    slug = created.json()["slug"]
+    assert client.post(f"/api/campaigns/{slug}/pcs", json={"name": "   "}).status_code == 422
+    assert (
+        client.post(
+            f"/api/campaigns/{slug}/pcs",
+            json={"name": "Aria", "hp_max": -5},
+        ).status_code
+        == 422
+    )

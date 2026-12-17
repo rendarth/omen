@@ -23,6 +23,7 @@ import type {
   AdHocTableRollResponse,
   RollTableDefinition,
 } from "../api/types";
+import { RollTriggerButton } from "../dice/RollTriggerButton";
 import { useTerms } from "../terminology";
 import type { WorkspaceSection } from "../workspace/useCampaignWorkspace";
 
@@ -425,9 +426,11 @@ export function AdHocPanel({
                 {Object.keys(card.stats).length > 0 && (
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {Object.entries(card.stats).map(([key, value]) => (
-                      <div
+                      <RollTriggerButton
                         key={key}
-                        className="border px-2.5 py-1.5 text-center"
+                        value={value}
+                        rollLabel={`${card.name} — ${key}`}
+                        className="border px-2.5 py-1.5 text-center transition-colors hover:opacity-90"
                         style={{
                           backgroundColor: "var(--bg-canvas)",
                           borderColor: "var(--border-subtle)",
@@ -443,7 +446,7 @@ export function AdHocPanel({
                         <div className="font-mono text-sm font-semibold">
                           {String(value ?? "—")}
                         </div>
-                      </div>
+                      </RollTriggerButton>
                     ))}
                   </div>
                 )}

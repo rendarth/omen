@@ -20,6 +20,7 @@ from omen.models import (
     RollTableDefinition,
     StatFieldSchema,
     StatValue,
+    SystemProfile,
 )
 from omen.system_profiles import SystemProfileRegistry
 
@@ -131,6 +132,114 @@ def _extract_hp_max(stats: dict[str, StatValue]) -> int | None:
     return None
 
 
+def roll_adhoc_character(
+    profile: SystemProfile,
+    payload: AdHocCharacterRequest,
+    rng: DiceRng | None = None,
+) -> AdHocCharacterResponse:
+    """Roll an ephemeral ad-hoc PC or NPC scratch card from a System Profile."""
+    stats: dict[str, StatValue] = {}
+    stat_rolls: dict[str, DiceRollResponse] = {}
+    for field in profile.stat_schema:
+        if field.roll_expression:
+            roll = roll_expression(field.roll_expression, label=field.label, rng=rng)
+            stat_rolls[field.key] = roll
+            stats[field.key] = _clamp_stat(roll.total, field)
+        elif field.default is not None:
+            stats[field.key] = field.default
+
+    hp_max = _extract_hp_max(stats)
+    target_category = "pc_gen" if payload.kind == "pc" else "npc_gen"
+    table_rolls: list[AdHocTableRollResponse] = []
+    traits: list[str] = []
+    for table in profile.roll_tables:
+        if table.category == target_category:
+            tr = evaluate_roll_table(table, rng=rng)
+            table_rolls.append(tr)
+            traits.append(tr.result)
+
+    default_name = "Ad-Hoc PC" if payload.kind == "pc" else "Ad-Hoc NPC"
+    resolved_name = (payload.name or "").strip() or default_name
+
+    return AdHocCharacterResponse(
+        scratch_id=uuid4().hex[:12],
+        kind=payload.kind,
+        name=resolved_name,
+        system_profile_id=profile.id,
+        stats=stats,
+        hp_current=hp_max,
+        hp_max=hp_max,
+        traits=traits,
+        statuses=[],
+        stat_rolls=stat_rolls,
+        table_rolls=table_rolls,
+    )
+
+
+def promote_adhoc_character(
+    entities: EntityStore,
+    campaign_slug: str,
+    payload: AdHocPromoteRequest,
+) -> AdHocPromoteResponse:
+    """Persist an ephemeral ad-hoc scratch card as a Campaign PC or NPC."""
+    if payload.kind == "pc":
+        note_lines: list[str] = []
+        if payload.traits:
+            note_lines.append("Traits: " + "; ".join(payload.traits))
+        if payload.notes.strip():
+            note_lines.append(payload.notes.strip())
+
+        pc = entities.create_pc(
+            campaign_slug,
+            PCWrite(
+                name=payload.name,
+                active=True,
+                hp_current=payload.hp_current,
+                hp_max=payload.hp_max,
+                stats=payload.stats,
+                statuses=payload.statuses,
+                notes="\n\n".join(note_lines),
+            ),
+        )
+        return AdHocPromoteResponse(
+            kind="pc",
+            slug=pc.slug,
+            name=pc.name,
+            pc=pc,
+        )
+
+    dm_lines: list[str] = []
+    if payload.hp_max is not None or payload.hp_current is not None:
+        hp_cur = payload.hp_current if payload.hp_current is not None else payload.hp_max
+        hp_max = payload.hp_max if payload.hp_max is not None else payload.hp_current
+        dm_lines.append(f"HP: {hp_cur}/{hp_max}")
+    if payload.stats:
+        stat_summary = ", ".join(f"{k}: {v}" for k, v in payload.stats.items())
+        dm_lines.append(f"Stats: {stat_summary}")
+    if payload.traits:
+        dm_lines.append("Traits: " + "; ".join(payload.traits))
+    if payload.statuses:
+        dm_lines.append("Statuses: " + ", ".join(payload.statuses))
+    if payload.notes.strip():
+        dm_lines.append(payload.notes.strip())
+
+    role = payload.role.strip() or (payload.traits[0] if payload.traits else "Ad-Hoc NPC")
+    npc = entities.create_npc(
+        campaign_slug,
+        NPCWrite(
+            name=payload.name,
+            role=role,
+            dm_only_notes="\n".join(dm_lines),
+        ),
+    )
+    return AdHocPromoteResponse(
+        kind="npc",
+        slug=npc.slug,
+        name=npc.name,
+        npc=npc,
+    )
+
+
 def register_adhoc_routes(
     app: FastAPI,
     store: CampaignStore,
@@ -147,43 +256,7 @@ def register_adhoc_routes(
     ) -> AdHocCharacterResponse:
         campaign = store.get(slug)
         profile = profiles.get(campaign.system_profile)
-
-        stats: dict[str, StatValue] = {}
-        stat_rolls: dict[str, DiceRollResponse] = {}
-        for field in profile.stat_schema:
-            if field.roll_expression:
-                roll = roll_expression(field.roll_expression, label=field.label, rng=dice_rng)
-                stat_rolls[field.key] = roll
-                stats[field.key] = _clamp_stat(roll.total, field)
-            elif field.default is not None:
-                stats[field.key] = field.default
-
-        hp_max = _extract_hp_max(stats)
-        target_category = "pc_gen" if payload.kind == "pc" else "npc_gen"
-        table_rolls: list[AdHocTableRollResponse] = []
-        traits: list[str] = []
-        for table in profile.roll_tables:
-            if table.category == target_category:
-                tr = evaluate_roll_table(table, rng=dice_rng)
-                table_rolls.append(tr)
-                traits.append(tr.result)
-
-        default_name = "Ad-Hoc PC" if payload.kind == "pc" else "Ad-Hoc NPC"
-        resolved_name = (payload.name or "").strip() or default_name
-
-        return AdHocCharacterResponse(
-            scratch_id=uuid4().hex[:12],
-            kind=payload.kind,
-            name=resolved_name,
-            system_profile_id=profile.id,
-            stats=stats,
-            hp_current=hp_max,
-            hp_max=hp_max,
-            traits=traits,
-            statuses=[],
-            stat_rolls=stat_rolls,
-            table_rolls=table_rolls,
-        )
+        return roll_adhoc_character(profile, payload, rng=dice_rng)
 
     @app.post(
         "/api/campaigns/{slug}/adhoc/table",
@@ -208,62 +281,5 @@ def register_adhoc_routes(
     def promote_adhoc_character_route(
         slug: str, payload: AdHocPromoteRequest
     ) -> AdHocPromoteResponse:
-        # Ensure campaign exists
         store.get(slug)
-
-        if payload.kind == "pc":
-            note_lines: list[str] = []
-            if payload.traits:
-                note_lines.append("Traits: " + "; ".join(payload.traits))
-            if payload.notes.strip():
-                note_lines.append(payload.notes.strip())
-
-            pc = entities.create_pc(
-                slug,
-                PCWrite(
-                    name=payload.name,
-                    active=True,
-                    hp_current=payload.hp_current,
-                    hp_max=payload.hp_max,
-                    stats=payload.stats,
-                    statuses=payload.statuses,
-                    notes="\n\n".join(note_lines),
-                ),
-            )
-            return AdHocPromoteResponse(
-                kind="pc",
-                slug=pc.slug,
-                name=pc.name,
-                pc=pc,
-            )
-
-        dm_lines: list[str] = []
-        if payload.hp_max is not None or payload.hp_current is not None:
-            hp_cur = payload.hp_current if payload.hp_current is not None else payload.hp_max
-            hp_max = payload.hp_max if payload.hp_max is not None else payload.hp_current
-            dm_lines.append(f"HP: {hp_cur}/{hp_max}")
-        if payload.stats:
-            stat_summary = ", ".join(f"{k}: {v}" for k, v in payload.stats.items())
-            dm_lines.append(f"Stats: {stat_summary}")
-        if payload.traits:
-            dm_lines.append("Traits: " + "; ".join(payload.traits))
-        if payload.statuses:
-            dm_lines.append("Statuses: " + ", ".join(payload.statuses))
-        if payload.notes.strip():
-            dm_lines.append(payload.notes.strip())
-
-        role = payload.role.strip() or (payload.traits[0] if payload.traits else "Ad-Hoc NPC")
-        npc = entities.create_npc(
-            slug,
-            NPCWrite(
-                name=payload.name,
-                role=role,
-                dm_only_notes="\n".join(dm_lines),
-            ),
-        )
-        return AdHocPromoteResponse(
-            kind="npc",
-            slug=npc.slug,
-            name=npc.name,
-            npc=npc,
-        )
+        return promote_adhoc_character(entities, slug, payload)

@@ -235,3 +235,89 @@ def test_generate_encounter_ai_fallback_when_theme_missing(tmp_path: Path) -> No
     assert len(data["combatants"]) >= 1
     assert data["combatants"][0]["label"] == "Clockwork Hound #1"
     assert data["combatants"][0]["hp_max"] == 22
+
+
+def test_update_encounter_preserves_hand_edited_markdown(tmp_path: Path) -> None:
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    create_resp = client.post(
+        f"/api/campaigns/{slug}/encounters",
+        json={
+            "name": "Bridge Ambush",
+            "difficulty": "medium",
+            "notes": "Initial notes.",
+            "combatants": [],
+        },
+    )
+    assert create_resp.status_code == 201
+    enc_slug = create_resp.json()["slug"]
+    md_path = tmp_path / slug / "encounters" / f"{enc_slug}.md"
+
+    hand_edited = (
+        "---\n"
+        f"id: {enc_slug}\n"
+        "name: Bridge Ambush\n"
+        "difficulty: medium\n"
+        "visibility: dm-only\n"
+        "budget_target: 0.0\n"
+        "budget_used: 0.0\n"
+        "terrain: flooded stone bridge\n"
+        "combatants: []\n"
+        "---\n\n"
+        "# Bridge Ambush\n\n"
+        "Rain lashes the parapet.\n\n"
+        "## Notes\n\n"
+        "Initial notes.\n\n"
+        "## Tactics\n\n"
+        "Archers fire from the northern tower.\n"
+    )
+    md_path.write_text(hand_edited, encoding="utf-8")
+
+    update_resp = client.put(
+        f"/api/campaigns/{slug}/encounters/{enc_slug}",
+        json={
+            "name": "Bridge Ambush",
+            "difficulty": "hard",
+            "notes": "Updated notes.",
+            "combatants": [],
+        },
+    )
+    assert update_resp.status_code == 200
+    updated_raw = md_path.read_text(encoding="utf-8")
+    assert "terrain: flooded stone bridge" in updated_raw
+    assert "Rain lashes the parapet." in updated_raw
+    assert "## Tactics" in updated_raw
+    assert "Archers fire from the northern tower." in updated_raw
+
+
+def test_encounters_reject_traversal_slugs(tmp_path: Path) -> None:
+    import pytest
+
+    from omen.bestiary import BestiaryStore
+    from omen.campaigns import CampaignStore
+    from omen.encounters import EncounterNotFoundError, EncounterStore, EncounterWrite
+    from omen.entities import EntityStore
+    from omen.system_profiles import SystemProfileRegistry
+
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    campaigns = CampaignStore(tmp_path)
+    profiles = SystemProfileRegistry()
+    store = EncounterStore(
+        campaigns,
+        EntityStore(campaigns),
+        profiles,
+        BestiaryStore(campaigns, profiles),
+    )
+    payload = EncounterWrite(name="Bad")
+    for bad_slug in ("../escape", "sub/dir", "bad\\slug"):
+        with pytest.raises(EncounterNotFoundError):
+            store.get_encounter(slug, bad_slug)
+        with pytest.raises(EncounterNotFoundError):
+            store.update_encounter(slug, bad_slug, payload)
+        with pytest.raises(EncounterNotFoundError):
+            store.delete_encounter(slug, bad_slug)

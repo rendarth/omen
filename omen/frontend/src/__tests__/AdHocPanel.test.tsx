@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdHocPanel } from "../adhoc/AdHocPanel";
 import * as api from "../api";
 import type { RollTableDefinition } from "../api/types";
+import { DiceRollerProvider } from "../dice/DiceRollerContext";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -13,6 +14,7 @@ vi.mock("../api", async (importOriginal) => {
     rollAdHocCharacter: vi.fn(),
     rollAdHocTable: vi.fn(),
     promoteAdHocCharacter: vi.fn(),
+    rollDice: vi.fn(),
   };
 });
 
@@ -152,5 +154,67 @@ describe("AdHocPanel", () => {
     );
     expect(await screen.findByText("Friendly")).toBeInTheDocument();
     expect(screen.getByText("Offers aid.")).toBeInTheDocument();
+  });
+
+  it("triggers click-to-roll on scratch card rolled stats via DiceRollerProvider", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.rollAdHocCharacter).mockResolvedValue({
+      scratch_id: "sc-2",
+      kind: "npc",
+      name: "Vaelen",
+      system_profile_id: "knave",
+      stats: { str: 3, dex: -1 },
+      hp_current: 6,
+      hp_max: 6,
+      traits: [],
+      statuses: [],
+      stat_rolls: {},
+      table_rolls: [],
+    });
+    vi.mocked(api.rollDice).mockResolvedValue({
+      expression: "1d20+3",
+      total: 17,
+      terms: [],
+      rolls: [
+        {
+          sides: 20,
+          value: 14,
+          kept: true,
+          dropped: false,
+          exploded: false,
+          is_crit: false,
+          is_fumble: false,
+        },
+      ],
+      modifier: 3,
+      label: "Vaelen — str",
+      appended_to_session: false,
+    });
+
+    render(
+      <DiceRollerProvider>
+        <AdHocPanel
+          campaignSlug="test-campaign"
+          rollTables={SAMPLE_TABLES}
+          onNavigateToSection={vi.fn()}
+        />
+      </DiceRollerProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: /^roll npc$/i }));
+
+    const statButton = await screen.findByRole("button", {
+      name: "Roll Vaelen — str",
+    });
+    await user.click(statButton);
+
+    await waitFor(() => {
+      expect(api.rollDice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expression: "1d20+3",
+          label: "Vaelen — str",
+        })
+      );
+    });
   });
 });

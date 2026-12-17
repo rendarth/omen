@@ -13,14 +13,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
 from pydantic import BaseModel, Field
 
 from omen.bestiary import BestiaryStore
 from omen.campaigns import CampaignStore, slugify, split_frontmatter
 from omen.dice import DiceRng
 from omen.entities import EntityStore
-from omen.entity_markdown import parse_known_h2_sections
+from omen.entity_markdown import parse_known_h2_sections, render_markdown_document
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, is_local_model
 from omen.models import BestiaryEntryDetail, EncounterDifficultyTier, NonBlankStr
 from omen.rulebooks import RulebookStore
@@ -106,39 +105,58 @@ class EncounterGenerateResponse(BaseModel):
     notes: str = ""
 
 
-def render_encounter_markdown(slug: str, payload: EncounterWrite) -> str:
+def render_encounter_markdown(
+    slug: str,
+    payload: EncounterWrite,
+    *,
+    existing_meta: dict[str, Any] | None = None,
+    extra_sections: list[tuple[str, str]] | None = None,
+    preamble: str = "",
+) -> str:
     """Serialize an Encounter to YAML frontmatter + Markdown body."""
-    frontmatter: dict[str, Any] = {
-        "id": slug,
-        "name": payload.name,
-        "difficulty": payload.difficulty,
-        "visibility": "dm-only",
-        "budget_target": payload.budget_target,
-        "budget_used": payload.budget_used,
-    }
+    frontmatter: dict[str, Any] = dict(existing_meta) if existing_meta else {}
+    frontmatter.update(
+        {
+            "id": slug,
+            "name": payload.name,
+            "difficulty": payload.difficulty,
+            "visibility": "dm-only",
+            "budget_target": payload.budget_target,
+            "budget_used": payload.budget_used,
+        }
+    )
     if payload.session_slug:
         frontmatter["session_slug"] = payload.session_slug
+    else:
+        frontmatter.pop("session_slug", None)
     if payload.theme:
         frontmatter["theme"] = payload.theme
+    else:
+        frontmatter.pop("theme", None)
     if payload.party_summary:
         frontmatter["party_summary"] = payload.party_summary
+    else:
+        frontmatter.pop("party_summary", None)
     frontmatter["combatants"] = [c.model_dump() for c in payload.combatants]
 
-    yaml_text = yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True).strip()
-    parts: list[str] = [f"---\n{yaml_text}\n---\n", f"# {payload.name}\n"]
-
+    sections: list[tuple[str, str]] = []
     if payload.combatants:
         lines = []
         for c in payload.combatants:
             status_str = f" [{', '.join(c.statuses)}]" if c.statuses else ""
             init_str = f" (Init {c.initiative})" if c.initiative is not None else ""
             lines.append(f"- {c.label}: {c.hp_current}/{c.hp_max} HP{init_str}{status_str}")
-        parts.append("## Combatants\n\n" + "\n".join(lines) + "\n")
-
+        sections.append(("Combatants", "\n".join(lines)))
     if payload.notes.strip():
-        parts.append(f"## Notes\n\n{payload.notes.strip()}\n")
+        sections.append(("Notes", payload.notes.strip()))
 
-    return "\n".join(parts)
+    return render_markdown_document(
+        frontmatter_data=frontmatter,
+        heading=payload.name,
+        sections=sections,
+        extra_sections=extra_sections,
+        preamble=preamble,
+    )
 
 
 def parse_encounter_markdown(raw: str, fallback_slug: str) -> EncounterDetail:
@@ -266,7 +284,19 @@ class EncounterStore:
             raise EncounterNotFoundError(
                 f"Encounter '{encounter_slug}' not found in campaign '{campaign_slug}'."
             )
-        path.write_text(render_encounter_markdown(encounter_slug, payload), encoding="utf-8")
+        existing_raw = path.read_text(encoding="utf-8")
+        existing_meta, existing_body = split_frontmatter(existing_raw)
+        parsed = parse_known_h2_sections(existing_body, _KNOWN_SECTIONS)
+        path.write_text(
+            render_encounter_markdown(
+                encounter_slug,
+                payload,
+                existing_meta=existing_meta,
+                extra_sections=parsed.extra_sections,
+                preamble=parsed.preamble,
+            ),
+            encoding="utf-8",
+        )
         return self.get_encounter(campaign_slug, encounter_slug)
 
     def delete_encounter(self, campaign_slug: str, encounter_slug: str) -> None:

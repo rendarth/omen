@@ -154,3 +154,39 @@ def test_promote_adhoc_npc_persists_campaign_npc_markdown(tmp_path: Path) -> Non
     assert body["name"] == "Dockhand Mirek"
     assert "Soft-spoken and calculating" in body["dm_only_notes"]
     assert "HP: 7/10" in body["dm_only_notes"]
+
+
+def test_adhoc_routes_unknown_campaign_return_404(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path))
+    char_resp = client.post(
+        "/api/campaigns/does-not-exist/adhoc/character",
+        json={"kind": "npc"},
+    )
+    assert char_resp.status_code == 404
+
+    promote_resp = client.post(
+        "/api/campaigns/does-not-exist/adhoc/promote",
+        json={"kind": "npc", "name": "Ghost"},
+    )
+    assert promote_resp.status_code == 404
+
+
+def test_adhoc_routes_invalid_payload_return_422(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path))
+    created = client.post(
+        "/api/campaigns",
+        json={"name": "AdHoc Validation", "system_profile": "knave"},
+    )
+    slug = created.json()["slug"]
+
+    bad_char = client.post(
+        f"/api/campaigns/{slug}/adhoc/character",
+        json={"kind": "monster"},
+    )
+    assert bad_char.status_code == 422
+
+    bad_promote = client.post(
+        f"/api/campaigns/{slug}/adhoc/promote",
+        json={"kind": "pc", "name": "   "},
+    )
+    assert bad_promote.status_code == 422

@@ -275,3 +275,84 @@ def test_bestiary_stat_blocks_never_leak_into_npc_dialogue(tmp_path: Path) -> No
     all_prompt_text = "\n".join(m["content"] for m in fake_llm.calls[0].messages)
     assert "SECRET_BESTIARY_WEAKNESS_999" not in all_prompt_text
     assert "Crypt Wraith" not in all_prompt_text
+
+
+def test_update_bestiary_preserves_hand_edited_markdown(tmp_path: Path) -> None:
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    create_resp = client.post(
+        f"/api/campaigns/{slug}/bestiary",
+        json={
+            "name": "Bog Stalker",
+            "role": "Skirmisher",
+            "threat_value": 200.0,
+            "max_hp": 18,
+            "attacks": ["Claw +4 (1d6+2)"],
+            "notes": "Hunts in mist.",
+        },
+    )
+    assert create_resp.status_code == 201
+    entry_slug = create_resp.json()["slug"]
+    md_path = tmp_path / slug / "bestiary" / f"{entry_slug}.md"
+
+    hand_edited = (
+        "---\n"
+        f"id: {entry_slug}\n"
+        "name: Bog Stalker\n"
+        "role: Skirmisher\n"
+        "threat_value: 200.0\n"
+        "max_hp: 18\n"
+        "visibility: dm-only\n"
+        "custom_source: Swamp Compendium p.14\n"
+        "---\n\n"
+        "# Bog Stalker\n\n"
+        "Hand-written preamble lore.\n\n"
+        "## Attacks\n\n"
+        "- Claw +4 (1d6+2)\n\n"
+        "## Notes\n\n"
+        "Hunts in mist.\n\n"
+        "## Habitat\n\n"
+        "Sunken peat bogs.\n"
+    )
+    md_path.write_text(hand_edited, encoding="utf-8")
+
+    update_resp = client.put(
+        f"/api/campaigns/{slug}/bestiary/{entry_slug}",
+        json={
+            "name": "Bog Stalker",
+            "role": "Skirmisher",
+            "threat_value": 250.0,
+            "max_hp": 24,
+            "attacks": ["Claw +5 (1d6+3)"],
+            "notes": "Updated notes.",
+        },
+    )
+    assert update_resp.status_code == 200
+    updated_raw = md_path.read_text(encoding="utf-8")
+    assert "custom_source: Swamp Compendium p.14" in updated_raw
+    assert "Hand-written preamble lore." in updated_raw
+    assert "## Habitat" in updated_raw
+    assert "Sunken peat bogs." in updated_raw
+
+
+def test_bestiary_rejects_traversal_slugs(tmp_path: Path) -> None:
+    import pytest
+
+    from omen.bestiary import BestiaryNotFoundError, BestiaryStore
+    from omen.campaigns import CampaignStore
+    from omen.models import BestiaryEntryWrite
+    from omen.system_profiles import SystemProfileRegistry
+
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    slug = _create_campaign(client, profile="dnd5e")
+
+    store = BestiaryStore(CampaignStore(tmp_path), SystemProfileRegistry())
+    payload = BestiaryEntryWrite(name="Bad", role="Minion", threat_value=1.0, max_hp=5)
+    for bad_slug in ("../escape", "sub/dir", "bad\\slug"):
+        with pytest.raises(BestiaryNotFoundError):
+            store.update_entry(slug, bad_slug, payload)
+        with pytest.raises(BestiaryNotFoundError):
+            store.delete_entry(slug, bad_slug)

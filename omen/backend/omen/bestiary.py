@@ -12,11 +12,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
 from fastapi import APIRouter, HTTPException, Query, status
 
 from omen.campaigns import CampaignNotFoundError, CampaignStore, slugify, split_frontmatter
-from omen.entity_markdown import parse_known_h2_sections
+from omen.entity_markdown import (
+    parse_known_h2_sections,
+    parse_list_items,
+    render_markdown_document,
+)
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError, is_local_model
 from omen.models import (
     BestiaryDraftRequest,
@@ -41,51 +44,56 @@ class BestiaryNotFoundError(Exception):
     pass
 
 
-def _parse_list_items(section: str) -> list[str]:
-    items: list[str] = []
-    for raw_line in section.splitlines():
-        stripped = raw_line.strip()
-        if not stripped:
-            continue
-        if stripped.startswith(("- ", "* ")):
-            item = stripped[2:].strip()
-            if item:
-                items.append(item)
-        else:
-            items.append(stripped)
-    return items
-
-
-def render_bestiary_markdown(slug: str, payload: BestiaryEntryWrite) -> str:
+def render_bestiary_markdown(
+    slug: str,
+    payload: BestiaryEntryWrite,
+    *,
+    existing_meta: dict[str, Any] | None = None,
+    extra_sections: list[tuple[str, str]] | None = None,
+    preamble: str = "",
+) -> str:
     """Serialize a Bestiary entry to YAML frontmatter + Markdown body."""
-    frontmatter: dict[str, Any] = {
-        "id": slug,
-        "name": payload.name,
-        "role": payload.role,
-        "threat_value": payload.threat_value,
-        "max_hp": payload.max_hp,
-        "visibility": "dm-only",
-    }
+    frontmatter: dict[str, Any] = dict(existing_meta) if existing_meta else {}
+    frontmatter.update(
+        {
+            "id": slug,
+            "name": payload.name,
+            "role": payload.role,
+            "threat_value": payload.threat_value,
+            "max_hp": payload.max_hp,
+            "visibility": "dm-only",
+        }
+    )
     if payload.hp_dice is not None:
         frontmatter["hp_dice"] = payload.hp_dice
+    else:
+        frontmatter.pop("hp_dice", None)
     if payload.defense is not None:
         frontmatter["defense"] = payload.defense
+    else:
+        frontmatter.pop("defense", None)
     if payload.stats:
         frontmatter["stats"] = payload.stats
+    else:
+        frontmatter.pop("stats", None)
     if payload.tags:
         frontmatter["tags"] = payload.tags
+    else:
+        frontmatter.pop("tags", None)
 
-    yaml_text = yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True).strip()
-    parts: list[str] = [f"---\n{yaml_text}\n---\n", f"# {payload.name}\n"]
-
+    sections: list[tuple[str, str]] = []
     if payload.attacks:
-        attack_lines = "\n".join(f"- {atk}" for atk in payload.attacks)
-        parts.append(f"## Attacks\n\n{attack_lines}\n")
-
+        sections.append(("Attacks", "\n".join(f"- {atk}" for atk in payload.attacks)))
     if payload.notes.strip():
-        parts.append(f"## Notes\n\n{payload.notes.strip()}\n")
+        sections.append(("Notes", payload.notes.strip()))
 
-    return "\n".join(parts)
+    return render_markdown_document(
+        frontmatter_data=frontmatter,
+        heading=payload.name,
+        sections=sections,
+        extra_sections=extra_sections,
+        preamble=preamble,
+    )
 
 
 def parse_bestiary_markdown(
@@ -118,7 +126,7 @@ def parse_bestiary_markdown(
     tags = [str(t) for t in tags_raw] if isinstance(tags_raw, list) else []
 
     attacks_section = parsed.sections.get("attacks", "")
-    attacks = _parse_list_items(attacks_section) if attacks_section else []
+    attacks = parse_list_items(attacks_section) if attacks_section else []
     meta_attacks = meta.get("attacks")
     if not attacks and isinstance(meta_attacks, list):
         attacks = [str(a) for a in meta_attacks]
@@ -178,6 +186,11 @@ class BestiaryStore:
     def _bestiary_dir(self, campaign_slug: str) -> Path:
         # Ensure campaign exists (raises CampaignNotFoundError if missing)
         return self._store.get_campaign_dir(campaign_slug) / BESTIARY_SUBDIR
+
+    def _entry_path(self, campaign_slug: str, entry_slug: str) -> Path:
+        if "/" in entry_slug or "\\" in entry_slug or ".." in entry_slug:
+            raise BestiaryNotFoundError(f"Invalid bestiary slug '{entry_slug}'.")
+        return self._bestiary_dir(campaign_slug) / f"{entry_slug}.md"
 
     def _base_entries(self, campaign_slug: str) -> dict[str, BestiaryEntryDetail]:
         campaign = self._store.get(campaign_slug)
@@ -266,23 +279,37 @@ class BestiaryStore:
         entry_slug: str,
         payload: BestiaryEntryWrite,
     ) -> BestiaryEntryDetail:
-        bestiary_dir = self._bestiary_dir(campaign_slug)
-        md_path = bestiary_dir / f"{entry_slug}.md"
+        md_path = self._entry_path(campaign_slug, entry_slug)
         base = self._base_entries(campaign_slug)
 
         if not md_path.exists() and entry_slug not in base:
             raise BestiaryNotFoundError(f"Bestiary entry '{entry_slug}' not found.")
 
-        bestiary_dir.mkdir(parents=True, exist_ok=True)
-        raw = render_bestiary_markdown(entry_slug, payload)
+        existing_meta: dict[str, Any] | None = None
+        extra_sections: list[tuple[str, str]] | None = None
+        preamble = ""
+        if md_path.exists():
+            existing_raw = md_path.read_text(encoding="utf-8")
+            existing_meta, existing_body = split_frontmatter(existing_raw)
+            parsed = parse_known_h2_sections(existing_body, _KNOWN_SECTIONS)
+            extra_sections = parsed.extra_sections
+            preamble = parsed.preamble
+
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        raw = render_bestiary_markdown(
+            entry_slug,
+            payload,
+            existing_meta=existing_meta,
+            extra_sections=extra_sections,
+            preamble=preamble,
+        )
         md_path.write_text(raw, encoding="utf-8")
 
         source: BestiarySource = "override" if entry_slug in base else "campaign"
         return parse_bestiary_markdown(raw, entry_slug, source)
 
     def delete_entry(self, campaign_slug: str, entry_slug: str) -> None:
-        bestiary_dir = self._bestiary_dir(campaign_slug)
-        md_path = bestiary_dir / f"{entry_slug}.md"
+        md_path = self._entry_path(campaign_slug, entry_slug)
         if not md_path.exists():
             raise BestiaryNotFoundError(
                 f"No campaign-local bestiary entry '{entry_slug}' to delete."

@@ -4,7 +4,9 @@ import {
   useContext,
   useMemo,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { appendDiceRoll, rollDice, type DiceRollResponse } from "../api";
 import { useTerms } from "../terminology";
@@ -36,7 +38,7 @@ export interface DiceRollerContextValue {
   autoAppend: boolean;
   setAutoAppend: (value: boolean) => void;
   activeSession: ActiveSessionTarget | null;
-  setActiveSession: (target: ActiveSessionTarget | null) => void;
+  setActiveSession: Dispatch<SetStateAction<ActiveSessionTarget | null>>;
   rolling: boolean;
   error: string | null;
   roll: (

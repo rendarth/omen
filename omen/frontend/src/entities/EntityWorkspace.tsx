@@ -115,7 +115,13 @@ export function EntityWorkspace<
 
   const setActiveSession = diceRoller?.setActiveSession;
   useEffect(() => {
-    if (!setActiveSession || kind.tab !== "sessions") return;
+    if (!setActiveSession) return;
+    if (kind.tab !== "sessions") {
+      setActiveSession((prev) =>
+        prev && prev.campaignSlug !== campaignSlug ? null : prev
+      );
+      return;
+    }
     if (selected) {
       const title =
         "title" in selected && typeof selected.title === "string"
@@ -129,9 +135,6 @@ export function EntityWorkspace<
     } else {
       setActiveSession(null);
     }
-    return () => {
-      setActiveSession(null);
-    };
   }, [setActiveSession, kind.tab, campaignSlug, selected]);
 
   function resetTransient() {

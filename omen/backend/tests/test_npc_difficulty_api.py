@@ -118,3 +118,20 @@ def test_update_npc_preserves_manual_stat_overrides(client: TestClient) -> None:
     assert data["social_stats"][stat_key] == 22
     assert data["social_stats"]["insight"] == 17
     assert data["roleplay_posture"].strip() != ""
+
+
+def test_npc_difficulty_preview_unknown_campaign_returns_404(client: TestClient) -> None:
+    resp = client.post(
+        "/api/campaigns/missing-campaign/npcs/difficulty-preview",
+        json={"disposition": "neutral", "resistance": "moderate"},
+    )
+    assert resp.status_code == 404
+
+
+def test_npc_difficulty_preview_invalid_payload_returns_422(client: TestClient) -> None:
+    slug = _create_campaign(client, system_profile="dnd-5e")
+    resp = client.post(
+        f"/api/campaigns/{slug}/npcs/difficulty-preview",
+        json={"disposition": "not-a-valid-disposition"},
+    )
+    assert resp.status_code == 422

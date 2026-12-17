@@ -28,7 +28,7 @@ class SpoilerGateError(Exception):
 
 NPC_VISIBLE_FIELDS: dict[EntityKind, tuple[str, ...]] = {
     "campaign": ("name", "description", "markdown"),
-    "npc": ("name", "role", "relationships", "public_knowledge"),
+    "npc": ("name", "role", "relationships", "public_knowledge", "roleplay_posture"),
     "session": ("title", "recap", "play_log"),
     "plot_thread": ("title", "status", "what_happened", "active_tensions"),
 }
@@ -111,10 +111,7 @@ def build_npc_dialogue_messages(
         npc_lines.append(f"Relationships: {', '.join(_items(self_view, 'relationships'))}")
     if _text(self_view, "public_knowledge"):
         npc_lines.append(f"What you know:\n{_text(self_view, 'public_knowledge')}")
-    posture = strip_restricted_markdown(
-        getattr(speaking_npc, "roleplay_posture", "") or "",
-        npc_slug,
-    )
+    posture = _text(self_view, "roleplay_posture")
     if posture:
         npc_lines.append(f"Roleplay Posture:\n{posture}")
     context_parts.append("Your Character Profile:\n" + "\n".join(npc_lines))
