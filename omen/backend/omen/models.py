@@ -30,6 +30,24 @@ def _validate_api_base(value: str | None) -> str | None:
 
 
 ApiBaseUrl = Annotated[str | None, AfterValidator(_validate_api_base)]
+
+
+def _validate_piper_model(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return ""
+    if len(stripped) > 512:
+        raise ValueError("piper_model must be at most 512 characters")
+    if stripped.startswith("-"):
+        raise ValueError("piper_model must not start with '-'")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in stripped):
+        raise ValueError("piper_model must not contain control characters")
+    return stripped
+
+
+PiperModelStr = Annotated[str | None, AfterValidator(_validate_piper_model)]
 LLMMode = Literal["cloud", "local"]
 LLMTaskTier = Literal["npc_dialogue", "synthesis", "embeddings"]
 
@@ -275,4 +293,4 @@ class TTSConfigResponse(BaseModel):
 
 class TTSConfigUpdate(BaseModel):
     local_tts_url: ApiBaseUrl = None
-    piper_model: str | None = None
+    piper_model: PiperModelStr = None

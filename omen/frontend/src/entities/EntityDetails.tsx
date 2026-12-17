@@ -8,7 +8,6 @@ import {
   type SessionDetail,
 } from "../api";
 import {
-  DMOnlyBlock,
   DMOnlyCard,
   EditorialSection,
   SpoilerGateCallout,
@@ -77,75 +76,78 @@ export function SessionView({
 export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
   const terms = useTerms();
   return (
-    <div className="space-y-5">
-      <div
-        className="flex flex-wrap gap-x-6 gap-y-2 border px-3.5 py-2.5 text-xs"
-        style={{
-          backgroundColor: "var(--bg-elevated)",
-          borderColor: "var(--border-subtle)",
-          borderRadius: "var(--radius-sm)",
-        }}
-      >
-        <div>
-          <span style={{ color: "var(--text-muted)" }}>Role: </span>
-          <span>{detail.role || "Unassigned"}</span>
-        </div>
-        <div>
-          <span style={{ color: "var(--text-muted)" }}>TTS Provider: </span>
-          <span className="font-mono">{detail.voice.provider}</span>
-        </div>
-        <div>
-          <span style={{ color: "var(--text-muted)" }}>Voice ID: </span>
-          <span className="font-mono">{detail.voice.voice_id || "default"}</span>
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <h4
-          className="text-xs font-semibold uppercase tracking-wider"
-          style={{ color: "var(--text-secondary)" }}
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="space-y-5">
+        <div
+          className="flex flex-wrap gap-x-6 gap-y-2 border px-3.5 py-2.5 text-xs"
+          style={{
+            backgroundColor: "var(--bg-elevated)",
+            borderColor: "var(--border-subtle)",
+            borderRadius: "var(--radius-sm)",
+          }}
         >
-          Relationships
-        </h4>
-        {detail.relationships.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {detail.relationships.map((rel, idx) => (
-              <li key={idx}>{rel}</li>
-            ))}
-          </ul>
+          <div>
+            <span style={{ color: "var(--text-muted)" }}>Role: </span>
+            <span>{detail.role || "Unassigned"}</span>
+          </div>
+          <div>
+            <span style={{ color: "var(--text-muted)" }}>TTS Provider: </span>
+            <span className="font-mono">{detail.voice.provider}</span>
+          </div>
+          <div>
+            <span style={{ color: "var(--text-muted)" }}>Voice ID: </span>
+            <span className="font-mono">{detail.voice.voice_id || "default"}</span>
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <h4
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            Relationships
+          </h4>
+          {detail.relationships.length > 0 ? (
+            <ul className="list-disc space-y-1 pl-5 text-sm">
+              {detail.relationships.map((rel, idx) => (
+                <li key={idx}>{rel}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
+              No relationships recorded.
+            </p>
+          )}
+        </div>
+        <EditorialSection
+          heading="Public Knowledge"
+          content={detail.public_knowledge}
+          emptyLabel="No public knowledge recorded."
+        />
+        {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
+          <NPCDialogueBox
+            key={`${ctx.campaignSlug}:${detail.slug}`}
+            campaignSlug={ctx.campaignSlug}
+            npcSlug={detail.slug}
+            npcName={detail.name}
+          />
         ) : (
-          <p className="text-sm italic" style={{ color: "var(--text-muted)" }}>
-            No relationships recorded.
-          </p>
+          <SpoilerGateCallout
+            pillLabel="Spoiler Gate"
+            headerText={`Live ${terms.npc} Dialogue Unavailable`}
+          >
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              This {terms.npc} has visibility{" "}
+              <code className="font-mono text-xs">{detail.visibility}</code> and is hidden from
+              itself by the Spoiler Gate. Set visibility to{" "}
+              <code className="font-mono text-xs">public</code> or{" "}
+              <code className="font-mono text-xs">{`npc:${detail.slug}`}</code> to enable live
+              dialogue.
+            </p>
+          </SpoilerGateCallout>
         )}
       </div>
-      <EditorialSection
-        heading="Public Knowledge"
-        content={detail.public_knowledge}
-        emptyLabel="No public knowledge recorded."
-      />
-      <DMOnlyBlock content={detail.dm_only_notes} />
-      {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
-        <NPCDialogueBox
-          key={`${ctx.campaignSlug}:${detail.slug}`}
-          campaignSlug={ctx.campaignSlug}
-          npcSlug={detail.slug}
-          npcName={detail.name}
-        />
-      ) : (
-        <SpoilerGateCallout
-          pillLabel="Spoiler Gate"
-          headerText={`Live ${terms.npc} Dialogue Unavailable`}
-        >
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            This {terms.npc} has visibility{" "}
-            <code className="font-mono text-xs">{detail.visibility}</code> and is hidden from
-            itself by the Spoiler Gate. Set visibility to{" "}
-            <code className="font-mono text-xs">public</code> or{" "}
-            <code className="font-mono text-xs">{`npc:${detail.slug}`}</code> to enable live
-            dialogue.
-          </p>
-        </SpoilerGateCallout>
-      )}
+
+      <DMOnlyCard notes={detail.dm_only_notes} />
     </div>
   );
 }

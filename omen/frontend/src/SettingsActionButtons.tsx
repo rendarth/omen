@@ -32,7 +32,7 @@ export function SettingsActionButtons({
         disabled={saving}
         className="border px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
         style={{
-          backgroundColor: "var(--bg-base)",
+          backgroundColor: "var(--bg-elevated)",
           borderColor: "var(--border-subtle)",
           color: "var(--text-secondary)",
           borderRadius: "var(--radius-sm)",

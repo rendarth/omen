@@ -110,6 +110,7 @@ export function OllamaSettingsSection({
         >
           {displayError && (
             <div
+              role="alert"
               className="border px-3 py-2 text-xs"
               style={{
                 borderColor: "var(--danger)",
@@ -155,14 +156,14 @@ export function OllamaSettingsSection({
               placeholder="http://localhost:11434"
               className="w-full max-w-md border px-2.5 py-1.5 text-xs font-mono outline-none"
               style={{
-                backgroundColor: "var(--bg-base)",
+                backgroundColor: "var(--bg-canvas)",
                 borderColor: "var(--border-subtle)",
                 color: "var(--text-primary)",
                 borderRadius: "var(--radius-sm)",
               }}
             />
             <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-              Overrides <code>OLLAMA_BASE_URL</code>. Leave blank or reset to
+              Overrides <code>OMEN_OLLAMA_BASE_URL</code>. Leave blank or reset to
               fall back to environment / default.
             </p>
           </div>

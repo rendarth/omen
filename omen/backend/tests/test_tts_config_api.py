@@ -86,6 +86,25 @@ def test_put_tts_config_persists_and_overrides_env_precedence(
     assert bad.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "bad_model",
+    [
+        "--evil-flag",
+        "-m",
+        "/models/voice\x00.onnx",
+        "/models/voice\n.onnx",
+        "a" * 513,
+    ],
+)
+def test_put_tts_config_rejects_invalid_piper_model(
+    tmp_path: Path,
+    bad_model: str,
+) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path))
+    resp = client.put("/api/tts/config", json={"piper_model": bad_model})
+    assert resp.status_code == 422
+
+
 def test_clear_tts_config_falls_back_to_env_or_unset(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

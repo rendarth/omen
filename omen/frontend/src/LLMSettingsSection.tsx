@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Save } from "lucide-react";
 import { getLlmConfig, updateLlmConfig } from "./api";
 import type { LLMConfigResponse, LLMMode, LLMTaskTier } from "./api";
-import { PRIMARY_BTN_STYLE } from "./entities/ui";
+import { SettingsActionButtons } from "./SettingsActionButtons";
 
 const LLM_TIERS: Array<{ id: LLMTaskTier; label: string; description: string }> = [
   {
@@ -269,31 +268,13 @@ export function LLMSettingsSection({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSave()}
-              className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-              style={PRIMARY_BTN_STYLE}
-            >
-              <Save className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              Save LLM settings
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleReset()}
-              className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-              style={{
-                borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-              }}
-            >
-              Reset to fallback
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <SettingsActionButtons
+              saveLabel="Save LLM settings"
+              saving={saving}
+              onSave={() => void handleSave()}
+              onReset={() => void handleReset()}
+            />
             {savedMessage && (
               <span className="text-xs" style={{ color: "var(--success)" }}>
                 {savedMessage}

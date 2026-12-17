@@ -119,6 +119,7 @@ export function TTSSettingsSection() {
         >
           {error && (
             <div
+              role="alert"
               className="border px-3 py-2 text-xs"
               style={{
                 borderColor: "var(--danger)",
@@ -175,14 +176,14 @@ export function TTSSettingsSection() {
                 placeholder="http://localhost:8880"
                 className="w-full border px-2.5 py-1.5 text-xs font-mono outline-none"
                 style={{
-                  backgroundColor: "var(--bg-base)",
+                  backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-subtle)",
                   color: "var(--text-primary)",
                   borderRadius: "var(--radius-sm)",
                 }}
               />
               <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Overrides <code>LOCAL_TTS_URL</code>. Leave blank to fall back
+                Overrides <code>OMEN_LOCAL_TTS_URL</code>. Leave blank to fall back
                 to environment.
               </p>
             </div>
@@ -216,14 +217,14 @@ export function TTSSettingsSection() {
                 placeholder="/path/to/voice.onnx"
                 className="w-full border px-2.5 py-1.5 text-xs font-mono outline-none"
                 style={{
-                  backgroundColor: "var(--bg-base)",
+                  backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-subtle)",
                   color: "var(--text-primary)",
                   borderRadius: "var(--radius-sm)",
                 }}
               />
               <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Overrides <code>PIPER_MODEL</code>. Leave blank to fall back to
+                Overrides <code>OMEN_PIPER_MODEL</code>. Leave blank to fall back to
                 environment.
               </p>
             </div>
