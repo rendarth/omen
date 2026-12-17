@@ -70,6 +70,7 @@ from omen.npc_turn import (
     TurnEvent,
     start_npc_turn,
 )
+from omen.pc_routes import register_pc_routes
 from omen.routes_settings import build_settings_router
 from omen.rulebooks import (
     EmbeddingProvider,
@@ -486,6 +487,7 @@ def create_app(
         update=entities.update_plot_thread,
         delete=entities.delete_plot_thread,
     )
+    register_pc_routes(app, entities)
 
     @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
     def stream_npc_dialogue(

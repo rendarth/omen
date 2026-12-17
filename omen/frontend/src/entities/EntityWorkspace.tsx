@@ -23,7 +23,7 @@ interface LoadOptions {
 
 interface EntityWorkspaceProps<
   S extends { slug: string },
-  D extends { slug: string; visibility: string; markdown: string },
+  D extends { slug: string; visibility?: string; markdown: string },
   F,
 > {
   kind: EntityKind<S, D, F>;
@@ -40,7 +40,7 @@ interface EntityWorkspaceProps<
  */
 export function EntityWorkspace<
   S extends { slug: string },
-  D extends { slug: string; visibility: string; markdown: string },
+  D extends { slug: string; visibility?: string; markdown: string },
   F,
 >({ kind, ctx, onGenerateNextSession }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();

@@ -4,6 +4,7 @@ import {
   FileText,
   GitBranch,
   Settings,
+  Shield,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -77,6 +78,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
   const navItems: NavItem[] = [
     { id: "overview", label: "Overview", icon: FileText },
     { id: "sessions", label: terms.sessions, icon: Calendar, count: ws.sessions.length },
+    { id: "pcs", label: "PCs", icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
     {

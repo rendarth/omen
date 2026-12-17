@@ -2,23 +2,30 @@ import type { ComponentType } from "react";
 import {
   NPCDetail,
   NPCSummary,
+  PCDetail,
+  PCSummary,
   PlotThreadDetail,
   PlotThreadSummary,
   SessionDetail,
   SessionSummary,
   createNPC,
+  createPC,
   createPlotThread,
   createSession,
   deleteNPC,
+  deletePC,
   deletePlotThread,
   deleteSession,
   getNPC,
+  getPC,
   getPlotThread,
   getSession,
   listNPCs,
+  listPCs,
   listPlotThreads,
   listSessions,
   updateNPC,
+  updatePC,
   updatePlotThread,
   updateSession,
 } from "../api";
@@ -31,6 +38,7 @@ import {
   ThreadForm,
 } from "./EntityForms";
 import { NpcView, SessionView, ThreadView } from "./EntityDetails";
+import { PCFields, PCForm, PCView } from "./PCCharacterSheet";
 import type { DetailProps, EntityTab, FormProps } from "./types";
 
 export interface ListItemView {
@@ -46,7 +54,7 @@ export interface ListItemView {
  */
 export interface EntityKind<
   S extends { slug: string },
-  D extends { slug: string; visibility: string; markdown: string },
+  D extends { slug: string; visibility?: string; markdown: string },
   F,
 > {
   tab: EntityTab;
@@ -219,4 +227,78 @@ export const threadKind: EntityKind<PlotThreadSummary, PlotThreadDetail, ThreadF
   }),
   Fields: ThreadFields,
   View: ThreadView,
+};
+
+function parseOptionalInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number.parseInt(trimmed, 10);
+  return Number.isNaN(n) ? null : n;
+}
+
+export const pcKind: EntityKind<PCSummary, PCDetail, PCForm> = {
+  tab: "pcs",
+  list: (campaign) => listPCs(campaign),
+  get: getPC,
+  remove: deletePC,
+  async save(campaign, form, editingSlug) {
+    const payload = {
+      name: form.name.trim(),
+      active: form.active,
+      level: parseOptionalInt(form.level),
+      hp_current: parseOptionalInt(form.hpCurrent),
+      hp_max: parseOptionalInt(form.hpMax),
+      stats: form.stats,
+      resources: form.resources,
+      statuses: form.statuses,
+      inventory: form.inventory,
+      notes: form.notes,
+      dm_only_notes: form.dmOnly,
+    };
+    return editingSlug === null
+      ? createPC(campaign, payload)
+      : updatePC(campaign, editingSlug, payload);
+  },
+  emptyForm: () => ({
+    name: "",
+    active: true,
+    level: "1",
+    hpCurrent: "",
+    hpMax: "",
+    stats: {},
+    resources: {},
+    statuses: [],
+    inventory: "",
+    notes: "",
+    dmOnly: "",
+  }),
+  toForm: (d) => ({
+    name: d.name,
+    active: d.active,
+    level: d.level !== null ? String(d.level) : "",
+    hpCurrent: d.hp_current !== null ? String(d.hp_current) : "",
+    hpMax: d.hp_max !== null ? String(d.hp_max) : "",
+    stats: { ...d.stats },
+    resources: { ...d.resources },
+    statuses: [...d.statuses],
+    inventory: d.inventory,
+    notes: d.notes,
+    dmOnly: d.dm_only_notes,
+  }),
+  heading: (d) => d.name,
+  listItem: (pc) => {
+    const parts: string[] = [];
+    if (pc.level !== null) parts.push(`Lv ${pc.level}`);
+    if (pc.hp_current !== null || pc.hp_max !== null) {
+      parts.push(`HP ${pc.hp_current ?? "—"}/${pc.hp_max ?? "—"}`);
+    }
+    if (!pc.active) parts.push("Inactive");
+    return {
+      title: pc.name,
+      subtitle: parts.length > 0 ? parts.join(" · ") : `${pc.slug}.md`,
+      isDmOnly: false,
+    };
+  },
+  Fields: PCFields,
+  View: PCView,
 };

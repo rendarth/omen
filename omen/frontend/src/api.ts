@@ -18,6 +18,9 @@ import type {
   OllamaModel,
   OllamaPullProgress,
   OllamaStatus,
+  PCDetail,
+  PCSummary,
+  PCWriteInput,
   PlotThreadDetail,
   PlotThreadSummary,
   PlotThreadWriteInput,
@@ -238,6 +241,7 @@ const plotThreadClient = createEntityClient<
   PlotThreadDetail,
   PlotThreadWriteInput
 >("plot-threads");
+const pcClient = createEntityClient<PCSummary, PCDetail, PCWriteInput>("pcs");
 
 export const listSessions = sessionClient.list;
 export const createSession = sessionClient.create;
@@ -256,6 +260,21 @@ export const createPlotThread = plotThreadClient.create;
 export const getPlotThread = plotThreadClient.get;
 export const updatePlotThread = plotThreadClient.update;
 export const deletePlotThread = plotThreadClient.remove;
+
+export async function listPCs(
+  campaignSlug: string,
+  options?: { activeOnly?: boolean }
+): Promise<PCSummary[]> {
+  const query = options?.activeOnly ? "?active_only=true" : "";
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/pcs${query}`
+  );
+  return handleResponse<PCSummary[]>(resp);
+}
+export const createPC = pcClient.create;
+export const getPC = pcClient.get;
+export const updatePC = pcClient.update;
+export const deletePC = pcClient.remove;
 
 export interface DialogueTurn {
   role: "user" | "assistant";

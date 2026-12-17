@@ -21,6 +21,7 @@ import { resolveTerms } from "../terminology";
 export type WorkspaceSection =
   | "overview"
   | "sessions"
+  | "pcs"
   | "npcs"
   | "threads"
   | "profile"
