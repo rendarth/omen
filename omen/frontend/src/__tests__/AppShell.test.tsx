@@ -639,4 +639,16 @@ describe("Rendered App Shell Seam", () => {
       expect(within(main).getByText(c.proseText)).toBeInTheDocument();
     }
   });
+
+  it("renders the main workspace in a fluid full-width layout without narrow centering", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const main = screen.getByRole("main");
+    const container = main.firstElementChild;
+    expect(container).not.toBeNull();
+    expect(container).toHaveClass("w-full");
+    expect(container).not.toHaveClass("max-w-3xl");
+    expect(container).not.toHaveClass("mx-auto");
+  });
 });
