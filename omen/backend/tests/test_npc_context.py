@@ -149,3 +149,67 @@ def test_self_scoped_speaking_npc_builds_dialogue_messages() -> None:
     messages = _dialogue_messages_for_speaker("npc:mira", dm_only_notes="SECRET")
     assert "Mira" in messages[0]["content"]
     assert "SECRET" not in messages[0]["content"]
+
+
+def test_dialogue_injects_roleplay_posture_and_strips_raw_social_stats() -> None:
+    campaign = CampaignDetail.model_construct(slug="c", name="Crown", description="", markdown="")
+    profile = SystemProfile.model_construct(name="D&D 5e", tone="heroic")
+    vane = NPCDetail.model_construct(
+        slug="lord-vane",
+        name="Lord Vane",
+        role="Magistrate",
+        relationships=[],
+        visibility="public",
+        public_knowledge="Presides over the harbor court.",
+        dm_only_notes="Takes bribes.",
+        disposition="hostile",
+        resistance="high",
+        social_stats={"persuasion_dc": 19, "intimidation_dc": 21, "insight": 16},
+        roleplay_posture=(
+            "Suspicious and entrenched; demands concrete leverage.\n"
+            ":::dm-only\nDC 19 persuasion\n:::"
+        ),
+        markdown="",
+    )
+    other = NPCDetail.model_construct(
+        slug="bren",
+        name="Bren",
+        role="Clerk",
+        relationships=[],
+        visibility="public",
+        public_knowledge="Keeps the ledger.",
+        dm_only_notes="",
+        disposition="friendly",
+        resistance="low",
+        social_stats={"persuasion_dc": 8},
+        roleplay_posture="Easily flattered and eager to please.",
+        markdown="",
+    )
+
+    view = npc_view("npc", vane, "lord-vane")
+    assert view is not None
+    assert "social_stats" not in view
+    assert "disposition" not in view
+    assert "resistance" not in view
+
+    messages = build_npc_dialogue_messages(
+        campaign=campaign,
+        profile=profile,
+        speaking_npc=vane,
+        sessions=[],
+        plot_threads=[],
+        other_npcs=[other],
+        prompt="Will you release the ship?",
+    )
+    system = messages[0]["content"]
+    assert "Suspicious and entrenched; demands concrete leverage." in system
+    for forbidden in (
+        "persuasion_dc",
+        "intimidation_dc",
+        "DC 19",
+        "19",
+        "21",
+        "16",
+        "Easily flattered",
+    ):
+        assert forbidden not in system

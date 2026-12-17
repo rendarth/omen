@@ -13,6 +13,8 @@ import type {
   LLMConfigResponse,
   LLMConfigUpdate,
   NPCDetail,
+  NPCDifficultyPreviewRequest,
+  NPCDifficultyPreviewResponse,
   NPCSummary,
   NPCWriteInput,
   OllamaModel,
@@ -250,6 +252,21 @@ export const createNPC = npcClient.create;
 export const getNPC = npcClient.get;
 export const updateNPC = npcClient.update;
 export const deleteNPC = npcClient.remove;
+
+export async function previewNpcDifficulty(
+  campaignSlug: string,
+  payload: NPCDifficultyPreviewRequest
+): Promise<NPCDifficultyPreviewResponse> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/npcs/difficulty-preview`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleResponse<NPCDifficultyPreviewResponse>(res);
+}
 
 export const listPlotThreads = plotThreadClient.list;
 export const createPlotThread = plotThreadClient.create;

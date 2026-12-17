@@ -224,6 +224,10 @@ class NPCWrite(BaseModel):
     relationships: list[str] = Field(default_factory=list)
     public_knowledge: str = Field(default="")
     dm_only_notes: str = Field(default="")
+    disposition: str | None = Field(default=None, max_length=60)
+    resistance: str | None = Field(default=None, max_length=60)
+    social_stats: dict[str, int] = Field(default_factory=dict)
+    roleplay_posture: str = Field(default="")
 
 
 class NPCSummary(BaseModel):
@@ -232,6 +236,8 @@ class NPCSummary(BaseModel):
     role: str
     visibility: str = "public"
     voice: NPCVoiceConfig
+    disposition: str | None = None
+    resistance: str | None = None
     created_at: str
     updated_at: str
 
@@ -240,7 +246,23 @@ class NPCDetail(NPCSummary):
     relationships: list[str]
     public_knowledge: str
     dm_only_notes: str
+    social_stats: dict[str, int] = Field(default_factory=dict)
+    roleplay_posture: str = ""
     markdown: str
+
+
+class NPCDifficultyPreviewRequest(BaseModel):
+    disposition: NonBlankStr = Field(..., min_length=1, max_length=60)
+    resistance: NonBlankStr = Field(..., min_length=1, max_length=60)
+    social_stats: dict[str, int] = Field(default_factory=dict)
+
+
+class NPCDifficultyPreviewResponse(BaseModel):
+    disposition: str
+    resistance: str
+    dc: int | None = None
+    social_stats: dict[str, int] = Field(default_factory=dict)
+    roleplay_posture: str = ""
 
 
 class PlotThreadWrite(BaseModel):

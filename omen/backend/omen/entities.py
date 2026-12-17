@@ -86,6 +86,8 @@ _NPC_SPEC: _EntitySpec[NPCWrite, NPCSummary, NPCDetail] = _EntitySpec(
         role=d.role,
         visibility=d.visibility,
         voice=d.voice,
+        disposition=d.disposition,
+        resistance=d.resistance,
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),

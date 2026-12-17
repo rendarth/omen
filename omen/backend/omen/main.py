@@ -60,6 +60,7 @@ from omen.models import (
     SystemProfile,
     SystemProfileSwitchRequest,
 )
+from omen.npc_difficulty import apply_npc_difficulty, register_npc_difficulty_routes
 from omen.npc_turn import (
     AudioErrorEvent,
     AudioEvent,
@@ -462,6 +463,11 @@ def create_app(
         update=entities.update_session,
         delete=entities.delete_session,
     )
+    register_npc_difficulty_routes(app, store=store, profiles=profiles)
+
+    def _npc_profile(slug: str) -> SystemProfile:
+        return profiles.get(store.get(slug).system_profile)
+
     _register_entity_routes(
         app,
         path="npcs",
@@ -469,9 +475,13 @@ def create_app(
         detail=NPCDetail,
         write=NPCWrite,
         list_=entities.list_npcs,
-        create=entities.create_npc,
+        create=lambda slug, payload: entities.create_npc(
+            slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
         get=entities.get_npc,
-        update=entities.update_npc,
+        update=lambda slug, npc_slug, payload: entities.update_npc(
+            slug, npc_slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
         delete=entities.delete_npc,
     )
     _register_entity_routes(

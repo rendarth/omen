@@ -123,6 +123,62 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
           content={detail.public_knowledge}
           emptyLabel="No public knowledge recorded."
         />
+        {(detail.disposition || detail.resistance || detail.roleplay_posture) && (
+          <div className="space-y-2">
+            <h4
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Social Difficulty &amp; Roleplay Posture
+            </h4>
+            {(detail.disposition || detail.resistance) && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {detail.disposition && (
+                  <span
+                    className="rounded px-2 py-0.5 font-medium capitalize"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    Disposition: {detail.disposition}
+                  </span>
+                )}
+                {detail.resistance && (
+                  <span
+                    className="rounded px-2 py-0.5 font-medium capitalize"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    Resistance: {detail.resistance}
+                  </span>
+                )}
+              </div>
+            )}
+            {detail.roleplay_posture && (
+              <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+                {detail.roleplay_posture}
+              </p>
+            )}
+          </div>
+        )}
+        {detail.social_stats && Object.keys(detail.social_stats).length > 0 && (
+          <SpoilerGateCallout
+            pillLabel="DM-Only"
+            headerText={`Social Stats & DCs (Hidden from AI ${terms.npc})`}
+          >
+            <div className="flex flex-wrap gap-3 font-mono text-xs">
+              {Object.entries(detail.social_stats).map(([key, val]) => (
+                <span key={key}>
+                  <span style={{ color: "var(--text-muted)" }}>{key}: </span>
+                  <strong style={{ color: "var(--text-primary)" }}>{val}</strong>
+                </span>
+              ))}
+            </div>
+          </SpoilerGateCallout>
+        )}
         {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
           <NPCDialogueBox
             key={`${ctx.campaignSlug}:${detail.slug}`}

@@ -111,6 +111,12 @@ def build_npc_dialogue_messages(
         npc_lines.append(f"Relationships: {', '.join(_items(self_view, 'relationships'))}")
     if _text(self_view, "public_knowledge"):
         npc_lines.append(f"What you know:\n{_text(self_view, 'public_knowledge')}")
+    posture = strip_restricted_markdown(
+        getattr(speaking_npc, "roleplay_posture", "") or "",
+        npc_slug,
+    )
+    if posture:
+        npc_lines.append(f"Roleplay Posture:\n{posture}")
     context_parts.append("Your Character Profile:\n" + "\n".join(npc_lines))
 
     other_views = [

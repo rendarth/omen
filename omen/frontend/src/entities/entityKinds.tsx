@@ -139,6 +139,10 @@ export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
         .filter(Boolean),
       public_knowledge: form.publicKnowledge,
       dm_only_notes: form.dmOnly,
+      disposition: form.disposition.trim() || null,
+      resistance: form.resistance.trim() || null,
+      social_stats: form.socialStats,
+      roleplay_posture: form.roleplayPosture.trim(),
     };
     return editingSlug === null
       ? createNPC(campaign, payload)
@@ -153,6 +157,10 @@ export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
     relationships: "",
     publicKnowledge: "",
     dmOnly: "",
+    disposition: "",
+    resistance: "",
+    socialStats: {},
+    roleplayPosture: "",
   }),
   toForm: (d) => ({
     name: d.name,
@@ -163,6 +171,10 @@ export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
     relationships: d.relationships.join("\n"),
     publicKnowledge: d.public_knowledge,
     dmOnly: d.dm_only_notes,
+    disposition: d.disposition ?? "",
+    resistance: d.resistance ?? "",
+    socialStats: { ...(d.social_stats ?? {}) },
+    roleplayPosture: d.roleplay_posture ?? "",
   }),
   heading: (d) => d.name,
   listItem: (n) => ({

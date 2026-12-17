@@ -164,6 +164,10 @@ export interface NPCWriteInput {
   relationships: string[];
   public_knowledge: string;
   dm_only_notes: string;
+  disposition?: string | null;
+  resistance?: string | null;
+  social_stats?: Record<string, number>;
+  roleplay_posture?: string;
 }
 
 export interface NPCSummary {
@@ -172,6 +176,8 @@ export interface NPCSummary {
   role: string;
   visibility: string;
   voice: NPCVoiceConfig;
+  disposition?: string | null;
+  resistance?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -180,7 +186,23 @@ export interface NPCDetail extends NPCSummary {
   relationships: string[];
   public_knowledge: string;
   dm_only_notes: string;
+  social_stats?: Record<string, number>;
+  roleplay_posture?: string;
   markdown: string;
+}
+
+export interface NPCDifficultyPreviewRequest {
+  disposition: string;
+  resistance: string;
+  social_stats?: Record<string, number>;
+}
+
+export interface NPCDifficultyPreviewResponse {
+  disposition: string;
+  resistance: string;
+  dc: number | null;
+  social_stats: Record<string, number>;
+  roleplay_posture: string;
 }
 
 export interface PlotThreadWriteInput {

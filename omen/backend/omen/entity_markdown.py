@@ -250,6 +250,24 @@ def render_npc_markdown(slug: str, payload: NPCWrite, ctx: RenderContext) -> str
             "updated_at": ctx.updated_at,
         }
     )
+    if payload.disposition and payload.disposition.strip():
+        meta["disposition"] = payload.disposition.strip().lower()
+    else:
+        meta.pop("disposition", None)
+    if payload.resistance and payload.resistance.strip():
+        meta["resistance"] = payload.resistance.strip().lower()
+    else:
+        meta.pop("resistance", None)
+    if payload.social_stats:
+        meta["social_stats"] = {
+            k.strip(): int(v) for k, v in payload.social_stats.items() if k.strip()
+        }
+    else:
+        meta.pop("social_stats", None)
+    if payload.roleplay_posture and payload.roleplay_posture.strip():
+        meta["roleplay_posture"] = payload.roleplay_posture.strip()
+    else:
+        meta.pop("roleplay_posture", None)
     return _render_markdown_document(
         frontmatter_data=meta,
         heading=ctx.heading_override or payload.name.strip(),
@@ -280,15 +298,32 @@ def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
         voice = NPCVoiceConfig()
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
+    raw_disposition = meta.get("disposition")
+    disposition = str(raw_disposition).strip().lower() if raw_disposition else None
+    raw_resistance = meta.get("resistance")
+    resistance = str(raw_resistance).strip().lower() if raw_resistance else None
+    raw_social_stats = meta.get("social_stats")
+    social_stats: dict[str, int] = {}
+    if isinstance(raw_social_stats, dict):
+        for k, v in raw_social_stats.items():
+            try:
+                social_stats[str(k).strip()] = int(v)
+            except (TypeError, ValueError):
+                continue
+    roleplay_posture = str(meta.get("roleplay_posture") or "").strip()
     return NPCDetail(
         slug=slug,
         name=name,
         role=role,
         visibility=visibility,
         voice=voice,
+        disposition=disposition or None,
+        resistance=resistance or None,
         relationships=_parse_list_items(parsed.sections.get("relationships", "")),
         public_knowledge=parsed.sections.get("public knowledge", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        social_stats=social_stats,
+        roleplay_posture=roleplay_posture,
         created_at=created_at,
         updated_at=updated_at,
         markdown=raw,
