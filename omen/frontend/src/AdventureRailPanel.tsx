@@ -284,13 +284,32 @@ export function AdventureRailPanel({
         </div>
 
         <div>
-          <label
-            htmlFor="rail-state"
-            className="block text-xs font-medium"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            Rail State
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label
+              htmlFor="rail-state"
+              className="block text-xs font-medium"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Rail State
+            </label>
+            <span
+              data-testid="rail-state-badge"
+              className="px-2 py-0.5 text-[11px] font-medium border"
+              style={{
+                borderColor:
+                  form.rail_state === "on-rail"
+                    ? "var(--border-subtle)"
+                    : "var(--accent-primary)",
+                background: "var(--bg-elevated)",
+                color:
+                  form.rail_state === "on-rail"
+                    ? "var(--text-secondary)"
+                    : "var(--accent-primary)",
+              }}
+            >
+              {RAIL_STATES.find((s) => s.value === form.rail_state)?.label ?? form.rail_state}
+            </span>
+          </div>
           <select
             id="rail-state"
             value={form.rail_state}
@@ -305,6 +324,24 @@ export function AdventureRailPanel({
               </option>
             ))}
           </select>
+          {rail?.pre_tangent_snapshot && (
+            <div
+              data-testid="pre-tangent-snapshot-banner"
+              className="mt-2 border px-3 py-2 text-xs"
+              style={{
+                borderColor: "var(--border-subtle)",
+                background: "var(--bg-elevated)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <p>
+                Original rail <strong>{rail.pre_tangent_snapshot.title}</strong> (
+                {rail.pre_tangent_snapshot.beats.length} paused beat
+                {rail.pre_tangent_snapshot.beats.length === 1 ? "" : "s"}) is preserved. Switch back
+                to <strong>On-Rail</strong> and save to restore it.
+              </p>
+            </div>
+          )}
         </div>
 
         <div>

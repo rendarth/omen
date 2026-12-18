@@ -131,4 +131,64 @@ describe("AdventureRailPanel", () => {
     expect(api.createAdventureRail).not.toHaveBeenCalled();
     expect(api.updateAdventureRail).not.toHaveBeenCalled();
   });
+
+  it("displays rail state and supports toggling through tangent and re-converging back to on-rail", async () => {
+    const tangentRail: api.AdventureRailDetail = {
+      ...RAIL,
+      title: "Tavern Heist Tangent",
+      rail_state: "tangent",
+      beats: [{ title: "Rob the Guildmaster", status: "in_progress", section_reference: null }],
+      section_references: [],
+      pre_tangent_snapshot: {
+        title: RAIL.title,
+        beats: RAIL.beats,
+        section_references: RAIL.section_references,
+      },
+    };
+    const reconvergingRail: api.AdventureRailDetail = {
+      ...tangentRail,
+      rail_state: "re-converging",
+    };
+
+    vi.mocked(api.updateAdventureRail)
+      .mockResolvedValueOnce(tangentRail)
+      .mockResolvedValueOnce(reconvergingRail)
+      .mockResolvedValueOnce({ ...RAIL, pre_tangent_snapshot: null });
+
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByLabelText(/title/i);
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("On Rail");
+
+    // Switch to tangent and save
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "tangent");
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("Tangent");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("pre-tangent-snapshot-banner")).toHaveTextContent(
+        /The Sunless Citadel Rail.*2 paused beats/i
+      )
+    );
+
+    // Switch to re-converging and save
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "re-converging");
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("Re-converging");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+    await waitFor(() =>
+      expect(api.updateAdventureRail).toHaveBeenNthCalledWith(
+        2,
+        "ironlands",
+        expect.objectContaining({ rail_state: "re-converging" })
+      )
+    );
+
+    // Switch back to on-rail and save -> original rail restored
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "on-rail");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/title/i)).toHaveValue("The Sunless Citadel Rail")
+    );
+    expect(screen.queryByTestId("pre-tangent-snapshot-banner")).not.toBeInTheDocument();
+  });
 });
