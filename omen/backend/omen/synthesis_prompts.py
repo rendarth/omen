@@ -6,8 +6,28 @@ from omen.models import (
     PlotThreadDetail,
     PlotThreadSummary,
     SessionDetail,
+    SynthesisAgent,
     SystemProfile,
 )
+
+
+def _format_system_prompt(
+    *,
+    campaign: CampaignDetail,
+    profile: SystemProfile,
+    guidance: str,
+    agent: SynthesisAgent | None = None,
+    effective_tone: str | None = None,
+) -> str:
+    tone = effective_tone or profile.tone
+    parts = [
+        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'.",
+        f"System Profile: {profile.name} (Tone: {tone}).",
+    ]
+    if agent is not None:
+        parts.append(f"Synthesis Agent: {agent.name}. {agent.prompt_style}")
+    parts.append(guidance)
+    return " ".join(parts)
 
 
 def build_session_synthesis_messages(
@@ -17,12 +37,16 @@ def build_session_synthesis_messages(
     session: SessionDetail,
     target: str,
     instructions: str = "",
+    agent: SynthesisAgent | None = None,
+    effective_tone: str | None = None,
 ) -> list[LLMMessage]:
     """Assemble DM-facing synthesis prompt for Session prep or recap."""
-    system_prompt = (
-        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
-        f"System Profile: {profile.name} (Tone: {profile.tone}). "
-        "Write clear, structured Markdown prose ready to paste into the DM's notebook."
+    system_prompt = _format_system_prompt(
+        campaign=campaign,
+        profile=profile,
+        guidance="Write clear, structured Markdown prose ready to paste into the DM's notebook.",
+        agent=agent,
+        effective_tone=effective_tone,
     )
     user_parts = [
         f"Synthesize the '{target}' section for Session '{session.title}'.",
@@ -47,6 +71,8 @@ def build_next_session_messages(
     previous: SessionDetail,
     threads: list[PlotThreadSummary],
     instructions: str = "",
+    agent: SynthesisAgent | None = None,
+    effective_tone: str | None = None,
 ) -> list[LLMMessage]:
     """Build a DM-facing prompt to draft the next Session's Prep section.
 
@@ -57,11 +83,15 @@ def build_next_session_messages(
         "\n".join(f"- {t.title} (status: {t.status})" for t in threads if t.status == "active")
         or "(none)"
     )
-    system_prompt = (
-        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
-        f"System Profile: {profile.name} (Tone: {profile.tone}). "
-        "Draft the Prep section for the next Session: clear, structured Markdown "
-        "ready to paste into the DM's notebook."
+    system_prompt = _format_system_prompt(
+        campaign=campaign,
+        profile=profile,
+        guidance=(
+            "Draft the Prep section for the next Session: clear, structured Markdown "
+            "ready to paste into the DM's notebook."
+        ),
+        agent=agent,
+        effective_tone=effective_tone,
     )
     user_parts = [
         f"Draft the 'prep' section for the next Session in '{campaign.name}', continuing from Session '{previous.title}'.",
@@ -84,12 +114,16 @@ def build_plot_thread_synthesis_messages(
     thread: PlotThreadDetail,
     target: str,
     instructions: str = "",
+    agent: SynthesisAgent | None = None,
+    effective_tone: str | None = None,
 ) -> list[LLMMessage]:
     """Assemble DM-facing synthesis prompt for a Plot Thread."""
-    system_prompt = (
-        f"You are an editorial tabletop RPG assistant for the DM of '{campaign.name}'. "
-        f"System Profile: {profile.name} (Tone: {profile.tone}). "
-        "Write concise, evocative Markdown prose for the DM's campaign notebook."
+    system_prompt = _format_system_prompt(
+        campaign=campaign,
+        profile=profile,
+        guidance="Write concise, evocative Markdown prose for the DM's campaign notebook.",
+        agent=agent,
+        effective_tone=effective_tone,
     )
     user_parts = [
         f"Synthesize '{target}' for Plot Thread '{thread.title}' (status: {thread.status}).",

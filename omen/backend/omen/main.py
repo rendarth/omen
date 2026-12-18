@@ -11,11 +11,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from omen.adhoc import register_adhoc_routes
 from omen.bestiary import build_bestiary_router
-from omen.campaigns import (
-    CampaignAlreadyExistsError,
-    CampaignNotFoundError,
-    CampaignStore,
-)
+from omen.campaign_routes import build_campaign_router
+from omen.campaigns import CampaignNotFoundError, CampaignStore
 from omen.credentials import CredentialsStore
 from omen.dice import DiceRng
 from omen.dice_routes import build_dice_router
@@ -32,9 +29,6 @@ from omen.llm import (
     LLMProviderError,
 )
 from omen.models import (
-    CampaignCreate,
-    CampaignDetail,
-    CampaignSummary,
     EffectiveLLMConfig,
     GenerateNextSessionRequest,
     LLMConfigResponse,
@@ -46,6 +40,11 @@ from omen.models import (
     PlotThreadDetail,
     PlotThreadSummary,
     PlotThreadWrite,
+    QuestDetail,
+    QuestSummary,
+    QuestThreadBuilderRequest,
+    QuestThreadBuilderResponse,
+    QuestWrite,
     RulebookSearchResult,
     RulebookSummary,
     SessionDetail,
@@ -54,7 +53,6 @@ from omen.models import (
     SynthesisRequest,
     SynthesisResponse,
     SystemProfile,
-    SystemProfileSwitchRequest,
 )
 from omen.npc_difficulty import apply_npc_difficulty, register_npc_difficulty_routes
 from omen.npc_turn import (
@@ -68,6 +66,7 @@ from omen.npc_turn import (
     start_npc_turn,
 )
 from omen.pc_routes import register_pc_routes
+from omen.quest_thread_builder import run_quest_thread_builder
 from omen.routes_settings import build_settings_router
 from omen.rulebooks import (
     EmbeddingProvider,
@@ -76,11 +75,13 @@ from omen.rulebooks import (
     UnsupportedRulebookError,
 )
 from omen.session_generation import generate_next_session as run_generate_next_session
+from omen.session_zero import register_session_zero_routes
 from omen.synthesis_turn import (
     run_plot_thread_synthesis,
     run_session_synthesis,
 )
 from omen.system_profiles import (
+    SynthesisAgentNotFoundError,
     SystemProfileNotFoundError,
     SystemProfileRegistry,
 )
@@ -184,6 +185,7 @@ def create_app(
     llm_provider: LLMProvider | None = None,
     tts_provider: TTSProvider | TTSProviderRegistry | None = None,
     dice_rng: DiceRng | None = None,
+    profile_registry: SystemProfileRegistry | None = None,
 ) -> FastAPI:
     resolved_workspace = (
         workspace_dir
@@ -192,7 +194,7 @@ def create_app(
     )
     store = CampaignStore(resolved_workspace)
     entities = EntityStore(store)
-    profiles = SystemProfileRegistry()
+    profiles = profile_registry if profile_registry is not None else SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
     tts_config = TTSConfigStore(resolved_workspace)
     credentials = CredentialsStore(resolved_workspace)
@@ -332,59 +334,7 @@ def create_app(
         _require_profile(profile_id)
         return rulebooks.search(profile_id, q, limit=limit)
 
-    @app.get("/api/campaigns", response_model=list[CampaignSummary])
-    def list_campaigns() -> list[CampaignSummary]:
-        return store.list_all()
-
-    @app.post(
-        "/api/campaigns",
-        response_model=CampaignDetail,
-        status_code=status.HTTP_201_CREATED,
-    )
-    def create_campaign(payload: CampaignCreate) -> CampaignDetail:
-        try:
-            return store.create(payload)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=str(exc),
-            ) from exc
-        except CampaignAlreadyExistsError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=str(exc),
-            ) from exc
-
-    @app.get("/api/campaigns/{slug}", response_model=CampaignDetail)
-    def get_campaign(slug: str) -> CampaignDetail:
-        try:
-            return store.get(slug)
-        except CampaignNotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
-
-    @app.patch(
-        "/api/campaigns/{slug}/system-profile",
-        response_model=CampaignDetail,
-    )
-    def switch_campaign_system_profile(
-        slug: str, payload: SystemProfileSwitchRequest
-    ) -> CampaignDetail:
-        if not payload.confirmed:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Explicit confirmation is required to switch a Campaign's System Profile.",
-            )
-        try:
-            profiles.get(payload.system_profile)
-            return store.switch_system_profile(slug, payload.system_profile)
-        except (SystemProfileNotFoundError, CampaignNotFoundError) as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
+    app.include_router(build_campaign_router(store=store, entities=entities, profiles=profiles))
 
     @app.exception_handler(CampaignNotFoundError)
     @app.exception_handler(EntityNotFoundError)
@@ -399,6 +349,15 @@ def create_app(
     def _handle_entity_conflict(_request: Request, exc: EntityAlreadyExistsError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(SynthesisAgentNotFoundError)
+    def _handle_synthesis_agent_not_found(
+        _request: Request, exc: SynthesisAgentNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
             content={"detail": str(exc)},
         )
 
@@ -460,6 +419,18 @@ def create_app(
         get=entities.get_plot_thread,
         update=entities.update_plot_thread,
         delete=entities.delete_plot_thread,
+    )
+    _register_entity_routes(
+        app,
+        path="quests",
+        summary=QuestSummary,
+        detail=QuestDetail,
+        write=QuestWrite,
+        list_=entities.list_quests,
+        create=entities.create_quest,
+        get=entities.get_quest,
+        update=entities.update_quest,
+        delete=entities.delete_quest,
     )
     register_pc_routes(app, entities)
     register_adhoc_routes(app, store, entities, profiles, dice_rng=dice_rng)
@@ -524,6 +495,24 @@ def create_app(
         )
 
     @app.post(
+        "/api/campaigns/{slug}/synthesis/builder",
+        response_model=QuestThreadBuilderResponse,
+    )
+    def synthesize_quest_or_plot_thread(
+        slug: str,
+        payload: QuestThreadBuilderRequest,
+    ) -> QuestThreadBuilderResponse:
+        return run_quest_thread_builder(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            request=payload,
+        )
+
+    @app.post(
         "/api/campaigns/{slug}/sessions/generate-next-session",
         response_model=SessionDetail,
         status_code=status.HTTP_201_CREATED,
@@ -573,6 +562,15 @@ def create_app(
             llm=resolved_llm,
             dice_rng=dice_rng,
         )
+    )
+
+    register_session_zero_routes(
+        app,
+        store=store,
+        entities=entities,
+        profiles=profiles,
+        llm_config=llm_config,
+        llm=resolved_llm,
     )
 
     return app

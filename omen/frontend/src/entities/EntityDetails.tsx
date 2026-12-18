@@ -5,6 +5,7 @@ import {
   updateSession,
   type NPCDetail,
   type PlotThreadDetail,
+  type QuestDetail,
   type SessionDetail,
 } from "../api";
 import {
@@ -13,6 +14,7 @@ import {
   SpoilerGateCallout,
 } from "./ui";
 import { RollTriggerButton } from "../dice/RollTriggerButton";
+import { SessionZeroPanel } from "./SessionZeroPanel";
 import type { DetailProps } from "./types";
 import { useTerms } from "../terminology";
 
@@ -31,7 +33,15 @@ export function SessionView({
   const terms = useTerms();
   const label = terms.session;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+    <div className="space-y-6">
+      {detail.session_number === 0 && (
+        <SessionZeroPanel
+          detail={detail}
+          ctx={ctx}
+          onDetailUpdated={onDetailUpdated}
+        />
+      )}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
       <div className="space-y-5">
         <EditorialSection
           heading={`Pre-${label} Prep`}
@@ -56,6 +66,9 @@ export function SessionView({
           campaignSlug={ctx.campaignSlug}
           entityType="session"
           entitySlug={detail.slug}
+          agents={ctx.synthesisAgents}
+          campaignDefaultAgents={ctx.campaignDefaultAgents}
+          profileDefaultAgents={ctx.profileDefaultAgents}
           onAppendToDmNotes={async (draft) => {
             const updated = await updateSession(ctx.campaignSlug, detail.slug, {
               title: detail.title,
@@ -70,6 +83,7 @@ export function SessionView({
           }}
         />
       </DMOnlyCard>
+      </div>
     </div>
   );
 }
@@ -258,6 +272,9 @@ export function ThreadView({
           campaignSlug={ctx.campaignSlug}
           entityType="plot-thread"
           entitySlug={detail.slug}
+          agents={ctx.synthesisAgents}
+          campaignDefaultAgents={ctx.campaignDefaultAgents}
+          profileDefaultAgents={ctx.profileDefaultAgents}
           onAppendToDmNotes={async (draft) => {
             const updated = await updatePlotThread(ctx.campaignSlug, detail.slug, {
               title: detail.title,
@@ -272,6 +289,49 @@ export function ThreadView({
           }}
         />
       </DMOnlyCard>
+    </div>
+  );
+}
+
+export function QuestView({ detail }: DetailProps<QuestDetail>) {
+  const terms = useTerms();
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div>
+            <span style={{ color: "var(--text-muted)" }}>Status: </span>
+            <span
+              className="border px-2 py-0.5 font-mono uppercase"
+              style={{
+                borderColor: "var(--border-subtle)",
+                backgroundColor: "var(--bg-elevated)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              {detail.status}
+            </span>
+          </div>
+          {detail.quest_giver && (
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>{terms.quest} Giver: </span>
+              <span style={{ color: "var(--text-primary)" }}>{detail.quest_giver}</span>
+            </div>
+          )}
+        </div>
+        <EditorialSection
+          heading="Objective"
+          content={detail.objective}
+          emptyLabel="No objective recorded yet."
+        />
+        <EditorialSection
+          heading="Stakes & Rewards"
+          content={detail.stakes_rewards}
+          emptyLabel="No stakes or rewards recorded."
+        />
+      </div>
+
+      <DMOnlyCard notes={detail.dm_only_notes} />
     </div>
   );
 }

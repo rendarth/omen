@@ -9,16 +9,19 @@ from omen.entity_markdown import (
     NPC_KNOWN_SECTIONS,
     PC_KNOWN_SECTIONS,
     PLOT_THREAD_KNOWN_SECTIONS,
+    QUEST_KNOWN_SECTIONS,
     SESSION_KNOWN_SECTIONS,
     RenderContext,
     parse_known_h2_sections,
     parse_npc_markdown,
     parse_pc_markdown,
     parse_plot_thread_markdown,
+    parse_quest_markdown,
     parse_session_markdown,
     render_npc_markdown,
     render_pc_markdown,
     render_plot_thread_markdown,
+    render_quest_markdown,
     render_session_markdown,
 )
 from omen.models import (
@@ -31,6 +34,9 @@ from omen.models import (
     PlotThreadDetail,
     PlotThreadSummary,
     PlotThreadWrite,
+    QuestDetail,
+    QuestSummary,
+    QuestWrite,
     SessionDetail,
     SessionSummary,
     SessionWrite,
@@ -74,6 +80,7 @@ _SESSION_SPEC: _EntitySpec[SessionWrite, SessionSummary, SessionDetail] = _Entit
         title=d.title,
         session_number=d.session_number,
         visibility=d.visibility,
+        tone_override=d.tone_override,
         created_at=d.created_at,
         updated_at=d.updated_at,
     ),
@@ -115,6 +122,24 @@ _PLOT_THREAD_SPEC: _EntitySpec[PlotThreadWrite, PlotThreadSummary, PlotThreadDet
         updated_at=d.updated_at,
     ),
     render=render_plot_thread_markdown,
+)
+
+_QUEST_SPEC: _EntitySpec[QuestWrite, QuestSummary, QuestDetail] = _EntitySpec(
+    subdir="quests",
+    label="Quest",
+    known_headings=QUEST_KNOWN_SECTIONS,
+    get_heading=lambda p: p.title,
+    parse=parse_quest_markdown,
+    to_summary=lambda d: QuestSummary(
+        slug=d.slug,
+        title=d.title,
+        status=d.status,
+        visibility=d.visibility,
+        quest_giver=d.quest_giver,
+        created_at=d.created_at,
+        updated_at=d.updated_at,
+    ),
+    render=render_quest_markdown,
 )
 
 _PC_SPEC: _EntitySpec[PCWrite, PCSummary, PCDetail] = _EntitySpec(
@@ -280,6 +305,7 @@ class EntityStore:
             title=session.title,
             session_number=session.session_number,
             visibility=session.visibility,
+            tone_override=session.tone_override,
             prep=session.prep,
             play_log=updated_log,
             recap=session.recap,
@@ -319,6 +345,21 @@ class EntityStore:
     def delete_plot_thread(self, campaign_slug: str, thread_slug: str) -> None:
         self._delete(campaign_slug, _PLOT_THREAD_SPEC, thread_slug)
 
+    def list_quests(self, campaign_slug: str) -> list[QuestSummary]:
+        return self._list(campaign_slug, _QUEST_SPEC)
+
+    def create_quest(self, campaign_slug: str, payload: QuestWrite) -> QuestDetail:
+        return self._create(campaign_slug, _QUEST_SPEC, payload)
+
+    def get_quest(self, campaign_slug: str, quest_slug: str) -> QuestDetail:
+        return self._get(campaign_slug, _QUEST_SPEC, quest_slug)
+
+    def update_quest(self, campaign_slug: str, quest_slug: str, payload: QuestWrite) -> QuestDetail:
+        return self._update(campaign_slug, _QUEST_SPEC, quest_slug, payload)
+
+    def delete_quest(self, campaign_slug: str, quest_slug: str) -> None:
+        self._delete(campaign_slug, _QUEST_SPEC, quest_slug)
+
     def list_pcs(self, campaign_slug: str, *, active_only: bool = False) -> list[PCSummary]:
         pcs = self._list(campaign_slug, _PC_SPEC)
         if active_only:
@@ -347,6 +388,9 @@ class EntityStore:
 
     def list_plot_thread_details(self, campaign_slug: str) -> list[PlotThreadDetail]:
         return self._list_details(campaign_slug, _PLOT_THREAD_SPEC)
+
+    def list_quest_details(self, campaign_slug: str) -> list[QuestDetail]:
+        return self._list_details(campaign_slug, _QUEST_SPEC)
 
     def list_pc_details(self, campaign_slug: str, *, active_only: bool = False) -> list[PCDetail]:
         pcs = self._list_details(campaign_slug, _PC_SPEC)

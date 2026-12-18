@@ -27,9 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 600
-GLOSSARY = (
-    r"NPCs?|PCs?|Bestiary|Encounters?|Campaigns?|Sessions?|Plot Threads?|Rulebooks?|Dungeon Master"
-)
+GLOSSARY = r"NPCs?|PCs?|Bestiary|Encounters?|Campaigns?|Sessions?|Quests?|Plot Threads?|Rulebooks?|Dungeon Master"
 TERM_CAP_RE = re.compile(rf"\b({GLOSSARY})\b")
 TERM_CI_RE = re.compile(rf"\b({GLOSSARY})\b", re.IGNORECASE)
 INTERP_RE = re.compile(r"\$\{[^{}]*\}")

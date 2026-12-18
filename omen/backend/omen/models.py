@@ -50,11 +50,35 @@ def _validate_piper_model(value: str | None) -> str | None:
 PiperModelStr = Annotated[str | None, AfterValidator(_validate_piper_model)]
 LLMMode = Literal["cloud", "local"]
 LLMTaskTier = Literal["npc_dialogue", "synthesis", "embeddings"]
+SynthesisRole = Literal["session_synthesis", "hook_synthesis", "quest_thread_builder"]
+
+
+class ToneConfig(BaseModel):
+    tags: list[str] = Field(default_factory=list)
+    vibe_note: str = Field(default="", max_length=1000)
+
+
+class SynthesisAgent(BaseModel):
+    id: str
+    name: str
+    description: str
+    prompt_style: str
+    model_override: str | None = None
 
 
 class CampaignCreate(BaseModel):
     name: NonBlankStr = Field(..., min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
+    system_profile: str | None = Field(default=None, max_length=80)
+    default_tone: ToneConfig = Field(default_factory=ToneConfig)
+    synthesis_agents: dict[SynthesisRole, str] | None = None
+
+
+class CampaignUpdate(BaseModel):
+    name: NonBlankStr | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    default_tone: ToneConfig | None = None
+    synthesis_agents: dict[SynthesisRole, str] | None = None
 
 
 class CampaignSummary(BaseModel):
@@ -62,11 +86,14 @@ class CampaignSummary(BaseModel):
     name: str
     description: str
     system_profile: str
+    default_tone: ToneConfig = Field(default_factory=ToneConfig)
+    synthesis_agents: dict[SynthesisRole, str] = Field(default_factory=dict)
     created_at: str
 
 
 class CampaignDetail(CampaignSummary):
     markdown: str
+    initial_session_slug: str | None = None
 
 
 class StatFieldSchema(BaseModel):
@@ -159,6 +186,8 @@ class SystemProfile(BaseModel):
     social_difficulty: list[SocialDifficultyRule] = Field(default_factory=list)
     encounter_balance: EncounterBalanceConfig | None = None
     starter_bestiary: list[BestiaryEntryTemplate] = Field(default_factory=list)
+    synthesis_agents: list[SynthesisAgent] = Field(default_factory=list)
+    default_synthesis_agents: dict[SynthesisRole, str] = Field(default_factory=dict)
 
 
 class SystemProfileSwitchRequest(BaseModel):
@@ -188,6 +217,7 @@ class SessionWrite(BaseModel):
     title: NonBlankStr = Field(..., min_length=1, max_length=200)
     session_number: int | None = Field(default=None, ge=0)
     visibility: VisibilityTag = Field(default="public", max_length=60)
+    tone_override: ToneConfig | None = None
     prep: str = Field(default="")
     play_log: str = Field(default="")
     recap: str = Field(default="")
@@ -199,6 +229,7 @@ class SessionSummary(BaseModel):
     title: str
     session_number: int | None = None
     visibility: str = "public"
+    tone_override: ToneConfig | None = None
     created_at: str
     updated_at: str
 
@@ -292,6 +323,33 @@ class PlotThreadDetail(PlotThreadSummary):
     markdown: str
 
 
+class QuestWrite(BaseModel):
+    title: NonBlankStr = Field(..., min_length=1, max_length=200)
+    status: str = Field(default="active", max_length=60)
+    visibility: VisibilityTag = Field(default="public", max_length=60)
+    objective: str = Field(default="")
+    quest_giver: str = Field(default="", max_length=200)
+    stakes_rewards: str = Field(default="")
+    dm_only_notes: str = Field(default="")
+
+
+class QuestSummary(BaseModel):
+    slug: str
+    title: str
+    status: str
+    visibility: str = "public"
+    quest_giver: str = ""
+    created_at: str
+    updated_at: str
+
+
+class QuestDetail(QuestSummary):
+    objective: str
+    stakes_rewards: str
+    dm_only_notes: str
+    markdown: str
+
+
 StatValue = int | float | str | bool | None
 
 
@@ -372,18 +430,69 @@ class SynthesisRequest(BaseModel):
     target: NonBlankStr = Field(default="recap", max_length=40)
     instructions: str = Field(default="", max_length=2000)
     model: str | None = None
+    agent_id: str | None = None
+    tone_override: ToneConfig | None = None
 
 
 class SynthesisResponse(BaseModel):
     target: str
     model: str
     content: str
+    agent_id: str | None = None
 
 
 class GenerateNextSessionRequest(BaseModel):
     previous_session_slug: NonBlankStr = Field(..., min_length=1, max_length=200)
     model: str | None = None
     instructions: str = Field(default="", max_length=2000)
+    agent_id: str | None = None
+    tone_override: ToneConfig | None = None
+
+
+class SessionZeroHooksRequest(BaseModel):
+    prompt: str = Field(default="", max_length=4000)
+    agent_id: str | None = None
+    tone_override: ToneConfig | None = None
+
+
+class SessionZeroHooksResponse(BaseModel):
+    content: str
+    model: str
+    agent_id: str
+
+
+class StarterContentRequest(BaseModel):
+    prompt: str = Field(default="", max_length=4000)
+    agent_id: str | None = None
+    tone_override: ToneConfig | None = None
+    include_npcs: bool = True
+    include_quests: bool = True
+    include_plot_threads: bool = True
+
+
+class StarterContentResponse(BaseModel):
+    npcs: list[NPCWrite] = Field(default_factory=list)
+    quests: list[QuestWrite] = Field(default_factory=list)
+    plot_threads: list[PlotThreadWrite] = Field(default_factory=list)
+    model: str
+    agent_id: str
+
+
+class QuestThreadBuilderRequest(BaseModel):
+    entity_kind: Literal["quest", "plot_thread"]
+    entity_slug: str | None = None
+    session_slugs: list[str] = Field(default_factory=list)
+    milestone_goal: str = ""
+    tone_override: ToneConfig | None = None
+    agent_id: str | None = None
+
+
+class QuestThreadBuilderResponse(BaseModel):
+    entity_kind: Literal["quest", "plot_thread"]
+    quest_draft: QuestWrite | None = None
+    plot_thread_draft: PlotThreadWrite | None = None
+    model: str
+    agent_id: str
 
 
 class CredentialsConfigured(BaseModel):

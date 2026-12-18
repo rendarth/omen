@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 
-def _create_campaign(client: TestClient, name: str = "Ironwood", profile: str = "dnd-5e") -> str:
+def _create_campaign(client: TestClient, name: str = "Ironwood", profile: str = "dnd5e") -> str:
     resp = client.post(
         "/api/campaigns",
         json={"name": name, "system_profile": profile},
@@ -98,7 +98,7 @@ def test_pc_crud_and_markdown_round_trip(client: TestClient, workspace_dir: Path
 def test_pc_active_only_filtering_and_profile_switch_preserves_stats(
     client: TestClient,
 ) -> None:
-    campaign_slug = _create_campaign(client, name="Ashfall", profile="dnd-5e")
+    campaign_slug = _create_campaign(client, name="Ashfall", profile="dnd5e")
 
     client.post(
         f"/api/campaigns/{campaign_slug}/pcs",

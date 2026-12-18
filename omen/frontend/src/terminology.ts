@@ -14,6 +14,8 @@ export type CanonicalTermKey =
   | "encounters"
   | "plot_thread"
   | "plot_threads"
+  | "quest"
+  | "quests"
   | "rulebooks";
 
 const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
@@ -30,6 +32,8 @@ const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
   encounters: "Encounters",
   plot_thread: "Plot Thread",
   plot_threads: "Plot Threads",
+  quest: "Quest",
+  quests: "Quests",
   rulebooks: "Rulebooks",
 };
 
@@ -39,6 +43,7 @@ const SINGULAR_TO_PLURAL: Partial<Record<CanonicalTermKey, CanonicalTermKey>> = 
   pc: "pcs",
   encounter: "encounters",
   plot_thread: "plot_threads",
+  quest: "quests",
 };
 
 export function resolveTerm(

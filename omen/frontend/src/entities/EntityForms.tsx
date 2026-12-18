@@ -1,7 +1,14 @@
 import { useState } from "react";
 
-import { previewNpcDifficulty } from "../api";
+import {
+  type PlotThreadWriteInput,
+  type QuestWriteInput,
+  type ToneConfig,
+  previewNpcDifficulty,
+} from "../api";
+import { TonePicker } from "../TonePicker";
 import { useTerms } from "../terminology";
+import { QuestThreadBuilderPanel } from "./QuestThreadBuilderPanel";
 import {
   DMOnlyField,
   SelectField,
@@ -12,11 +19,13 @@ import {
 import type { FormProps } from "./types";
 
 const PLOT_STATUSES = ["active", "dormant", "resolved"];
+const QUEST_STATUSES = ["active", "completed", "failed", "abandoned"];
 
 export interface SessionForm {
   title: string;
   number: string;
   visibility: string;
+  toneOverride: ToneConfig | null;
   prep: string;
   playLog: string;
   recap: string;
@@ -48,6 +57,16 @@ export interface ThreadForm {
   dmOnly: string;
 }
 
+export interface QuestForm {
+  title: string;
+  status: string;
+  visibility: string;
+  questGiver: string;
+  objective: string;
+  stakesRewards: string;
+  dmOnly: string;
+}
+
 export function SessionFields({ form, setField }: FormProps<SessionForm>) {
   const terms = useTerms();
   const label = terms.session;
@@ -75,6 +94,40 @@ export function SessionFields({ form, setField }: FormProps<SessionForm>) {
           value={form.visibility}
           onChange={(v) => setField("visibility", v)}
         />
+      </div>
+      <div
+        className="border p-3 space-y-3"
+        style={{
+          borderColor: "var(--border-subtle)",
+          borderRadius: "var(--radius-sm)",
+        }}
+      >
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium uppercase tracking-wider">
+          <input
+            type="checkbox"
+            checked={form.toneOverride !== null}
+            onChange={(e) =>
+              setField(
+                "toneOverride",
+                e.target.checked ? { tags: [], vibe_note: "" } : null
+              )
+            }
+          />
+          <span style={{ color: "var(--text-secondary)" }}>
+            Override {terms.campaign} tone
+          </span>
+        </label>
+        {form.toneOverride !== null ? (
+          <TonePicker
+            value={form.toneOverride}
+            onChange={(next) => setField("toneOverride", next)}
+            idPrefix="session-tone"
+          />
+        ) : (
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Inherits {terms.campaign} default tone.
+          </p>
+        )}
       </div>
       <TextAreaField
         id="session-prep"
@@ -354,9 +407,45 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
   );
 }
 
-export function ThreadFields({ form, setField }: FormProps<ThreadForm>) {
+export function ThreadFields({
+  form,
+  setField,
+  ctx,
+  editingSlug = null,
+}: FormProps<ThreadForm>) {
+  function applyThreadDraft(
+    draft: Partial<QuestWriteInput> | Partial<PlotThreadWriteInput>
+  ) {
+    const threadDraft = draft as Partial<PlotThreadWriteInput>;
+    if (threadDraft.title !== undefined) setField("title", threadDraft.title);
+    if (threadDraft.status !== undefined) setField("status", threadDraft.status);
+    if (threadDraft.what_happened !== undefined) {
+      setField("whatHappened", threadDraft.what_happened);
+    }
+    if (threadDraft.active_tensions !== undefined) {
+      setField("activeTensions", threadDraft.active_tensions);
+    }
+    if (threadDraft.what_might_happen !== undefined) {
+      setField("whatMightHappen", threadDraft.what_might_happen);
+    }
+    if (threadDraft.dm_only_notes !== undefined) {
+      setField("dmOnly", threadDraft.dm_only_notes);
+    }
+  }
+
   return (
     <>
+      <QuestThreadBuilderPanel
+        campaignSlug={ctx.campaignSlug}
+        targetType="plot_thread"
+        existingSlug={editingSlug}
+        synthesisAgents={ctx.synthesisAgents}
+        campaignDefaultAgents={ctx.campaignDefaultAgents}
+        profileDefaultAgents={
+          ctx.profileDefaultAgents ?? ctx.defaultSynthesisAgents
+        }
+        onDraftReady={applyThreadDraft}
+      />
       <div className="grid gap-3 sm:grid-cols-[1fr_140px_130px]">
         <TextField
           id="thread-title"
@@ -402,6 +491,99 @@ export function ThreadFields({ form, setField }: FormProps<ThreadForm>) {
         value={form.dmOnly}
         onChange={(v) => setField("dmOnly", v)}
         placeholder="Hidden mastermind, secret clocks..."
+      />
+    </>
+  );
+}
+
+export function QuestFields({
+  form,
+  setField,
+  ctx,
+  editingSlug = null,
+}: FormProps<QuestForm>) {
+  const terms = useTerms();
+  function applyQuestDraft(
+    draft: Partial<QuestWriteInput> | Partial<PlotThreadWriteInput>
+  ) {
+    const questDraft = draft as Partial<QuestWriteInput>;
+    if (questDraft.title !== undefined) setField("title", questDraft.title);
+    if (questDraft.status !== undefined) setField("status", questDraft.status);
+    if (questDraft.quest_giver !== undefined) {
+      setField("questGiver", questDraft.quest_giver);
+    }
+    if (questDraft.objective !== undefined) {
+      setField("objective", questDraft.objective);
+    }
+    if (questDraft.stakes_rewards !== undefined) {
+      setField("stakesRewards", questDraft.stakes_rewards);
+    }
+    if (questDraft.dm_only_notes !== undefined) {
+      setField("dmOnly", questDraft.dm_only_notes);
+    }
+  }
+
+  return (
+    <>
+      <QuestThreadBuilderPanel
+        campaignSlug={ctx.campaignSlug}
+        targetType="quest"
+        existingSlug={editingSlug}
+        synthesisAgents={ctx.synthesisAgents}
+        campaignDefaultAgents={ctx.campaignDefaultAgents}
+        profileDefaultAgents={
+          ctx.profileDefaultAgents ?? ctx.defaultSynthesisAgents
+        }
+        onDraftReady={applyQuestDraft}
+      />
+      <div className="grid gap-3 sm:grid-cols-[1fr_140px_130px]">
+        <TextField
+          id="quest-title"
+          label="Title"
+          required
+          value={form.title}
+          onChange={(v) => setField("title", v)}
+          placeholder="Recover the Lantern"
+        />
+        <SelectField
+          id="quest-status"
+          label="Status"
+          value={form.status}
+          options={QUEST_STATUSES}
+          onChange={(v) => setField("status", v)}
+        />
+        <VisibilityField
+          id="quest-visibility"
+          value={form.visibility}
+          onChange={(v) => setField("visibility", v)}
+        />
+      </div>
+      <TextField
+        id="quest-giver"
+        label={`${terms.quest} Giver`}
+        value={form.questGiver}
+        onChange={(v) => setField("questGiver", v)}
+        placeholder="Warden Sera"
+      />
+      <TextAreaField
+        id="quest-objective"
+        label="Objective"
+        value={form.objective}
+        onChange={(v) => setField("objective", v)}
+        placeholder="What the party needs to accomplish..."
+      />
+      <TextAreaField
+        id="quest-stakes-rewards"
+        label="Stakes & Rewards"
+        value={form.stakesRewards}
+        onChange={(v) => setField("stakesRewards", v)}
+        placeholder="What is at risk and what the party earns..."
+      />
+      <DMOnlyField
+        id="quest-dm-only"
+        value={form.dmOnly}
+        onChange={(v) => setField("dmOnly", v)}
+        placeholder="Twists, hidden complications, secret patrons..."
       />
     </>
   );

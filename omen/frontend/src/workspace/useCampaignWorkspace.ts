@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  CampaignCreateInput,
   CampaignDetail,
   CampaignSummary,
+  CampaignUpdateInput,
   NPCSummary,
   PlotThreadSummary,
+  QuestSummary,
   SessionSummary,
   SystemProfile,
   createCampaign,
@@ -11,9 +14,11 @@ import {
   listCampaigns,
   listNPCs,
   listPlotThreads,
+  listQuests,
   listSessions,
   listSystemProfiles,
   switchCampaignSystemProfile,
+  updateCampaign,
 } from "../api";
 import { applyTheme, resetTheme } from "../theme";
 import { resolveTerms } from "../terminology";
@@ -24,6 +29,7 @@ export type WorkspaceSection =
   | "pcs"
   | "npcs"
   | "threads"
+  | "quests"
   | "adhoc"
   | "bestiary"
   | "encounters"
@@ -50,9 +56,13 @@ export function useCampaignWorkspace() {
     null
   );
   const [section, setSection] = useState<WorkspaceSection>("overview");
+  const [initialSessionSlug, setInitialSessionSlug] = useState<string | null>(
+    null
+  );
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
   const [threads, setThreads] = useState<PlotThreadSummary[]>([]);
+  const [quests, setQuests] = useState<QuestSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,14 +74,16 @@ export function useCampaignWorkspace() {
 
   const loadCampaignLedger = useCallback(async (slug: string) => {
     try {
-      const [sessionItems, npcItems, threadItems] = await Promise.all([
+      const [sessionItems, npcItems, threadItems, questItems] = await Promise.all([
         listSessions(slug),
         listNPCs(slug),
         listPlotThreads(slug),
+        listQuests(slug).catch(() => []),
       ]);
       setSessions(sessionItems);
       setNpcs(npcItems);
       setThreads(threadItems);
+      setQuests(questItems);
     } catch {
       // Non-fatal: ledger counts remain empty if endpoint is unavailable
     }
@@ -161,6 +173,7 @@ export function useCampaignWorkspace() {
   async function selectCampaign(slug: string) {
     setError(null);
     setCreating(false);
+    setInitialSessionSlug(null);
     try {
       const detail = await getCampaign(slug);
       setActiveCampaign(detail);
@@ -173,12 +186,18 @@ export function useCampaignWorkspace() {
   }
 
   /** Resolves true when the campaign was created and selected. */
-  async function create(name: string, description: string): Promise<boolean> {
+  async function create(input: CampaignCreateInput): Promise<boolean> {
     setError(null);
     try {
-      const created = await createCampaign({ name, description });
+      const created = await createCampaign(input);
       setCreating(false);
-      setSection("overview");
+      if (created.initial_session_slug) {
+        setInitialSessionSlug(created.initial_session_slug);
+        setSection("sessions");
+      } else {
+        setInitialSessionSlug(null);
+        setSection("overview");
+      }
       await refreshCampaigns(created.slug);
       return true;
     } catch (err) {
@@ -186,6 +205,36 @@ export function useCampaignWorkspace() {
         err instanceof Error ? err.message : `Failed to create ${terms.campaign}`
       );
       return false;
+    }
+  }
+
+  async function updateActiveCampaign(
+    patch: CampaignUpdateInput
+  ): Promise<CampaignDetail | null> {
+    if (!activeCampaign) return null;
+    setError(null);
+    try {
+      const updated = await updateCampaign(activeCampaign.slug, patch);
+      setActiveCampaign(updated);
+      setCampaigns((prev) =>
+        prev.map((c) =>
+          c.slug === updated.slug
+            ? {
+                ...c,
+                name: updated.name,
+                description: updated.description,
+                default_tone: updated.default_tone,
+                synthesis_agents: updated.synthesis_agents,
+              }
+            : c
+        )
+      );
+      return updated;
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Failed to update ${terms.campaign}`
+      );
+      return null;
     }
   }
 
@@ -231,6 +280,7 @@ export function useCampaignWorkspace() {
 
   function openSection(next: WorkspaceSection) {
     setCreating(false);
+    setInitialSessionSlug(null);
     setSection(next);
   }
 
@@ -242,9 +292,11 @@ export function useCampaignWorkspace() {
     activeProfile,
     pendingProfile,
     section,
+    initialSessionSlug,
     sessions,
     npcs,
     threads,
+    quests,
     loadingList,
     creating,
     error,
@@ -256,6 +308,7 @@ export function useCampaignWorkspace() {
     openSection,
     selectCampaign,
     create,
+    updateActiveCampaign,
     requestProfileSwitch,
     cancelProfileSwitch,
     confirmProfileSwitch,

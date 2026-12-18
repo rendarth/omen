@@ -1,6 +1,7 @@
+from collections.abc import Mapping
 from typing import Literal
 
-from omen.models import SystemProfile
+from omen.models import SynthesisAgent, SynthesisRole, SystemProfile, ToneConfig
 from omen.system_profile_mechanics import BUILTIN_PROFILE_MECHANICS, ProfileMechanics
 
 BASE_DARK_THEME: dict[str, str] = {
@@ -34,6 +35,10 @@ class SystemProfileNotFoundError(Exception):
     pass
 
 
+class SynthesisAgentNotFoundError(Exception):
+    pass
+
+
 CANONICAL_TERMINOLOGY: dict[str, str] = {
     "dm": "Dungeon Master",
     "campaign": "Campaign",
@@ -60,6 +65,8 @@ def _build_profile(
     terminology: dict[str, str],
     templates: dict[str, str],
     theme_overrides: dict[str, str],
+    synthesis_agents: list[SynthesisAgent],
+    default_synthesis_agents: dict[SynthesisRole, str],
     polarity: Literal["dark", "light"] = "dark",
 ) -> SystemProfile:
     mechanics = BUILTIN_PROFILE_MECHANICS.get(id, ProfileMechanics())
@@ -78,6 +85,8 @@ def _build_profile(
         social_difficulty=mechanics.social_difficulty,
         encounter_balance=mechanics.encounter_balance,
         starter_bestiary=mechanics.starter_bestiary,
+        synthesis_agents=synthesis_agents,
+        default_synthesis_agents=default_synthesis_agents,
     )
 
 
@@ -94,6 +103,40 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "plot_thread": "# Plot Thread\n\n## What Happened\n\n## Active Tensions\n\n## What Might Happen\n",
         },
         theme_overrides={},
+        synthesis_agents=[
+            SynthesisAgent(
+                id="chronicler",
+                name="Chronicler",
+                description="Clear, structured session prep and recap editor.",
+                prompt_style=(
+                    "Write crisp, practical tabletop RPG notes with scannable headings, "
+                    "concrete hooks, and actionable DM reminders."
+                ),
+            ),
+            SynthesisAgent(
+                id="cartographer",
+                name="Cartographer",
+                description="Sparks grounded opening hooks and campaign situations.",
+                prompt_style=(
+                    "Frame compelling opening situations with clear stakes, immediate "
+                    "choices for the party, and intriguing local details."
+                ),
+            ),
+            SynthesisAgent(
+                id="story-architect",
+                name="Story Architect",
+                description="Weaves quests and ongoing plot threads from campaign events.",
+                prompt_style=(
+                    "Connect past events, active factions, and unresolved tensions into "
+                    "cohesive, playable quests and plot threads."
+                ),
+            ),
+        ],
+        default_synthesis_agents={
+            "session_synthesis": "chronicler",
+            "hook_synthesis": "cartographer",
+            "quest_thread_builder": "story-architect",
+        },
     ),
     _build_profile(
         id="dnd5e",
@@ -136,6 +179,40 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--spoiler-npc-border": "#c9973e",
             "--radius-sm": "3px",
             "--radius-md": "4px",
+        },
+        synthesis_agents=[
+            SynthesisAgent(
+                id="lorekeeper",
+                name="Lorekeeper",
+                description="High-fantasy chronicler for D&D 5e session prep and recaps.",
+                prompt_style=(
+                    "Adopt the voice of an evocative high-fantasy lorekeeper: weave heroic "
+                    "beats, memorable NPCs, and clear encounter setups for D&D 5e."
+                ),
+            ),
+            SynthesisAgent(
+                id="tavern-bard",
+                name="Tavern Bard",
+                description="Spins enticing adventure hooks and rumors for Session 0.",
+                prompt_style=(
+                    "Craft vivid, enticing adventure hooks like a seasoned tavern bard—rich "
+                    "with local rumors, rival patrons, and immediate calls to adventure."
+                ),
+            ),
+            SynthesisAgent(
+                id="guildmaster",
+                name="Guildmaster",
+                description="Drafts structured quests, bounties, and faction threads.",
+                prompt_style=(
+                    "Draft quests and faction threads with clear objectives, patrons, "
+                    "escalating stakes, and tangible rewards suited to a 5e adventuring party."
+                ),
+            ),
+        ],
+        default_synthesis_agents={
+            "session_synthesis": "lorekeeper",
+            "hook_synthesis": "tavern-bard",
+            "quest_thread_builder": "guildmaster",
         },
     ),
     _build_profile(
@@ -183,6 +260,40 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--font-body": '"JetBrains Mono", ui-monospace, monospace',
             "--font-mono": '"JetBrains Mono", ui-monospace, monospace',
         },
+        synthesis_agents=[
+            SynthesisAgent(
+                id="herald-of-doom",
+                name="Herald of Doom",
+                description="Bleak, poetic chronicler of Miseries and doomed expeditions.",
+                prompt_style=(
+                    "Write in stark, doom-metal OSR prose—terse, grotesque, darkly poetic, "
+                    "and heavy with dread for a dying world."
+                ),
+            ),
+            SynthesisAgent(
+                id="prophet-of-rot",
+                name="Prophet of Rot",
+                description="Conjures cursed omens and desperate opening hooks.",
+                prompt_style=(
+                    "Deliver ominous, fatalistic hooks steeped in rot, heresy, and "
+                    "desperate survival; keep every line sharp and evocative."
+                ),
+            ),
+            SynthesisAgent(
+                id="carrion-scribe",
+                name="Carrion Scribe",
+                description="Records grim bargains, blighted quests, and escalating Miseries.",
+                prompt_style=(
+                    "Frame quests and Miseries as brutal bargains with terrible costs, "
+                    "untrustworthy patrons, and inevitable fallout."
+                ),
+            ),
+        ],
+        default_synthesis_agents={
+            "session_synthesis": "herald-of-doom",
+            "hook_synthesis": "prophet-of-rot",
+            "quest_thread_builder": "carrion-scribe",
+        },
     ),
     _build_profile(
         id="cy-borg",
@@ -229,6 +340,40 @@ _BUILTIN_PROFILES: list[SystemProfile] = [
             "--font-body": '"JetBrains Mono", ui-monospace, monospace',
             "--font-mono": '"JetBrains Mono", ui-monospace, monospace',
         },
+        synthesis_agents=[
+            SynthesisAgent(
+                id="fixer-ai",
+                name="Fixer AI",
+                description="Terse, street-smart mission briefer for Cy_Borg runs.",
+                prompt_style=(
+                    "Write like a burnt-out cyberpunk fixer AI: clipped, neon-gritty, "
+                    "paranoid about corp surveillance, and focused on payout and fallout."
+                ),
+            ),
+            SynthesisAgent(
+                id="net-broker",
+                name="Net Broker",
+                description="Feeds encrypted job leads and dirty opening hooks.",
+                prompt_style=(
+                    "Pitch high-risk street hooks like an underground net broker—short, "
+                    "urgent, laced with corp double-crosses and nano-plague rumors."
+                ),
+            ),
+            SynthesisAgent(
+                id="deck-architect",
+                name="Deck Architect",
+                description="Maps contracts, corp heat, and cascading blowback.",
+                prompt_style=(
+                    "Structure contracts and leads around target assets, hostile factions, "
+                    "escalating corp heat, and messy street-level blowback."
+                ),
+            ),
+        ],
+        default_synthesis_agents={
+            "session_synthesis": "fixer-ai",
+            "hook_synthesis": "net-broker",
+            "quest_thread_builder": "deck-architect",
+        },
     ),
 ]
 
@@ -246,3 +391,62 @@ class SystemProfileRegistry:
         if profile is None:
             raise SystemProfileNotFoundError(f"System Profile '{profile_id}' not found.")
         return profile
+
+
+def resolve_synthesis_agent(
+    profile: SystemProfile,
+    role: SynthesisRole,
+    *,
+    agent_override: str | None = None,
+    campaign_defaults: Mapping[SynthesisRole, str] | None = None,
+) -> SynthesisAgent | None:
+    """Resolve effective Synthesis Agent: per-run override -> campaign default -> profile default."""
+    agents_by_id = {agent.id: agent for agent in profile.synthesis_agents}
+
+    if agent_override is not None and agent_override.strip():
+        agent = agents_by_id.get(agent_override)
+        if agent is None:
+            raise SynthesisAgentNotFoundError(
+                f"Synthesis Agent '{agent_override}' not found in System Profile '{profile.id}'."
+            )
+        return agent
+
+    if campaign_defaults:
+        campaign_agent_id = campaign_defaults.get(role)
+        if campaign_agent_id and campaign_agent_id in agents_by_id:
+            return agents_by_id[campaign_agent_id]
+
+    default_id = profile.default_synthesis_agents.get(role)
+    if default_id:
+        return agents_by_id.get(default_id)
+    return None
+
+
+def _has_tone_content(tone: ToneConfig | None) -> bool:
+    if tone is None:
+        return False
+    return bool([t for t in tone.tags if t.strip()] or tone.vibe_note.strip())
+
+
+def resolve_effective_tone(
+    profile: SystemProfile,
+    *,
+    campaign_tone: ToneConfig | None = None,
+    session_tone: ToneConfig | None = None,
+) -> str:
+    """Resolve effective tone: session override -> campaign default, layered on profile baseline."""
+    overlay = (
+        session_tone
+        if _has_tone_content(session_tone)
+        else (campaign_tone if _has_tone_content(campaign_tone) else None)
+    )
+    if overlay is None:
+        return profile.tone
+
+    parts: list[str] = []
+    clean_tags = [t.strip() for t in overlay.tags if t.strip()]
+    if clean_tags:
+        parts.append(", ".join(clean_tags))
+    if overlay.vibe_note.strip():
+        parts.append(overlay.vibe_note.strip())
+    return f"{profile.tone} | Table tone: {' — '.join(parts)}"

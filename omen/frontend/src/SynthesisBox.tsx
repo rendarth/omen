@@ -1,17 +1,26 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Copy, FilePlus2, Sparkles } from "lucide-react";
 import {
+  SynthesisAgent,
   SynthesisResponse,
+  SynthesisRole,
   synthesizePlotThread,
   synthesizeSession,
 } from "./api";
 import { MarkdownProse } from "./MarkdownProse";
+import {
+  SynthesisAgentSelector,
+  resolveDefaultAgentId,
+} from "./SynthesisAgentSelector";
 
 interface SynthesisBoxProps {
   campaignSlug: string;
   entityType: "session" | "plot-thread";
   entitySlug: string;
   onAppendToDmNotes?: (draft: string) => Promise<void> | void;
+  agents?: SynthesisAgent[];
+  campaignDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
+  profileDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
 }
 
 export function SynthesisBox({
@@ -19,9 +28,13 @@ export function SynthesisBox({
   entityType,
   entitySlug,
   onAppendToDmNotes,
+  agents = [],
+  campaignDefaultAgents,
+  profileDefaultAgents,
 }: SynthesisBoxProps) {
   const [loading, setLoading] = useState(false);
   const [instructions, setInstructions] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [result, setResult] = useState<SynthesisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -42,6 +55,9 @@ export function SynthesisBox({
     };
   }, []);
 
+  const role: SynthesisRole =
+    entityType === "session" ? "session_synthesis" : "quest_thread_builder";
+
   // The parent remounts this component (via a `key` derived from the entity
   // identity) whenever the entity changes, which resets synthesis state.
   // No effect-driven set state is needed (#48).
@@ -52,21 +68,48 @@ export function SynthesisBox({
     setCopied(false);
     setAppended(false);
     const trimmedInstructions = instructions.trim();
+    const effectiveAgentId =
+      selectedAgentId ??
+      (agents.length > 0
+        ? resolveDefaultAgentId(
+            role,
+            campaignDefaultAgents,
+            profileDefaultAgents,
+            agents
+          )
+        : undefined);
+    const options = effectiveAgentId ? { agent_id: effectiveAgentId } : undefined;
     try {
       const response =
         entityType === "session"
-          ? await synthesizeSession(
-              campaignSlug,
-              entitySlug,
-              target === "prep" ? "prep" : "recap",
-              trimmedInstructions
-            )
-          : await synthesizePlotThread(
-              campaignSlug,
-              entitySlug,
-              target,
-              trimmedInstructions
-            );
+          ? options
+            ? await synthesizeSession(
+                campaignSlug,
+                entitySlug,
+                target === "prep" ? "prep" : "recap",
+                trimmedInstructions,
+                options
+              )
+            : await synthesizeSession(
+                campaignSlug,
+                entitySlug,
+                target === "prep" ? "prep" : "recap",
+                trimmedInstructions
+              )
+          : options
+            ? await synthesizePlotThread(
+                campaignSlug,
+                entitySlug,
+                target,
+                trimmedInstructions,
+                options
+              )
+            : await synthesizePlotThread(
+                campaignSlug,
+                entitySlug,
+                target,
+                trimmedInstructions
+              );
       setResult(response);
     } catch (err) {
       setError(
@@ -140,6 +183,18 @@ export function SynthesisBox({
         >
           DM Synthesis
         </h4>
+        {agents.length > 0 && (
+          <SynthesisAgentSelector
+            agents={agents}
+            synthesisRole={role}
+            campaignDefaults={campaignDefaultAgents}
+            profileDefaults={profileDefaultAgents}
+            value={selectedAgentId}
+            onChange={setSelectedAgentId}
+            label="Agent"
+            disabled={loading}
+          />
+        )}
       </div>
 
       <div className="mb-3 space-y-1.5">

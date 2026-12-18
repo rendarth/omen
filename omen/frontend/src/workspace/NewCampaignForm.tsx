@@ -1,20 +1,40 @@
 import { FormEvent, useState } from "react";
+import type {
+  CampaignCreateInput,
+  SynthesisAgent,
+  SynthesisRole,
+  ToneConfig,
+} from "../api";
+import {
+  SynthesisAgentSelector,
+  buildAgentRoles,
+} from "../SynthesisAgentSelector";
+import { TonePicker } from "../TonePicker";
 import { useTerms } from "../terminology";
 
 interface NewCampaignFormProps {
-  onCreate: (name: string, description: string) => Promise<boolean>;
+  onCreate: (input: CampaignCreateInput) => Promise<boolean>;
   onCancel: () => void;
   onError: (message: string) => void;
+  agents?: SynthesisAgent[];
+  profileDefaults?: Partial<Record<SynthesisRole, string>>;
 }
 
 export function NewCampaignForm({
   onCreate,
   onCancel,
   onError,
+  agents = [],
+  profileDefaults,
 }: NewCampaignFormProps) {
-  const { campaign: campaignLabel } = useTerms();
+  const { campaign: campaignLabel, session: sessionLabel } = useTerms();
+  const agentRoles = buildAgentRoles(sessionLabel);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [tone, setTone] = useState<ToneConfig>({ tags: [], vibe_note: "" });
+  const [synthesisAgents, setSynthesisAgents] = useState<
+    Partial<Record<SynthesisRole, string>>
+  >({});
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -25,7 +45,18 @@ export function NewCampaignForm({
     }
     setSubmitting(true);
     try {
-      await onCreate(name.trim(), description.trim());
+      const payload: CampaignCreateInput = {
+        name: name.trim(),
+        description: description.trim(),
+        default_tone: {
+          tags: tone.tags,
+          vibe_note: tone.vibe_note.trim(),
+        },
+      };
+      if (Object.keys(synthesisAgents).length > 0) {
+        payload.synthesis_agents = synthesisAgents;
+      }
+      await onCreate(payload);
     } finally {
       setSubmitting(false);
     }
@@ -101,6 +132,48 @@ export function NewCampaignForm({
           }}
         />
       </div>
+
+      <div>
+        <div
+          className="mb-2 text-xs font-medium uppercase tracking-wider"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          Default Tone
+        </div>
+        <TonePicker
+          value={tone}
+          onChange={setTone}
+          idPrefix="new-campaign"
+          disabled={submitting}
+        />
+      </div>
+
+      {agents.length > 0 && (
+        <div className="space-y-2">
+          <div
+            className="text-xs font-medium uppercase tracking-wider"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            Default Synthesis Agents
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {agentRoles.map(({ role, label }) => (
+              <SynthesisAgentSelector
+                key={role}
+                agents={agents}
+                synthesisRole={role}
+                profileDefaults={profileDefaults}
+                value={synthesisAgents[role]}
+                onChange={(agentId) =>
+                  setSynthesisAgents((prev) => ({ ...prev, [role]: agentId }))
+                }
+                label={label}
+                disabled={submitting}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center gap-3 pt-2">
         <button

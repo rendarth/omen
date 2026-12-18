@@ -22,12 +22,18 @@ Every GitHub issue is implemented in its own git worktree and branch. Do not mak
 
 ### 1. Create a worktree for an issue
 
-Before creating a worktree, verify the issue still reproduces on `main`; if already fixed, close the issue referencing the fixing commit instead.
-
-From the repo root, use `omen/scripts/worktree-add.sh` (which wraps `git worktree add` and symlinks `omen/backend/.venv` and `omen/frontend/node_modules`):
+Always sync with `origin/main` first so you never branch from a stale local `main` or a previously squash-merged feature branch:
 
 ```bash
-./omen/scripts/worktree-add.sh <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> [base-ref]
+git fetch origin main && git branch -f main origin/main
+```
+
+Before creating a worktree, verify the issue still reproduces on `origin/main`; if already fixed, close the issue referencing the fixing commit instead.
+
+From the repo root, use `omen/scripts/worktree-add.sh` (which wraps `git worktree add` and symlinks `omen/backend/.venv` and `omen/frontend/node_modules`), passing `origin/main` as the base ref:
+
+```bash
+./omen/scripts/worktree-add.sh <type>/issue-<number>-<slug> .worktrees/issue-<number>-<slug> origin/main
 ```
 
 Or run `git worktree add` directly:

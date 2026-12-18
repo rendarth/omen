@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 import yaml
 
-from omen.campaigns import split_frontmatter
+from omen.campaigns import dump_tone_config, parse_tone_config, split_frontmatter
 from omen.models import (
     NPCDetail,
     NPCVoiceConfig,
@@ -14,6 +14,8 @@ from omen.models import (
     PCWrite,
     PlotThreadDetail,
     PlotThreadWrite,
+    QuestDetail,
+    QuestWrite,
     SessionDetail,
     SessionWrite,
 )
@@ -32,6 +34,7 @@ NPC_KNOWN_SECTIONS = frozenset({"relationships", "public knowledge", "dm-only no
 PLOT_THREAD_KNOWN_SECTIONS = frozenset(
     {"what happened", "active tensions", "what might happen", "dm-only notes"}
 )
+QUEST_KNOWN_SECTIONS = frozenset({"objective", "stakes & rewards", "dm-only notes"})
 PC_KNOWN_SECTIONS = frozenset({"inventory", "notes", "dm-only notes"})
 
 
@@ -205,6 +208,10 @@ def render_session_markdown(slug: str, payload: SessionWrite, ctx: RenderContext
             "updated_at": ctx.updated_at,
         }
     )
+    if payload.tone_override is not None:
+        meta["tone_override"] = dump_tone_config(payload.tone_override)
+    else:
+        meta.pop("tone_override", None)
     return _render_markdown_document(
         frontmatter_data=meta,
         heading=ctx.heading_override or payload.title.strip(),
@@ -226,6 +233,7 @@ def parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
     title = str(meta.get("title") or slug)
     session_number = _parse_optional_int(meta.get("session_number"))
     visibility = normalize_visibility(meta.get("visibility"))
+    tone_override = parse_tone_config(meta.get("tone_override"))
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
     return SessionDetail(
@@ -233,6 +241,7 @@ def parse_session_markdown(raw: str, fallback_slug: str) -> SessionDetail:
         title=title,
         session_number=session_number,
         visibility=visibility,
+        tone_override=tone_override,
         prep=parsed.sections.get("prep", ""),
         play_log=parsed.sections.get("play log", ""),
         recap=parsed.sections.get("recap", ""),
@@ -390,6 +399,60 @@ def parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail
         what_happened=parsed.sections.get("what happened", ""),
         active_tensions=parsed.sections.get("active tensions", ""),
         what_might_happen=parsed.sections.get("what might happen", ""),
+        dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
+
+
+# --- Quest serialization ---
+
+
+def render_quest_markdown(slug: str, payload: QuestWrite, ctx: RenderContext) -> str:
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "title": payload.title.strip(),
+            "status": payload.status.strip() or "active",
+            "visibility": payload.visibility.strip() or "public",
+            "quest_giver": payload.quest_giver.strip(),
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return _render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.title.strip(),
+        sections=[
+            ("Objective", payload.objective),
+            ("Stakes & Rewards", payload.stakes_rewards),
+            ("DM-Only Notes", wrap_dm_only(payload.dm_only_notes)),
+        ],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_quest_markdown(raw: str, fallback_slug: str) -> QuestDetail:
+    meta, body = split_frontmatter(raw)
+    parsed = parse_known_h2_sections(body, QUEST_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    title = str(meta.get("title") or slug)
+    status_val = str(meta.get("status") or "active")
+    visibility = normalize_visibility(meta.get("visibility"))
+    quest_giver = str(meta.get("quest_giver") or "")
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return QuestDetail(
+        slug=slug,
+        title=title,
+        status=status_val,
+        visibility=visibility,
+        quest_giver=quest_giver,
+        objective=parsed.sections.get("objective", ""),
+        stakes_rewards=parsed.sections.get("stakes & rewards", ""),
         dm_only_notes=unwrap_dm_only(parsed.sections.get("dm-only notes", "")),
         created_at=created_at,
         updated_at=updated_at,
