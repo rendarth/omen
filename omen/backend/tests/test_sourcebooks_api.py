@@ -302,3 +302,114 @@ def test_legacy_rulebooks_db_migrates_into_global_library(tmp_path: Path) -> Non
     assert [b["id"] for b in client.get("/api/sourcebooks").json()] == ["old1"]
     hits = client.get("/api/system-profiles/generic/rulebooks/search", params={"q": "sneak"}).json()
     assert hits and hits[0]["sourcebook_id"] == "old1"
+
+
+def test_attach_and_detach_sourcebook_across_profiles_and_campaigns(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+
+    # Upload two global sourcebooks without attaching to any profile
+    core = client.post(
+        "/api/sourcebooks",
+        files={"file": ("core.txt", b"Core rules for combat and initiative.", "text/plain")},
+        data={"tags": ["Rules"]},
+    ).json()
+    adventure = client.post(
+        "/api/sourcebooks",
+        files={"file": ("module.txt", b"Chapter 1: The sunken crypt.", "text/plain")},
+        data={"tags": ["Adventure"]},
+    ).json()
+
+    # Attach core to two System Profiles (idempotent)
+    assert client.post(f"/api/system-profiles/generic/sourcebooks/{core['id']}").status_code == 200
+    assert client.post(f"/api/system-profiles/generic/sourcebooks/{core['id']}").status_code == 200
+    assert client.post(f"/api/system-profiles/dnd5e/sourcebooks/{core['id']}").status_code == 200
+
+    assert [b["id"] for b in client.get("/api/system-profiles/generic/sourcebooks").json()] == [
+        core["id"]
+    ]
+    assert [b["id"] for b in client.get("/api/system-profiles/dnd5e/sourcebooks").json()] == [
+        core["id"]
+    ]
+
+    # Create a campaign using generic profile and attach the adventure directly
+    camp = client.post(
+        "/api/campaigns",
+        json={"name": "Crypt Delve", "system_profile": "generic"},
+    ).json()
+    slug = camp["slug"]
+
+    assert client.post(f"/api/campaigns/{slug}/sourcebooks/{adventure['id']}").status_code == 200
+
+    # Campaign list shows both the directly attached adventure and inherited core rules
+    camp_books = {b["id"]: b for b in client.get(f"/api/campaigns/{slug}/sourcebooks").json()}
+    assert set(camp_books.keys()) == {core["id"], adventure["id"]}
+    assert camp_books[core["id"]]["inherited_from_profile"] is True
+    assert camp_books[core["id"]]["attached_directly"] is False
+    assert camp_books[adventure["id"]]["attached_directly"] is True
+    assert camp_books[adventure["id"]]["inherited_from_profile"] is False
+
+    # Detach adventure from campaign -> remains in global library
+    assert client.delete(f"/api/campaigns/{slug}/sourcebooks/{adventure['id']}").status_code == 204
+    assert [b["id"] for b in client.get(f"/api/campaigns/{slug}/sourcebooks").json()] == [
+        core["id"]
+    ]
+    assert {b["id"] for b in client.get("/api/sourcebooks").json()} == {core["id"], adventure["id"]}
+
+    # Detach core from generic -> still attached to dnd5e and still in global library
+    assert (
+        client.delete(f"/api/system-profiles/generic/sourcebooks/{core['id']}").status_code == 204
+    )
+    assert client.get("/api/system-profiles/generic/sourcebooks").json() == []
+    assert [b["id"] for b in client.get("/api/system-profiles/dnd5e/sourcebooks").json()] == [
+        core["id"]
+    ]
+
+    # 404s for unknown resources or already-detached links
+    assert client.post("/api/system-profiles/generic/sourcebooks/missing").status_code == 404
+    assert client.post(f"/api/campaigns/missing/sourcebooks/{core['id']}").status_code == 404
+    assert client.delete(f"/api/campaigns/{slug}/sourcebooks/{adventure['id']}").status_code == 404
+
+
+def test_campaign_unified_search_includes_direct_and_inherited_sourcebooks(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+
+    profile_book = client.post(
+        "/api/sourcebooks",
+        files={"file": ("srd.txt", b"To grapple a foe, roll Strength.", "text/plain")},
+    ).json()
+    campaign_book = client.post(
+        "/api/sourcebooks",
+        files={"file": ("crypt.txt", b"The sunken crypt holds a magic sword.", "text/plain")},
+    ).json()
+    other_book = client.post(
+        "/api/sourcebooks",
+        files={"file": ("unrelated.txt", b"Spaceship warp drive grapple.", "text/plain")},
+    ).json()
+
+    client.post(f"/api/system-profiles/generic/sourcebooks/{profile_book['id']}")
+    camp = client.post(
+        "/api/campaigns",
+        json={"name": "Unified Search Campaign", "system_profile": "generic"},
+    ).json()
+    slug = camp["slug"]
+    client.post(f"/api/campaigns/{slug}/sourcebooks/{campaign_book['id']}")
+
+    # Search finds inherited System Profile book
+    grapple_hits = client.get(
+        f"/api/campaigns/{slug}/sourcebooks/search", params={"q": "grapple"}
+    ).json()
+    hit_ids = {h["sourcebook_id"] for h in grapple_hits}
+    assert profile_book["id"] in hit_ids
+    assert other_book["id"] not in hit_ids
+
+    # Search finds directly attached Campaign book
+    crypt_hits = client.get(
+        f"/api/campaigns/{slug}/sourcebooks/search", params={"q": "sunken crypt"}
+    ).json()
+    assert any(h["sourcebook_id"] == campaign_book["id"] for h in crypt_hits)
+
+    # Unknown campaign returns 404
+    assert (
+        client.get("/api/campaigns/missing/sourcebooks/search", params={"q": "grapple"}).status_code
+        == 404
+    )

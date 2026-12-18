@@ -1,192 +1,48 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import math
-import re
 import sqlite3
-import struct
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Literal
 
-import pymupdf
 import sqlite_vec
 
-from omen.models import SourcebookSearchResult, SourcebookSummary
+from omen.models import (
+    CampaignSourcebookSummary,
+    SourcebookSearchResult,
+    SourcebookSummary,
+)
+from omen.sourcebook_extract import (
+    EmbeddingProvider,
+    HashEmbeddingProvider,
+    InvalidSourcebookTagError,
+    SourcebookNotFoundError,
+    UnsupportedSourcebookError,
+    _accumulate_rrf,
+    _sanitize_fts_query,
+    _serialize_f32,
+    extract_sourcebook_chunks,
+)
 from omen.sourcebook_migration import migrate_legacy_rulebooks, safe_filename
 
-SUPPORTED_EXTENSIONS = {".pdf", ".md", ".markdown", ".txt"}
-CHUNK_MAX_CHARS = 800
-CHUNK_OVERLAP_CHARS = 100
-RRF_K = 60
-
-
-class UnsupportedSourcebookError(ValueError):
-    """Raised when an uploaded Rulebook has an unsupported format or cannot be parsed."""
-
-
-class InvalidSourcebookTagError(ValueError):
-    """Raised when a Sourcebook role tag is not one of the allowed tags."""
-
-
-class SourcebookNotFoundError(KeyError):
-    """Raised when a Rulebook does not exist."""
-
-
-class EmbeddingProvider(Protocol):
-    dimensions: int
-
-    def embed(self, texts: list[str]) -> list[list[float]]: ...
-
-
-class HashEmbeddingProvider:
-    """Deterministic local feature-hashing embedding provider (no ML runtime required)."""
-
-    def __init__(self, dimensions: int = 64) -> None:
-        self.dimensions = dimensions
-
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        vectors: list[list[float]] = []
-        for text in texts:
-            vec = [0.0] * self.dimensions
-            tokens = re.findall(r"[a-z0-9]+", text.lower())
-            for token in tokens:
-                digest = hashlib.sha256(token.encode("utf-8")).digest()
-                idx = int.from_bytes(digest[:4], "little") % self.dimensions
-                sign = 1.0 if digest[4] % 2 == 0 else -1.0
-                vec[idx] += sign
-            norm = math.sqrt(sum(v * v for v in vec))
-            if norm > 0.0:
-                vec = [v / norm for v in vec]
-            vectors.append(vec)
-        return vectors
-
-
-@dataclass(frozen=True)
-class ExtractedChunk:
-    page: int | None
-    chunk_index: int
-    content: str
-
-
-def _serialize_f32(vector: list[float]) -> bytes:
-    return struct.pack(f"{len(vector)}f", *vector)
-
-
-def _chunk_text(text: str, page: int | None, start_index: int) -> list[ExtractedChunk]:
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-    if not paragraphs:
-        return []
-
-    chunks: list[ExtractedChunk] = []
-    current = ""
-    idx = start_index
-
-    for para in paragraphs:
-        if len(para) > CHUNK_MAX_CHARS:
-            if current:
-                chunks.append(ExtractedChunk(page=page, chunk_index=idx, content=current))
-                idx += 1
-                current = ""
-            step = max(1, CHUNK_MAX_CHARS - CHUNK_OVERLAP_CHARS)
-            for pos in range(0, len(para), step):
-                segment = para[pos : pos + CHUNK_MAX_CHARS].strip()
-                if segment:
-                    chunks.append(ExtractedChunk(page=page, chunk_index=idx, content=segment))
-                    idx += 1
-            continue
-
-        candidate = f"{current}\n\n{para}" if current else para
-        if len(candidate) <= CHUNK_MAX_CHARS:
-            current = candidate
-        else:
-            if current:
-                chunks.append(ExtractedChunk(page=page, chunk_index=idx, content=current))
-                idx += 1
-            current = para
-
-    if current:
-        chunks.append(ExtractedChunk(page=page, chunk_index=idx, content=current))
-
-    return chunks
-
-
-def _extract_pdf_chunks(data: bytes) -> list[ExtractedChunk]:
-    try:
-        doc: Any = pymupdf.open(stream=data, filetype="pdf")  # type: ignore[no-untyped-call]
-    except Exception as exc:
-        raise UnsupportedSourcebookError(f"Failed to open PDF: {exc}") from exc
-
-    chunks: list[ExtractedChunk] = []
-    chunk_index = 0
-    try:
-        for page_num, page in enumerate(doc, start=1):
-            blocks = page.get_text("blocks")
-            # Keep text blocks (block_type == 0) and sort top-to-bottom, left-to-right
-            ordered_blocks: list[tuple[float, float, str]] = []
-            for block in blocks:
-                if len(block) < 7:
-                    continue
-                x0, y0, _, _, raw_text, _, block_type = block[:7]
-                text = str(raw_text).strip()
-                if block_type == 0 and text:
-                    ordered_blocks.append((round(float(y0), 1), round(float(x0), 1), text))
-            ordered_blocks.sort(key=lambda item: (item[0], item[1]))
-            page_text = "\n\n".join(text for _, _, text in ordered_blocks)
-            page_chunks = _chunk_text(page_text, page=page_num, start_index=chunk_index)
-            chunks.extend(page_chunks)
-            chunk_index += len(page_chunks)
-    finally:
-        doc.close()
-
-    return chunks
-
-
-def _extract_text_chunks(data: bytes) -> list[ExtractedChunk]:
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise UnsupportedSourcebookError("Rulebook text file must be valid UTF-8.") from exc
-    return _chunk_text(text, page=None, start_index=0)
-
-
-def extract_sourcebook_chunks(filename: str, data: bytes) -> list[ExtractedChunk]:
-    ext = Path(filename).suffix.lower()
-    if ext not in SUPPORTED_EXTENSIONS:
-        raise UnsupportedSourcebookError(
-            f"Unsupported Rulebook format '{ext or 'none'}'. Supported: .pdf, .md, .markdown, .txt"
-        )
-    if not data:
-        raise UnsupportedSourcebookError("Rulebook file is empty.")
-
-    if ext == ".pdf":
-        chunks = _extract_pdf_chunks(data)
-    else:
-        chunks = _extract_text_chunks(data)
-
-    if not chunks:
-        raise UnsupportedSourcebookError("Rulebook contains no extractable text.")
-    return chunks
-
-
-def _sanitize_fts_query(query: str) -> str:
-    tokens = re.findall(r"[a-zA-Z0-9_]+", query)
-    if not tokens:
-        return ""
-    return " OR ".join(f'"{t}"' for t in tokens)
-
-
-def _accumulate_rrf(scores: dict[int, float], chunk_ids: list[int]) -> None:
-    for rank, cid in enumerate(chunk_ids, start=1):
-        scores[cid] = scores.get(cid, 0.0) + 1.0 / (RRF_K + rank)
-
+__all__ = [
+    "SOURCEBOOK_TAGS",
+    "AttachmentScope",
+    "EmbeddingProvider",
+    "HashEmbeddingProvider",
+    "InvalidSourcebookTagError",
+    "SourcebookNotFoundError",
+    "SourcebookStore",
+    "UnsupportedSourcebookError",
+    "extract_sourcebook_chunks",
+]
 
 SOURCEBOOK_TAGS = ("Rules", "Bestiary", "Adventure", "Setting")
+AttachmentScope = Literal["system_profile", "campaign"]
 LEGACY_DB_NAME_NOTE = "DB file stays rulebooks.db so existing workspaces keep their data."
 
 
@@ -356,7 +212,7 @@ class SourcebookStore:
             rows = conn.execute("SELECT * FROM sourcebooks ORDER BY created_at DESC").fetchall()
             return [self._summary(row) for row in rows]
 
-    def list_by_profile(self, system_profile: str) -> list[SourcebookSummary]:
+    def list_by_scope(self, scope_type: AttachmentScope, scope_id: str) -> list[SourcebookSummary]:
         if not self._db_path.exists():
             return []
         with self._connection() as conn:
@@ -364,12 +220,86 @@ class SourcebookStore:
                 """
                 SELECT s.* FROM sourcebooks s
                 JOIN sourcebook_attachments a ON a.sourcebook_id = s.id
-                WHERE a.scope_type = 'system_profile' AND a.scope_id = ?
+                WHERE a.scope_type = ? AND a.scope_id = ?
                 ORDER BY s.created_at DESC
                 """,
-                (system_profile,),
+                (scope_type, scope_id),
             ).fetchall()
             return [self._summary(row) for row in rows]
+
+    def list_by_profile(self, system_profile: str) -> list[SourcebookSummary]:
+        return self.list_by_scope("system_profile", system_profile)
+
+    def list_for_campaign(
+        self, campaign_slug: str, system_profile: str
+    ) -> list[CampaignSourcebookSummary]:
+        if not self._db_path.exists():
+            return []
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    s.*,
+                    MAX(CASE WHEN a.scope_type = 'campaign' AND a.scope_id = ? THEN 1 ELSE 0 END)
+                        AS attached_directly,
+                    MAX(CASE WHEN a.scope_type = 'system_profile' AND a.scope_id = ? THEN 1 ELSE 0 END)
+                        AS inherited_from_profile
+                FROM sourcebooks s
+                JOIN sourcebook_attachments a ON a.sourcebook_id = s.id
+                WHERE (a.scope_type = 'campaign' AND a.scope_id = ?)
+                   OR (a.scope_type = 'system_profile' AND a.scope_id = ?)
+                GROUP BY s.id
+                ORDER BY s.created_at DESC
+                """,
+                (campaign_slug, system_profile, campaign_slug, system_profile),
+            ).fetchall()
+            return [
+                CampaignSourcebookSummary(
+                    id=row["id"],
+                    filename=row["filename"],
+                    content_type=row["content_type"],
+                    chunk_count=row["chunk_count"],
+                    tags=json.loads(row["tags"]),
+                    created_at=row["created_at"],
+                    attached_directly=bool(row["attached_directly"]),
+                    inherited_from_profile=bool(row["inherited_from_profile"]),
+                )
+                for row in rows
+            ]
+
+    def attach(
+        self, sourcebook_id: str, scope_type: AttachmentScope, scope_id: str
+    ) -> SourcebookSummary:
+        """Attach an existing Sourcebook to a System Profile or Campaign (idempotent)."""
+        if not self._db_path.exists():
+            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM sourcebooks WHERE id = ?", (sourcebook_id,)
+            ).fetchone()
+            if row is None:
+                raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+            with conn:
+                conn.execute(
+                    "INSERT OR IGNORE INTO sourcebook_attachments (sourcebook_id, scope_type, scope_id)"
+                    " VALUES (?, ?, ?)",
+                    (sourcebook_id, scope_type, scope_id),
+                )
+            return self._summary(row)
+
+    def detach(self, sourcebook_id: str, scope_type: AttachmentScope, scope_id: str) -> None:
+        """Detach a Sourcebook from a System Profile or Campaign without deleting it."""
+        if not self._db_path.exists():
+            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        with self._connection() as conn:
+            with conn:
+                cursor = conn.execute(
+                    "DELETE FROM sourcebook_attachments"
+                    " WHERE sourcebook_id = ? AND scope_type = ? AND scope_id = ?",
+                    (sourcebook_id, scope_type, scope_id),
+                )
+                if cursor.rowcount == 0:
+                    raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
 
     def update_tags(self, sourcebook_id: str, tags: list[str]) -> SourcebookSummary:
         valid_tags = self._validate_tags(tags)
@@ -423,32 +353,36 @@ class SourcebookStore:
             source_path.unlink()
 
     def detach_system_profile(self, system_profile: str, sourcebook_id: str) -> None:
-        """Remove a System Profile attachment without deleting the Sourcebook."""
-        if not self._db_path.exists():
-            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
-        with self._connection() as conn:
-            with conn:
-                cursor = conn.execute(
-                    "DELETE FROM sourcebook_attachments"
-                    " WHERE sourcebook_id = ? AND scope_type = 'system_profile' AND scope_id = ?",
-                    (sourcebook_id, system_profile),
-                )
-                if cursor.rowcount == 0:
-                    raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        self.detach(sourcebook_id, "system_profile", system_profile)
 
     def search(
         self,
         query: str,
         limit: int = 10,
         system_profile: str | None = None,
+        campaign_slug: str | None = None,
     ) -> list[SourcebookSearchResult]:
-        """Hybrid search across the whole library, or only Sourcebooks attached to a System Profile."""
+        """Hybrid search across the library, a System Profile, or a Campaign (including inherited)."""
         if not self._db_path.exists():
             return []
 
         scope_sql = ""
         scope_params: tuple[str, ...] = ()
-        if system_profile is not None:
+        is_scoped = system_profile is not None or campaign_slug is not None
+        if campaign_slug is not None and system_profile is not None:
+            scope_sql = (
+                " AND c.sourcebook_id IN (SELECT sourcebook_id FROM sourcebook_attachments"
+                " WHERE (scope_type = 'campaign' AND scope_id = ?)"
+                " OR (scope_type = 'system_profile' AND scope_id = ?))"
+            )
+            scope_params = (campaign_slug, system_profile)
+        elif campaign_slug is not None:
+            scope_sql = (
+                " AND c.sourcebook_id IN (SELECT sourcebook_id FROM sourcebook_attachments"
+                " WHERE scope_type = 'campaign' AND scope_id = ?)"
+            )
+            scope_params = (campaign_slug,)
+        elif system_profile is not None:
             scope_sql = (
                 " AND c.sourcebook_id IN (SELECT sourcebook_id FROM sourcebook_attachments"
                 " WHERE scope_type = 'system_profile' AND scope_id = ?)"
@@ -478,7 +412,7 @@ class SourcebookStore:
             # 2. sqlite-vec semantic search. KNN runs over the whole library, then is scoped,
             # so over-fetch when scoping to keep recall.
             query_vec = self._embedder.embed([query])[0]
-            knn_k = candidate_limit if system_profile is None else max(candidate_limit * 10, 200)
+            knn_k = candidate_limit if not is_scoped else max(candidate_limit * 10, 200)
             vec_rows = conn.execute(
                 """
                 SELECT chunk_id, distance
@@ -489,7 +423,7 @@ class SourcebookStore:
                 (_serialize_f32(query_vec), knn_k),
             ).fetchall()
             vec_ids = [int(row["chunk_id"]) for row in vec_rows]
-            if system_profile is not None and vec_ids:
+            if is_scoped and vec_ids:
                 marks = ",".join("?" for _ in vec_ids)
                 allowed = {
                     int(row["id"])

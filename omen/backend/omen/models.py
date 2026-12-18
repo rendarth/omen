@@ -208,6 +208,11 @@ class SourcebookSummary(BaseModel):
     created_at: str
 
 
+class CampaignSourcebookSummary(SourcebookSummary):
+    attached_directly: bool = False
+    inherited_from_profile: bool = False
+
+
 class SourcebookTagsUpdate(BaseModel):
     tags: list[str]
 

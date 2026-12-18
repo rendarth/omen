@@ -274,7 +274,11 @@ def create_app(
         return _require_profile(profile_id)
 
     app.include_router(
-        build_sourcebook_router(sourcebooks=rulebooks, require_profile=_require_profile)
+        build_sourcebook_router(
+            sourcebooks=rulebooks,
+            require_profile=_require_profile,
+            campaigns=store,
+        )
     )
 
     app.include_router(
