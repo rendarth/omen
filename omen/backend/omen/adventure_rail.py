@@ -1,0 +1,309 @@
+"""Adventure Rail models, storage, Markdown serialization, and LLM extraction.
+
+A Campaign's Adventure Rail is an editable milestone outline of key story beats
+extracted from an attached Adventure Sourcebook. It is stored as a singleton
+Markdown file with YAML frontmatter (``rail.md``) at the Campaign directory root
+(ADR-0001), always ``visibility: dm-only`` (ADR-0002), so it never reaches an
+NPC-facing prompt.
+
+Rail state: ``on-rail`` | ``tangent`` | ``re-converging``.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from omen.campaigns import CampaignStore, split_frontmatter
+from omen.entity_markdown import (
+    RenderContext,
+    parse_known_h2_sections,
+    render_markdown_document,
+)
+from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError
+from omen.models import CampaignDetail, NonBlankStr, SystemProfile
+from omen.spoiler_gate import normalize_visibility
+from omen.synthesis_turn import extract_json_object, resolve_synthesis_model
+from omen.system_profiles import (
+    SystemProfileRegistry,
+    resolve_effective_tone,
+    resolve_synthesis_agent,
+)
+
+RAIL_KNOWN_SECTIONS: frozenset[str] = frozenset({})
+
+_RAIL_SCHEMA_HINT = (
+    'Return ONLY a valid JSON object with keys: "title" (string), '
+    '"rail_state" ("on-rail" | "tangent" | "re-converging"), "beats" (list of '
+    'objects with "title" (string), "status" (string), "section_reference" '
+    '(string or null)), "section_references" (list of strings).'
+)
+
+
+class AdventureBeat(BaseModel):
+    """One milestone beat on a Campaign's Adventure Rail."""
+
+    title: NonBlankStr = Field(..., min_length=1, max_length=200)
+    status: str = Field(default="pending", max_length=60)
+    section_reference: str | None = Field(default=None, max_length=200)
+
+
+class AdventureRailWrite(BaseModel):
+    """Payload for creating or updating a Campaign's Adventure Rail."""
+
+    title: NonBlankStr = Field(..., min_length=1, max_length=200)
+    rail_state: Literal["on-rail", "tangent", "re-converging"] = Field(default="on-rail")
+    beats: list[AdventureBeat] = Field(default_factory=list)
+    section_references: list[str] = Field(default_factory=list)
+
+
+class AdventureRailDetail(BaseModel):
+    """A Campaign's Adventure Rail, persisted as Markdown with YAML frontmatter."""
+
+    slug: str = "rail"
+    title: str
+    rail_state: str
+    beats: list[AdventureBeat] = Field(default_factory=list)
+    section_references: list[str] = Field(default_factory=list)
+    visibility: str = "dm-only"
+    created_at: str
+    updated_at: str
+    markdown: str
+
+
+class AdventureRailExtractRequest(BaseModel):
+    """Request to extract an Adventure Rail from attached Sourcebook chunks."""
+
+    rulebook_ids: list[str] = Field(default_factory=list)
+    model: str | None = None
+    agent_id: str | None = None
+    instructions: str | None = Field(default=None, max_length=2000)
+
+
+class AdventureRailNotFoundError(Exception):
+    pass
+
+
+class AdventureRailAlreadyExistsError(Exception):
+    pass
+
+
+class AdventureRailStore:
+    def __init__(self, campaign_store: CampaignStore) -> None:
+        self._campaigns = campaign_store
+
+    def _rail_path(self, campaign_slug: str) -> Path:
+        campaign_dir = self._campaigns.get_campaign_dir(campaign_slug)
+        return campaign_dir / "rail.md"
+
+    def get(self, campaign_slug: str) -> AdventureRailDetail:
+        path = self._rail_path(campaign_slug)
+        if not path.is_file():
+            raise AdventureRailNotFoundError(
+                f"Adventure Rail for campaign '{campaign_slug}' not found."
+            )
+        return parse_adventure_rail_markdown(path.read_text(encoding="utf-8"), fallback_slug="rail")
+
+    def create(self, campaign_slug: str, payload: AdventureRailWrite) -> AdventureRailDetail:
+        self._campaigns.get_campaign_dir(campaign_slug)  # raises if campaign missing
+        path = self._rail_path(campaign_slug)
+        if path.exists():
+            raise AdventureRailAlreadyExistsError(
+                f"Adventure Rail for campaign '{campaign_slug}' already exists."
+            )
+        now = datetime.now(UTC).isoformat()
+        raw = render_adventure_rail_markdown(
+            "rail",
+            payload,
+            RenderContext(created_at=now, updated_at=now),
+        )
+        path.write_text(raw, encoding="utf-8")
+        return parse_adventure_rail_markdown(raw, fallback_slug="rail")
+
+    def update(self, campaign_slug: str, payload: AdventureRailWrite) -> AdventureRailDetail:
+        path = self._rail_path(campaign_slug)
+        if not path.is_file():
+            raise AdventureRailNotFoundError(
+                f"Adventure Rail for campaign '{campaign_slug}' not found."
+            )
+        existing_raw = path.read_text(encoding="utf-8")
+        existing_meta, existing_body = split_frontmatter(existing_raw)
+        parsed_body = parse_known_h2_sections(existing_body, RAIL_KNOWN_SECTIONS)
+        previous_heading = str(existing_meta.get("title") or "").strip()
+        heading_override = (
+            parsed_body.heading
+            if parsed_body.heading and parsed_body.heading != previous_heading
+            else None
+        )
+        now = datetime.now(UTC).isoformat()
+        slug = str(existing_meta.get("slug") or "rail")
+        created_at = str(existing_meta.get("created_at") or now)
+        ctx = RenderContext(
+            created_at=created_at,
+            updated_at=now,
+            existing_meta=existing_meta,
+            extra_sections=parsed_body.extra_sections,
+            preamble=parsed_body.preamble,
+            heading_override=heading_override,
+        )
+        raw = render_adventure_rail_markdown(slug, payload, ctx)
+        path.write_text(raw, encoding="utf-8")
+        return parse_adventure_rail_markdown(raw, fallback_slug="rail")
+
+
+def render_adventure_rail_markdown(
+    slug: str, payload: AdventureRailWrite, ctx: RenderContext
+) -> str:
+    meta: dict[str, object] = dict(ctx.existing_meta or {})
+    meta.update(
+        {
+            "slug": slug,
+            "title": payload.title.strip(),
+            "rail_state": payload.rail_state,
+            "beats": [beat.model_dump() for beat in payload.beats],
+            "section_references": [
+                ref.strip() for ref in payload.section_references if ref.strip()
+            ],
+            "visibility": "dm-only",
+            "created_at": ctx.created_at,
+            "updated_at": ctx.updated_at,
+        }
+    )
+    return render_markdown_document(
+        frontmatter_data=meta,
+        heading=ctx.heading_override or payload.title.strip(),
+        sections=[],
+        extra_sections=ctx.extra_sections,
+        preamble=ctx.preamble,
+    )
+
+
+def parse_adventure_rail_markdown(raw: str, fallback_slug: str) -> AdventureRailDetail:
+    meta, body = split_frontmatter(raw)
+    parse_known_h2_sections(body, RAIL_KNOWN_SECTIONS)
+    slug = str(meta.get("slug") or fallback_slug)
+    title = str(meta.get("title") or slug)
+    rail_state = str(meta.get("rail_state") or "on-rail")
+    if rail_state not in {"on-rail", "tangent", "re-converging"}:
+        rail_state = "on-rail"
+    raw_beats = meta.get("beats")
+    beats: list[AdventureBeat] = []
+    if isinstance(raw_beats, list):
+        for item in raw_beats:
+            if isinstance(item, dict):
+                section_ref = str(item.get("section_reference") or "").strip() or None
+                beats.append(
+                    AdventureBeat(
+                        title=str(item.get("title") or "").strip() or slug,
+                        status=str(item.get("status") or "pending").strip() or "pending",
+                        section_reference=section_ref,
+                    )
+                )
+    raw_refs = meta.get("section_references")
+    section_references: list[str] = []
+    if isinstance(raw_refs, list):
+        section_references = [str(ref).strip() for ref in raw_refs if str(ref).strip()]
+    visibility = normalize_visibility(meta.get("visibility"))
+    created_at = str(meta.get("created_at") or "")
+    updated_at = str(meta.get("updated_at") or created_at)
+    return AdventureRailDetail(
+        slug=slug,
+        title=title,
+        rail_state=rail_state,
+        beats=beats,
+        section_references=section_references,
+        visibility=visibility,
+        created_at=created_at,
+        updated_at=updated_at,
+        markdown=raw,
+    )
+
+
+def _format_chunks_context(chunks: list[dict[str, object]]) -> str:
+    if not chunks:
+        return "(no sourcebook chunks retrieved)"
+    blocks: list[str] = []
+    for chunk in chunks:
+        location = (
+            f"{chunk.get('filename', 'source')}"
+            + (f" p. {chunk.get('page')}" if chunk.get("page") is not None else "")
+            + f" (chunk {chunk.get('chunk_index')})"
+        )
+        blocks.append(f"### Source: {location}\n{chunk.get('content', '')}")
+    return "Attached Sourcebook Chunks:\n" + "\n\n".join(blocks)
+
+
+def extract_adventure_rail(
+    *,
+    store: CampaignStore,
+    profiles: SystemProfileRegistry,
+    llm_config: LLMConfigStore,
+    llm: LLMProvider,
+    campaign_slug: str,
+    rulebook_chunks: list[dict[str, object]],
+    model: str | None = None,
+    agent_id: str | None = None,
+    instructions: str = "",
+) -> AdventureRailWrite:
+    """Ask the LLM to extract an editable Adventure Rail from sourcebook chunks.
+
+    Returns an unpersisted :class:`AdventureRailWrite`. The caller persists it via
+    :meth:`AdventureRailStore.create` / :meth:`AdventureRailStore.update`.
+    """
+    campaign: CampaignDetail = store.get(campaign_slug)
+    profile: SystemProfile = profiles.get(campaign.system_profile)
+    agent = resolve_synthesis_agent(
+        profile,
+        "session_synthesis",
+        agent_override=agent_id,
+        campaign_defaults=campaign.synthesis_agents,
+    )
+    effective_tone = resolve_effective_tone(
+        profile,
+        campaign_tone=campaign.default_tone,
+        session_tone=None,
+    )
+
+    system_prompt = (
+        "You are an editorial tabletop RPG assistant for the DM. "
+        f"System Profile: {profile.name} (Tone: {effective_tone}). "
+        f"{_RAIL_SCHEMA_HINT} "
+        "Extract a milestone outline of key story beats from the attached "
+        "Adventure Sourcebook chunks. Preserve the original beat order and "
+        "section references so the rail can later be compared against actual "
+        "play to detect tangents and re-convergences."
+    )
+
+    user_parts = [
+        f"Campaign: {campaign.name}.",
+        f"Campaign Description: {campaign.description or '(none)'}",
+        _format_chunks_context(rulebook_chunks),
+    ]
+    if instructions.strip():
+        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
+
+    messages: list[LLMMessage] = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": "\n\n".join(user_parts)},
+    ]
+
+    model_to_use, synth_api_base = resolve_synthesis_model(
+        llm_config,
+        campaign.system_profile,
+        agent=agent,
+        model_override=model,
+    )
+    raw_response = llm.complete(
+        model_to_use,
+        messages,
+        api_base=synth_api_base,
+    )
+
+    parsed = extract_json_object(raw_response, context="Rail Extraction LLM")
+    try:
+        return AdventureRailWrite.model_validate(parsed)
+    except Exception as exc:  # pydantic.ValidationError or ValueError
+        raise LLMProviderError(f"Rail Extraction LLM response failed validation: {exc}") from exc

@@ -1,5 +1,14 @@
 from fastapi import APIRouter, HTTPException, status
 
+from omen.adventure_rail import (
+    AdventureRailAlreadyExistsError,
+    AdventureRailDetail,
+    AdventureRailExtractRequest,
+    AdventureRailNotFoundError,
+    AdventureRailStore,
+    AdventureRailWrite,
+    extract_adventure_rail,
+)
 from omen.campaigns import (
     DEFAULT_SYSTEM_PROFILE,
     CampaignAlreadyExistsError,
@@ -7,6 +16,7 @@ from omen.campaigns import (
     CampaignStore,
 )
 from omen.entities import EntityStore
+from omen.llm import LLMConfigStore, LLMProvider
 from omen.models import (
     CampaignCreate,
     CampaignDetail,
@@ -15,6 +25,7 @@ from omen.models import (
     SessionWrite,
     SystemProfileSwitchRequest,
 )
+from omen.rulebooks import RulebookStore
 from omen.system_profiles import (
     SystemProfileNotFoundError,
     SystemProfileRegistry,
@@ -27,6 +38,10 @@ def build_campaign_router(
     store: CampaignStore,
     entities: EntityStore,
     profiles: SystemProfileRegistry,
+    rulebooks: RulebookStore,
+    adventure_rail: AdventureRailStore,
+    llm_config: LLMConfigStore,
+    llm: LLMProvider,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/campaigns", tags=["campaigns"])
 
@@ -109,5 +124,73 @@ def build_campaign_router(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=str(exc),
             ) from exc
+
+    @router.get("/{slug}/adventure-rail", response_model=AdventureRailDetail)
+    def get_adventure_rail(slug: str) -> AdventureRailDetail:
+        try:
+            return adventure_rail.get(slug)
+        except AdventureRailNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @router.post(
+        "/{slug}/adventure-rail",
+        response_model=AdventureRailDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def create_adventure_rail(slug: str, payload: AdventureRailWrite) -> AdventureRailDetail:
+        try:
+            return adventure_rail.create(slug, payload)
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except AdventureRailAlreadyExistsError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from exc
+
+    @router.put("/{slug}/adventure-rail", response_model=AdventureRailDetail)
+    def update_adventure_rail(slug: str, payload: AdventureRailWrite) -> AdventureRailDetail:
+        try:
+            return adventure_rail.update(slug, payload)
+        except AdventureRailNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @router.post("/{slug}/adventure-rail/extract", response_model=AdventureRailWrite)
+    def extract_adventure_rail_endpoint(
+        slug: str, payload: AdventureRailExtractRequest
+    ) -> AdventureRailWrite:
+        """Extract an Adventure Rail from attached Sourcebook chunks (unpersisted draft)."""
+        try:
+            campaign = store.get(slug)  # 404 if campaign missing
+        except CampaignNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+        chunks: list[dict[str, object]] = []
+        for rulebook_id in payload.rulebook_ids:
+            chunks.extend(rulebooks.chunks_for_rulebook(campaign.system_profile, rulebook_id))
+
+        return extract_adventure_rail(
+            store=store,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=llm,
+            campaign_slug=slug,
+            rulebook_chunks=chunks,
+            model=payload.model,
+            agent_id=payload.agent_id,
+            instructions=payload.instructions or "",
+        )
 
     return router

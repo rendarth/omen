@@ -40,6 +40,7 @@ import type {
 
 export * from "./api/types";
 export * from "./api/synthesis";
+export * from "./api/rail";
 
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   const res = await fetch("/api/campaigns");

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from omen.adhoc import register_adhoc_routes
+from omen.adventure_rail import AdventureRailStore
 from omen.bestiary import build_bestiary_router
 from omen.campaign_routes import build_campaign_router
 from omen.campaigns import CampaignNotFoundError, CampaignStore
@@ -194,6 +195,7 @@ def create_app(
     )
     store = CampaignStore(resolved_workspace)
     entities = EntityStore(store)
+    adventure_rail = AdventureRailStore(store)
     profiles = profile_registry if profile_registry is not None else SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
     tts_config = TTSConfigStore(resolved_workspace)
@@ -334,7 +336,17 @@ def create_app(
         _require_profile(profile_id)
         return rulebooks.search(profile_id, q, limit=limit)
 
-    app.include_router(build_campaign_router(store=store, entities=entities, profiles=profiles))
+    app.include_router(
+        build_campaign_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            adventure_rail=adventure_rail,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
 
     @app.exception_handler(CampaignNotFoundError)
     @app.exception_handler(EntityNotFoundError)
