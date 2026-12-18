@@ -18,7 +18,7 @@ from omen.encounters import (
 )
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, LLMProviderError
-from omen.rulebooks import RulebookStore
+from omen.sourcebooks import SourcebookStore
 from omen.system_profiles import SystemProfileNotFoundError, SystemProfileRegistry
 
 
@@ -27,7 +27,7 @@ def build_encounter_router(
     store: CampaignStore,
     entities: EntityStore,
     profiles: SystemProfileRegistry,
-    rulebooks: RulebookStore,
+    rulebooks: SourcebookStore,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
     dice_rng: DiceRng | None = None,

@@ -163,7 +163,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
       await deleteRulebook(profileId, rulebookId);
       setRulebooks((prev) => prev.filter((r) => r.id !== rulebookId));
       setResults((prev) =>
-        prev ? prev.filter((r) => r.rulebook_id !== rulebookId) : null
+        prev ? prev.filter((r) => r.sourcebook_id !== rulebookId) : null
       );
     } catch (err) {
       setError(
@@ -466,7 +466,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
           ) : (
             results.map((hit) => (
               <article
-                key={`${hit.rulebook_id}-${hit.chunk_index}`}
+                key={`${hit.sourcebook_id}-${hit.chunk_index}`}
                 className="border p-3"
                 style={{
                   backgroundColor: "var(--bg-canvas)",

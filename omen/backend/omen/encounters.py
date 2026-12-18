@@ -26,7 +26,7 @@ from omen.entity_markdown import (
 )
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, is_local_model
 from omen.models import BestiaryEntryDetail, EncounterDifficultyTier, NonBlankStr
-from omen.rulebooks import RulebookStore
+from omen.sourcebooks import SourcebookStore
 from omen.system_profiles import SystemProfileRegistry
 
 ENCOUNTERS_SUBDIR = "encounters"
@@ -318,7 +318,7 @@ class EncounterStore:
         request: EncounterGenerateRequest,
         *,
         rng: DiceRng | None = None,
-        rulebooks: RulebookStore | None = None,
+        rulebooks: SourcebookStore | None = None,
         llm_config: LLMConfigStore | None = None,
         llm: LLMProvider | None = None,
     ) -> EncounterGenerateResponse:
@@ -507,14 +507,14 @@ def _synthesize_fallback_creature(
     theme: str,
     budget_target: float,
     threat_metric: str,
-    rulebooks: RulebookStore | None,
+    rulebooks: SourcebookStore | None,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
 ) -> BestiaryEntryDetail | None:
     excerpts = ""
     if rulebooks is not None:
         try:
-            hits = rulebooks.search(profile_id, theme, limit=3)
+            hits = rulebooks.search(theme, limit=3, system_profile=profile_id)
             if hits:
                 excerpts = "\n\n".join(h.content for h in hits)
         except Exception:

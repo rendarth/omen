@@ -199,17 +199,21 @@ class SystemProfileSwitchRequest(BaseModel):
     confirmed: bool = False
 
 
-class RulebookSummary(BaseModel):
+class SourcebookSummary(BaseModel):
     id: str
-    system_profile: str
     filename: str
     content_type: str
     chunk_count: int
+    tags: list[str] = Field(default_factory=list)
     created_at: str
 
 
-class RulebookSearchResult(BaseModel):
-    rulebook_id: str
+class SourcebookTagsUpdate(BaseModel):
+    tags: list[str]
+
+
+class SourcebookSearchResult(BaseModel):
+    sourcebook_id: str
     filename: str
     page: int | None
     chunk_index: int

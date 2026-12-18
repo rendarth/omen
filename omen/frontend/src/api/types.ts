@@ -149,15 +149,15 @@ export interface GenerateNextSessionInput {
 
 export interface RulebookSummary {
   id: string;
-  system_profile: string;
   filename: string;
   content_type: string;
   chunk_count: number;
+  tags: string[];
   created_at: string;
 }
 
 export interface RulebookSearchResult {
-  rulebook_id: string;
+  sourcebook_id: string;
   filename: string;
   page: number | null;
   chunk_index: number;

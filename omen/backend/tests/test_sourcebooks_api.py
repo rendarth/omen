@@ -54,7 +54,6 @@ def test_upload_and_search_markdown_rulebook(tmp_path: Path) -> None:
     assert upload.status_code == 201
     rulebook = upload.json()
     assert rulebook["filename"] == "srd-rules.md"
-    assert rulebook["system_profile"] == "generic"
     assert rulebook["chunk_count"] >= 1
 
     listed = client.get("/api/system-profiles/generic/rulebooks")
@@ -197,3 +196,109 @@ def test_rulebook_validation_errors(tmp_path: Path) -> None:
         files={"file": ("empty.txt", b"", "text/plain")},
     )
     assert empty.status_code == 400
+
+
+def test_global_library_upload_without_profile_with_tags(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    upload = client.post(
+        "/api/sourcebooks",
+        files={
+            "file": ("manual.txt", b"Venom from a giant spider causes poison damage.", "text/plain")
+        },
+        data={"tags": ["Bestiary", "Rules"]},
+    )
+    assert upload.status_code == 201
+    book = upload.json()
+    assert book["tags"] == ["Rules", "Bestiary"]
+
+    assert [b["id"] for b in client.get("/api/sourcebooks").json()] == [book["id"]]
+    # Unattached books are not part of any System Profile
+    assert client.get("/api/system-profiles/generic/rulebooks").json() == []
+
+    hits = client.get("/api/sourcebooks/search", params={"q": "venom"}).json()
+    assert hits and hits[0]["sourcebook_id"] == book["id"]
+
+
+def test_update_tags_and_reject_unknown_tag(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    book = client.post(
+        "/api/sourcebooks",
+        files={"file": ("a.txt", b"Some adventure text.", "text/plain")},
+    ).json()
+    assert book["tags"] == []
+
+    updated = client.put(f"/api/sourcebooks/{book['id']}/tags", json={"tags": ["Adventure"]})
+    assert updated.status_code == 200
+    assert updated.json()["tags"] == ["Adventure"]
+
+    assert (
+        client.put(f"/api/sourcebooks/{book['id']}/tags", json={"tags": ["Nope"]}).status_code
+        == 400
+    )
+    assert client.put("/api/sourcebooks/missing/tags", json={"tags": []}).status_code == 404
+    bad = client.post(
+        "/api/sourcebooks",
+        files={"file": ("b.txt", b"text", "text/plain")},
+        data={"tags": ["Nope"]},
+    )
+    assert bad.status_code == 400
+
+
+def test_profile_detach_keeps_sourcebook_but_global_delete_removes_it(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    book = client.post(
+        "/api/system-profiles/generic/rulebooks",
+        files={"file": ("armor.txt", b"Plate armor grants AC 18.", "text/plain")},
+    ).json()
+
+    assert client.delete(f"/api/system-profiles/generic/rulebooks/{book['id']}").status_code == 204
+    assert [b["id"] for b in client.get("/api/sourcebooks").json()] == [book["id"]]
+
+    assert client.delete(f"/api/sourcebooks/{book['id']}").status_code == 204
+    assert client.get("/api/sourcebooks").json() == []
+    assert client.get("/api/sourcebooks/search", params={"q": "plate armor"}).json() == []
+    assert client.delete(f"/api/sourcebooks/{book['id']}").status_code == 404
+
+
+def test_legacy_rulebooks_db_migrates_into_global_library(tmp_path: Path) -> None:
+    import sqlite3
+
+    import sqlite_vec
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    conn = sqlite3.connect(workspace / "rulebooks.db")
+    conn.enable_load_extension(True)
+    sqlite_vec.load(conn)
+    conn.executescript(
+        """
+        CREATE TABLE rulebooks (id TEXT PRIMARY KEY, system_profile TEXT NOT NULL, filename TEXT NOT NULL,
+            content_type TEXT NOT NULL, chunk_count INTEGER NOT NULL, created_at TEXT NOT NULL);
+        CREATE TABLE rulebook_chunks (id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rulebook_id TEXT NOT NULL REFERENCES rulebooks(id) ON DELETE CASCADE,
+            system_profile TEXT NOT NULL, filename TEXT NOT NULL, page INTEGER,
+            chunk_index INTEGER NOT NULL, content TEXT NOT NULL);
+        CREATE VIRTUAL TABLE rulebook_chunks_fts USING fts5(content, content='rulebook_chunks', content_rowid='id');
+        CREATE VIRTUAL TABLE rulebook_chunks_vec USING vec0(
+            chunk_id INTEGER PRIMARY KEY, system_profile TEXT PARTITION KEY, embedding float[8]);
+        INSERT INTO rulebooks VALUES ('old1', 'generic', 'old.txt', 'text/plain', 1, '2026-01-01T00:00:00+00:00');
+        INSERT INTO rulebook_chunks VALUES (1, 'old1', 'generic', 'old.txt', NULL, 0, 'Sneak past the guards with stealth.');
+        INSERT INTO rulebook_chunks_fts(rowid, content) VALUES (1, 'Sneak past the guards with stealth.');
+        """
+    )
+    conn.execute(
+        "INSERT INTO rulebook_chunks_vec(chunk_id, system_profile, embedding) VALUES (1, 'generic', ?)",
+        (sqlite_vec.serialize_float32([0, 0, 0, 1, 0, 0, 0, 0.1]),),
+    )
+    conn.commit()
+    conn.close()
+
+    client = TestClient(
+        create_app(workspace_dir=workspace, embedding_provider=FakeEmbeddingProvider())
+    )
+    assert [b["id"] for b in client.get("/api/system-profiles/generic/rulebooks").json()] == [
+        "old1"
+    ]
+    assert [b["id"] for b in client.get("/api/sourcebooks").json()] == ["old1"]
+    hits = client.get("/api/system-profiles/generic/rulebooks/search", params={"q": "sneak"}).json()
+    assert hits and hits[0]["sourcebook_id"] == "old1"

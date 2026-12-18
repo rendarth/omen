@@ -17,7 +17,7 @@ vi.mock("../api", async () => {
 
 const RULEBOOK: api.RulebookSummary = {
   id: "rb-1",
-  system_profile: "generic",
+  tags: [],
   filename: "phb.pdf",
   content_type: "application/pdf",
   chunk_count: 12,
@@ -25,7 +25,7 @@ const RULEBOOK: api.RulebookSummary = {
 };
 
 const HIT: api.RulebookSearchResult = {
-  rulebook_id: "rb-1",
+  sourcebook_id: "rb-1",
   filename: "phb.pdf",
   page: 42,
   chunk_index: 3,
