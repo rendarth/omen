@@ -138,3 +138,26 @@ def test_off_script_check_confirm_tangent_and_override_on_rail(tmp_path: Path) -
     assert rail_after["rail_state"] == "tangent"
     assert rail_after["pre_tangent_snapshot"] is not None
     assert rail_after["pre_tangent_snapshot"]["title"] == "Sunless Citadel Rail"
+
+
+def test_confirmed_tangent_prompt_requests_tie_back_hooks_for_paused_beats(tmp_path: Path) -> None:
+    client, fake_llm = _setup_campaign_with_rail(tmp_path)
+    session = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "session_number": 1,
+            "play_log": "The party abandoned the dungeon and joined a pirate crew.",
+            "recap": "They set sail for the Corsair Isles.",
+        },
+    ).json()
+
+    resp = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": session["slug"], "tangent_mode": "confirm_tangent"},
+    )
+    assert resp.status_code == 201
+    prompt_text = "\n".join(m["content"] for m in fake_llm.calls[-1].messages)
+    assert "Tie-Back Hooks" in prompt_text
+    assert "1-3 optional" in prompt_text
+    assert "Enter the Citadel" in prompt_text
