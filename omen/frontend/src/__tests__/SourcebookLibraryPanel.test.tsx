@@ -1,0 +1,144 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../api";
+import { SourcebookLibraryPanel } from "../SourcebookLibraryPanel";
+import { resolveTerms, TerminologyContext } from "../terminology";
+
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return {
+    ...actual,
+    listSourcebooks: vi.fn(),
+    listCampaignSourcebooks: vi.fn(),
+    uploadSourcebook: vi.fn(),
+    updateSourcebookTags: vi.fn(),
+    deleteSourcebook: vi.fn(),
+    attachSourcebookToProfile: vi.fn(),
+    detachSourcebookFromProfile: vi.fn(),
+    attachSourcebookToCampaign: vi.fn(),
+    detachSourcebookFromCampaign: vi.fn(),
+    searchCampaignSourcebooks: vi.fn(),
+    searchSourcebooks: vi.fn(),
+  };
+});
+
+const MOCK_BOOK = {
+  id: "sb-1",
+  filename: "sunken-crypt.pdf",
+  content_type: "application/pdf",
+  chunk_count: 12,
+  tags: ["Adventure"],
+  visibility: "dm-only",
+  created_at: "2026-12-18T00:00:00Z",
+};
+
+function renderPanel() {
+  return render(
+    <TerminologyContext.Provider value={resolveTerms(null)}>
+      <SourcebookLibraryPanel
+        profileId="generic"
+        profileName="Generic Fantasy"
+        campaignSlug="crypt-delve"
+        campaignName="Crypt Delve"
+      />
+    </TerminologyContext.Provider>
+  );
+}
+
+describe("SourcebookLibraryPanel", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listSourcebooks).mockResolvedValue([MOCK_BOOK]);
+    vi.mocked(api.listCampaignSourcebooks).mockResolvedValue([
+      {
+        ...MOCK_BOOK,
+        attached_directly: true,
+        inherited_from_profile: false,
+      },
+    ]);
+  });
+
+  it("lists library sourcebooks, updates tags, and toggles profile/campaign attachments", async () => {
+    vi.mocked(api.updateSourcebookTags).mockResolvedValue({
+      ...MOCK_BOOK,
+      tags: ["Adventure", "Setting"],
+    });
+    vi.mocked(api.attachSourcebookToProfile).mockResolvedValue(MOCK_BOOK);
+    vi.mocked(api.detachSourcebookFromCampaign).mockResolvedValue();
+
+    renderPanel();
+
+    expect(await screen.findByText("sunken-crypt.pdf")).toBeInTheDocument();
+
+    // Attach to Profile
+    fireEvent.click(screen.getByRole("button", { name: "Attach to Profile" }));
+    await waitFor(() =>
+      expect(api.attachSourcebookToProfile).toHaveBeenCalledWith(
+        "generic",
+        "sb-1"
+      )
+    );
+
+    // Detach from Campaign
+    fireEvent.click(screen.getByRole("button", { name: "Detach Campaign" }));
+    await waitFor(() =>
+      expect(api.detachSourcebookFromCampaign).toHaveBeenCalledWith(
+        "crypt-delve",
+        "sb-1"
+      )
+    );
+  });
+
+  it("uploads a new sourcebook with selected tags and searches active campaign", async () => {
+    const uploaded = {
+      ...MOCK_BOOK,
+      id: "sb-2",
+      filename: "core-rules.md",
+      tags: ["Rules"],
+    };
+    vi.mocked(api.uploadSourcebook).mockResolvedValue(uploaded);
+    vi.mocked(api.searchCampaignSourcebooks).mockResolvedValue([
+      {
+        sourcebook_id: "sb-1",
+        filename: "sunken-crypt.pdf",
+        page: 3,
+        chunk_index: 1,
+        content: "The sunken crypt lies beneath the marsh.",
+        score: 0.9,
+      },
+    ]);
+
+    renderPanel();
+    await screen.findByText("sunken-crypt.pdf");
+
+    // Select upload tag "Rules" (first Rules button is in upload tag bar)
+    const rulesButtons = screen.getAllByRole("button", { name: "Rules" });
+    fireEvent.click(rulesButtons[0]);
+
+    const fileInput = screen.getByLabelText("Upload Sourcebook");
+    const file = new File(["# Rules"], "core-rules.md", {
+      type: "text/markdown",
+    });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() =>
+      expect(api.uploadSourcebook).toHaveBeenCalledWith(file, ["Rules"])
+    );
+    expect(await screen.findByText("core-rules.md")).toBeInTheDocument();
+
+    // Search active campaign
+    fireEvent.change(screen.getByLabelText("Search Sourcebooks"), {
+      target: { value: "marsh" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(
+      await screen.findByText("The sunken crypt lies beneath the marsh.")
+    ).toBeInTheDocument();
+    expect(api.searchCampaignSourcebooks).toHaveBeenCalledWith(
+      "crypt-delve",
+      "marsh",
+      8
+    );
+  });
+});

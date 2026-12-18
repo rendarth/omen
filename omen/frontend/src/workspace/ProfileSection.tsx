@@ -1,5 +1,5 @@
 import type { CampaignDetail, SystemProfile } from "../api";
-import { RulebookPanel } from "../RulebookPanel";
+import { SourcebookLibraryPanel } from "../SourcebookLibraryPanel";
 import { useTerms } from "../terminology";
 
 interface SystemProfileSelectProps {
@@ -107,10 +107,12 @@ export function ProfileSection({
       </div>
     </section>
 
-    <RulebookPanel
-      key={campaign.system_profile}
+    <SourcebookLibraryPanel
+      key={`${campaign.slug}-${campaign.system_profile}`}
       profileId={campaign.system_profile}
       profileName={activeProfile?.name ?? campaign.system_profile}
+      campaignSlug={campaign.slug}
+      campaignName={campaign.name}
     />
   </div>
   );

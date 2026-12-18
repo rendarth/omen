@@ -147,23 +147,42 @@ export interface GenerateNextSessionInput {
   tangent_mode?: "auto" | "confirm_tangent" | "override_on_rail";
 }
 
-export interface RulebookSummary {
+export type SourcebookTag = "Rules" | "Bestiary" | "Adventure" | "Setting"; // term-ok: canonical backend Sourcebook role tag
+
+export const SOURCEBOOK_TAGS: readonly SourcebookTag[] = [
+  "Rules",
+  "Bestiary", // term-ok: canonical backend Sourcebook role tag
+  "Adventure",
+  "Setting",
+];
+
+export interface SourcebookSummary {
   id: string;
   filename: string;
   content_type: string;
   chunk_count: number;
   tags: string[];
+  visibility?: string;
   created_at: string;
 }
 
-export interface RulebookSearchResult {
+export interface CampaignSourcebookSummary extends SourcebookSummary {
+  attached_directly: boolean;
+  inherited_from_profile: boolean;
+}
+
+export interface SourcebookSearchResult {
   sourcebook_id: string;
   filename: string;
   page: number | null;
   chunk_index: number;
   content: string;
   score: number;
+  visibility?: string;
 }
+
+export type RulebookSummary = SourcebookSummary;
+export type RulebookSearchResult = SourcebookSearchResult;
 
 export interface SessionWriteInput {
   title: string;

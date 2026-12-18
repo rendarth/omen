@@ -148,6 +148,21 @@ export async function switchCampaignSystemProfile(
   return handleResponse<CampaignDetail>(res);
 }
 
+export {
+  attachSourcebookToCampaign,
+  attachSourcebookToProfile,
+  deleteSourcebook,
+  detachSourcebookFromCampaign,
+  detachSourcebookFromProfile,
+  listCampaignSourcebooks,
+  listProfileSourcebooks,
+  listSourcebooks,
+  searchCampaignSourcebooks,
+  searchSourcebooks,
+  updateSourcebookTags,
+  uploadSourcebook,
+} from "./api/sourcebooks";
+
 export async function listRulebooks(
   profileId: string
 ): Promise<RulebookSummary[]> {
