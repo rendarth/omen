@@ -10,6 +10,7 @@ import type { AdventureBeat, AdventureRailDetail, AdventureRailWrite } from "./a
 
 interface AdventureRailPanelProps {
   campaignSlug: string;
+  attachedRulebookIds?: string[];
 }
 
 const RAIL_STATES: { value: "on-rail" | "tangent" | "re-converging"; label: string }[] = [
@@ -22,7 +23,10 @@ function emptyBeat(): AdventureBeat {
   return { title: "", status: "pending", section_reference: "" };
 }
 
-export function AdventureRailPanel({ campaignSlug }: AdventureRailPanelProps) {
+export function AdventureRailPanel({
+  campaignSlug,
+  attachedRulebookIds = [],
+}: AdventureRailPanelProps) {
   const [rail, setRail] = useState<AdventureRailDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +180,7 @@ export function AdventureRailPanel({ campaignSlug }: AdventureRailPanelProps) {
     setExtracting(true);
     try {
       const draft = await extractAdventureRail(campaignSlug, {
-        rulebook_ids: [],
+        rulebook_ids: attachedRulebookIds,
         instructions: "Extract the Adventure Rail milestones.",
       });
       setForm({

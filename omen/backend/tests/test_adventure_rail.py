@@ -209,6 +209,12 @@ def test_extract_adventure_rail(tmp_path: Path) -> None:
     assert upload.status_code == 201, upload.text
     rulebook_id = upload.json()["id"]
 
+    attach = client.patch(
+        "/api/campaigns/ironlands",
+        json={"rulebook_ids": [rulebook_id]},
+    )
+    assert attach.status_code == 200, attach.text
+
     resp = client.post(
         "/api/campaigns/ironlands/adventure-rail/extract",
         json={"rulebook_ids": [rulebook_id], "instructions": "Focus on the crypt."},
@@ -259,6 +265,31 @@ def test_extract_adventure_rail_validation_failure(tmp_path: Path) -> None:
         json={"rulebook_ids": "the-sunless-citadel"},
     )
     assert resp.status_code == 422, resp.text
+    assert len(fake_llm.calls) == 0
+
+
+def test_extract_adventure_rail_rejects_unattached_rulebook(tmp_path: Path) -> None:
+    """Rulebooks not attached to the campaign are rejected with 400 before any LLM call."""
+    client, fake_llm = _make_app_with_fake_llm(tmp_path)
+    _create_campaign(client)
+    upload = client.post(
+        "/api/system-profiles/generic/rulebooks",
+        files={
+            "file": (
+                "unattached.md",
+                b"# Secret\nNot attached to this campaign.",
+                "text/markdown",
+            )
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    rulebook_id = upload.json()["id"]
+
+    resp = client.post(
+        "/api/campaigns/ironlands/adventure-rail/extract",
+        json={"rulebook_ids": [rulebook_id]},
+    )
+    assert resp.status_code == 400, resp.text
     assert len(fake_llm.calls) == 0
 
 

@@ -30,8 +30,13 @@ vi.mock("../api", async () => {
   };
 });
 
-function renderPanel() {
-  return render(<AdventureRailPanel campaignSlug="ironlands" />);
+function renderPanel(attachedRulebookIds: string[] = []) {
+  return render(
+    <AdventureRailPanel
+      campaignSlug="ironlands"
+      attachedRulebookIds={attachedRulebookIds}
+    />
+  );
 }
 
 describe("AdventureRailPanel", () => {
@@ -108,7 +113,7 @@ describe("AdventureRailPanel", () => {
   });
 
   it("extracts a draft from sourcebooks and pre-fills the form without persisting", async () => {
-    renderPanel();
+    renderPanel(["rb-1", "rb-2"]);
     await screen.findByLabelText(/title/i).then((el) => expect(el).toHaveValue("The Sunless Citadel Rail"));
 
     const user = userEvent.setup();
@@ -116,7 +121,7 @@ describe("AdventureRailPanel", () => {
 
     await waitFor(() =>
       expect(api.extractAdventureRail).toHaveBeenCalledWith("ironlands", {
-        rulebook_ids: [],
+        rulebook_ids: ["rb-1", "rb-2"],
         instructions: "Extract the Adventure Rail milestones.",
       })
     );

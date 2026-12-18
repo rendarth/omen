@@ -23,6 +23,7 @@ export interface CampaignSummary {
   system_profile: string;
   default_tone?: ToneConfig;
   synthesis_agents?: Partial<Record<SynthesisRole, string>>;
+  rulebook_ids?: string[];
   created_at: string;
 }
 

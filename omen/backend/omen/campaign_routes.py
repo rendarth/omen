@@ -179,6 +179,14 @@ def build_campaign_router(
                 detail=str(exc),
             ) from exc
 
+        attached = set(campaign.rulebook_ids)
+        unattached = [rid for rid in payload.rulebook_ids if rid not in attached]
+        if unattached:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=("Rulebook(s) not attached to this campaign: " + ", ".join(unattached)),
+            )
+
         chunks = gather_extract_chunks(
             campaign=campaign,
             rulebooks=rulebooks,

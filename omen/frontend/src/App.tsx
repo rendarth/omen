@@ -62,7 +62,13 @@ export function App() {
       return <EncounterPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (section === "rail") {
-      return <AdventureRailPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+      return (
+        <AdventureRailPanel
+          key={activeCampaign.slug}
+          campaignSlug={activeCampaign.slug}
+          attachedRulebookIds={activeCampaign.rulebook_ids ?? []}
+        />
+      );
     }
     if (
       section === "sessions" ||
