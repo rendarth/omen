@@ -248,3 +248,123 @@ def test_extract_adventure_rail_no_rulebooks(tmp_path: Path) -> None:
     assert resp.status_code == 200
     assert resp.json()["title"] == "Empty Rail"
     assert len(fake_llm.calls) == 1
+
+
+def _attach_rulebook(client: TestClient, profile_id: str = "generic") -> str:
+    upload = client.post(
+        f"/api/system-profiles/{profile_id}/rulebooks",
+        files={
+            "file": (
+                "srd.md",
+                b"# Combat\nTo grapple a creature, make a contested Strength (Athletics) check.\n\n# Magic\nCasting a spell requires verbal, somatic, or material components.",
+            )
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    return upload.json()["id"]
+
+
+def test_session_synthesis_includes_sourcebook_and_rail_context(tmp_path: Path) -> None:
+    client, fake_llm = _make_app_with_fake_llm(tmp_path, tokens=["recap draft"])
+    _create_campaign(client)
+    rulebook_id = _attach_rulebook(client)
+    client.patch("/api/campaigns/ironlands", json={"rulebook_ids": [rulebook_id]})
+    client.post(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "The Sunless Citadel Rail",
+            "rail_state": "on-rail",
+            "beats": [
+                {"title": "Enter the Citadel", "status": "pending", "section_reference": "act1"}
+            ],
+            "section_references": ["act1"],
+        },
+    )
+    session_resp = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "prep": "prep",
+            "play_log": "log",
+            "recap": "recap",
+            "dm_only_notes": "",
+        },
+    )
+    session_slug = session_resp.json()["slug"]
+
+    resp = client.post(
+        f"/api/campaigns/ironlands/sessions/{session_slug}/synthesize",
+        json={"target": "recap"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(fake_llm.calls) == 1
+    messages = str(fake_llm.calls[0].messages)
+    # Attached sourcebook chunk content reaches the DM-facing synthesis prompt.
+    assert "contested Strength (Athletics) check" in messages
+    # Adventure rail baseline context reaches the prompt.
+    assert "The Sunless Citadel Rail" in messages
+    assert "Enter the Citadel" in messages
+    assert "act1" in messages
+
+
+def test_generate_next_session_includes_sourcebook_and_rail_context(tmp_path: Path) -> None:
+    client, fake_llm = _make_app_with_fake_llm(tmp_path, tokens=["next prep draft"])
+    _create_campaign(client)
+    rulebook_id = _attach_rulebook(client)
+    client.patch("/api/campaigns/ironlands", json={"rulebook_ids": [rulebook_id]})
+    client.post(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Rail",
+            "rail_state": "tangent",
+            "beats": [{"title": "The Hook", "status": "resolved"}],
+            "section_references": ["prologue"],
+        },
+    )
+    session_resp = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "session_number": 1,
+            "prep": "prep",
+            "play_log": "log",
+            "recap": "recap",
+            "dm_only_notes": "",
+        },
+    )
+    session_slug = session_resp.json()["slug"]
+
+    resp = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": session_slug},
+    )
+    assert resp.status_code == 201, resp.text
+    assert len(fake_llm.calls) == 1
+    messages = str(fake_llm.calls[0].messages)
+    assert "contested Strength (Athletics) check" in messages
+    assert "Rail" in messages
+    assert "The Hook" in messages
+    assert "prologue" in messages
+
+
+def test_synthesis_without_rail_or_rulebooks_still_works(tmp_path: Path) -> None:
+    client, fake_llm = _make_app_with_fake_llm(tmp_path, tokens=["draft"])
+    _create_campaign(client)
+    session_resp = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "prep": "prep",
+            "play_log": "log",
+            "recap": "recap",
+            "dm_only_notes": "",
+        },
+    )
+    session_slug = session_resp.json()["slug"]
+
+    resp = client.post(
+        f"/api/campaigns/ironlands/sessions/{session_slug}/synthesize",
+        json={"target": "recap"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(fake_llm.calls) == 1

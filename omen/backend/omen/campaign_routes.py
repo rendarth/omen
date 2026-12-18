@@ -67,6 +67,7 @@ def build_campaign_router(
                 payload,
                 system_profile=system_profile_id,
                 synthesis_agents=seeded_agents,
+                rulebook_ids=payload.rulebook_ids,
             )
         except ValueError as exc:
             raise HTTPException(

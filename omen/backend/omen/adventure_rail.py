@@ -25,6 +25,7 @@ from omen.entity_markdown import (
 )
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError
 from omen.models import CampaignDetail, NonBlankStr, SystemProfile
+from omen.rulebooks import RulebookStore
 from omen.spoiler_gate import normalize_visibility
 from omen.synthesis_turn import extract_json_object, resolve_synthesis_model
 from omen.system_profiles import (
@@ -152,6 +153,38 @@ class AdventureRailStore:
         raw = render_adventure_rail_markdown(slug, payload, ctx)
         path.write_text(raw, encoding="utf-8")
         return parse_adventure_rail_markdown(raw, fallback_slug="rail")
+
+
+def gather_synthesis_context(
+    *,
+    campaign: CampaignDetail,
+    rulebooks: RulebookStore,
+    adventure_rail: AdventureRailStore,
+) -> tuple[list[dict[str, object]], AdventureRailDetail | None]:
+    """Gather sourcebook chunks (direct + inherited) and the active Adventure Rail.
+
+    Direct campaign attachments come first, then system-profile-inherited rulebooks,
+    deduplicated by rulebook id. All returned context is ``dm-only``: it is meant for
+    DM-facing synthesis only and must never reach an NPC-facing prompt (US 20 / ADR-0002).
+    """
+    chunks: list[dict[str, object]] = []
+    seen: set[str] = set()
+    ordered_ids = [
+        *campaign.rulebook_ids,
+        *(rb.id for rb in rulebooks.list_by_profile(campaign.system_profile)),
+    ]
+    for rulebook_id in ordered_ids:
+        if rulebook_id in seen:
+            continue
+        seen.add(rulebook_id)
+        chunks.extend(rulebooks.chunks_for_rulebook(campaign.system_profile, rulebook_id))
+
+    rail: AdventureRailDetail | None = None
+    try:
+        rail = adventure_rail.get(campaign.slug)
+    except AdventureRailNotFoundError:
+        rail = None
+    return chunks, rail
 
 
 def render_adventure_rail_markdown(
