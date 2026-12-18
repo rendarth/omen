@@ -2,6 +2,7 @@ import { handleResponse } from "./http";
 import type {
   GenerateNextSessionInput,
   NPCWriteInput,
+  OffScriptDetection,
   PlotThreadWriteInput,
   SessionDetail,
   ToneConfig,
@@ -41,6 +42,7 @@ export interface SynthesisResponse {
   model: string;
   content: string;
   agent_id?: string | null;
+  off_script_detection?: OffScriptDetection | null;
 }
 
 export interface SynthesisOptions {

@@ -11,6 +11,7 @@ from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, is_local_model
 from omen.models import GenerateNextSessionRequest, SessionDetail, SessionWrite
+from omen.off_script import detect_off_script
 from omen.synthesis_prompts import build_next_session_messages
 from omen.system_profiles import (
     SystemProfileRegistry,
@@ -72,7 +73,7 @@ def generate_next_session(
     existing = entities.list_session_details(campaign_slug)
     next_number = max((s.session_number or 0) for s in existing) + 1 if existing else 1
     title = f"Session {next_number}"
-    return entities.create_session(
+    created = entities.create_session(
         campaign_slug,
         SessionWrite(
             title=title,
@@ -81,3 +82,5 @@ def generate_next_session(
             prep=content,
         ),
     )
+    created.off_script_detection = detect_off_script(previous, adventure_rail)
+    return created

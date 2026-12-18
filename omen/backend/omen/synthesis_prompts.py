@@ -125,6 +125,10 @@ def _append_synthesis_context(
         user_parts.append(format_chunks_context(sourcebook_chunks))
     if adventure_rail is not None:
         user_parts.append(_format_rail_context(adventure_rail))
+        user_parts.append(
+            "Off-Script Check: Compare the session's play log and recap against the active "
+            "Adventure Rail beats and note if the party has gone off-script."
+        )
     if instructions.strip():
         user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
 

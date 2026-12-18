@@ -134,6 +134,32 @@ describe("SynthesisBox", () => {
     );
   });
 
+  it("displays an off-script divergence banner when off_script_detection is flagged", async () => {
+    vi.mocked(api.synthesizeSession).mockResolvedValueOnce({
+      target: "recap",
+      model: "fake-model",
+      content: "The party sailed away from the dungeon.",
+      off_script_detection: {
+        off_script: true,
+        reason: "Session play log and recap do not reference any active Adventure Rail beats.",
+        diverged_beats: ["Enter the Citadel", "Confront Belak"],
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <SynthesisBox
+        campaignSlug="ironlands"
+        entityType="session"
+        entitySlug="winter-watch"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /synthesize recap/i }));
+    const banner = await screen.findByTestId("off-script-banner");
+    expect(banner).toHaveTextContent(/off-script divergence detected/i);
+    expect(banner).toHaveTextContent(/Enter the Citadel, Confront Belak/i);
+  });
+
   it("passes optional steering instructions when synthesizing plot thread developments", async () => {
     const user = userEvent.setup();
     render(

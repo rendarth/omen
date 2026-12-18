@@ -193,6 +193,7 @@ export interface SessionDetail extends SessionSummary {
   recap: string;
   dm_only_notes: string;
   markdown: string;
+  off_script_detection?: import("./railTypes").OffScriptDetection | null;
 }
 
 export interface NPCVoiceConfig {
@@ -574,4 +575,5 @@ export type {
   AdventureRailExtractRequest,
   AdventureRailSnapshot,
   AdventureRailWrite,
+  OffScriptDetection,
 } from "./railTypes";

@@ -30,6 +30,12 @@ export interface AdventureRailDetail {
   markdown: string;
 }
 
+export interface OffScriptDetection {
+  off_script: boolean;
+  reason: string;
+  diverged_beats: string[];
+}
+
 export interface AdventureRailExtractRequest {
   rulebook_ids: string[];
   model?: string | null;
