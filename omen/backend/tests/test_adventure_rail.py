@@ -4,8 +4,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from omen.adventure_rail import parse_adventure_rail_markdown
+from omen.adventure_rail import AdventureBeat, AdventureRailStore, AdventureRailWrite
+from omen.campaigns import CampaignStore
 from omen.main import create_app
+from omen.models import CampaignCreate
 from tests.fakes import FakeLLMProvider
 
 
@@ -143,7 +145,7 @@ def test_update_adventure_rail_not_found(tmp_path: Path) -> None:
 
 
 def test_adventure_rail_markdown_round_trip_hand_edited(tmp_path: Path) -> None:
-    """A hand-edited rail.md round-trips through parse/render without clobbering (ADR-0001)."""
+    """A hand-edited rail.md round-trips through AdventureRailStore.update() without clobbering (ADR-0001)."""
     hand_edited = """\
 ---
 slug: rail
@@ -153,33 +155,61 @@ beats:
 - title: The Hook
   status: pending
   section_reference: prologue
-- title: The Reveal
-  status: in_progress
-  section_reference: act2
 section_references:
 - prologue
-- act2
 visibility: dm-only
 created_at: "2026-01-01T00:00:00Z"
 updated_at: "2026-01-02T00:00:00Z"
 ---
 
-# Hand Edited Rail
-
-## Preamble
+# Custom DM Heading
 
 A hand-written preamble that must survive the round-trip.
+
+## DM Scratchpad
+
+Keep track of faction clocks here.
 """
-    # Just verify parse of the hand-edited file preserves custom fields.
-    parsed = parse_adventure_rail_markdown(hand_edited, fallback_slug="rail")
-    assert parsed.title == "Hand Edited Rail"
-    assert parsed.rail_state == "re-converging"
-    assert parsed.visibility == "dm-only"
-    assert [b.title for b in parsed.beats] == ["The Hook", "The Reveal"]
-    assert parsed.beats[0].section_reference == "prologue"
-    assert parsed.section_references == ["prologue", "act2"]
-    assert parsed.created_at == "2026-01-01T00:00:00Z"
-    assert parsed.updated_at == "2026-01-02T00:00:00Z"
+    campaigns = CampaignStore(tmp_path)
+    campaigns.create(CampaignCreate(name="Ironlands", description=""))
+    rail_path = campaigns.get_campaign_dir("ironlands") / "rail.md"
+    rail_path.write_text(hand_edited, encoding="utf-8")
+
+    store = AdventureRailStore(campaigns)
+    updated = store.update(
+        "ironlands",
+        AdventureRailWrite(
+            title="Hand Edited Rail",
+            rail_state="on-rail",
+            beats=[
+                AdventureBeat(
+                    title="The Reveal",
+                    status="in_progress",
+                    section_reference="act2",
+                )
+            ],
+            section_references=["act2"],
+        ),
+    )
+
+    assert updated.rail_state == "on-rail"
+    assert updated.created_at == "2026-01-01T00:00:00Z"
+    assert [b.title for b in updated.beats] == ["The Reveal"]
+    assert "# Custom DM Heading" in updated.markdown
+    assert "A hand-written preamble that must survive the round-trip." in updated.markdown
+    assert "## DM Scratchpad" in updated.markdown
+    assert "Keep track of faction clocks here." in updated.markdown
+
+
+def test_put_adventure_rail_validation_failure(tmp_path: Path) -> None:
+    """PUT /adventure-rail rejects invalid payloads with 422."""
+    client, _ = _make_app_with_fake_llm(tmp_path)
+    _create_campaign(client)
+    resp = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={"title": "Rail", "rail_state": "not-a-valid-state"},
+    )
+    assert resp.status_code == 422, resp.text
 
 
 def test_extract_adventure_rail(tmp_path: Path) -> None:
@@ -209,6 +239,12 @@ def test_extract_adventure_rail(tmp_path: Path) -> None:
     assert upload.status_code == 201, upload.text
     rulebook_id = upload.json()["id"]
 
+    attach = client.patch(
+        "/api/campaigns/ironlands",
+        json={"rulebook_ids": [rulebook_id]},
+    )
+    assert attach.status_code == 200, attach.text
+
     resp = client.post(
         "/api/campaigns/ironlands/adventure-rail/extract",
         json={"rulebook_ids": [rulebook_id], "instructions": "Focus on the crypt."},
@@ -220,8 +256,11 @@ def test_extract_adventure_rail(tmp_path: Path) -> None:
     assert len(body["beats"]) == 1
     assert body["beats"][0]["title"] == "Enter the Crypt"
     assert len(fake_llm.calls) == 1
-    # The extraction prompt must include the sourcebook chunk content.
-    assert "The party enters the crypt at dusk" in str(fake_llm.calls[0].messages)
+    # The extraction prompt must include the sourcebook chunk content and filename attribution.
+    messages = str(fake_llm.calls[0].messages)
+    assert "The party enters the crypt at dusk" in messages
+    assert "Source: adventure.md" in messages
+    assert "Source: source" not in messages
 
 
 def test_extract_adventure_rail_campaign_missing(tmp_path: Path) -> None:
@@ -259,6 +298,31 @@ def test_extract_adventure_rail_validation_failure(tmp_path: Path) -> None:
         json={"rulebook_ids": "the-sunless-citadel"},
     )
     assert resp.status_code == 422, resp.text
+    assert len(fake_llm.calls) == 0
+
+
+def test_extract_adventure_rail_rejects_unattached_rulebook(tmp_path: Path) -> None:
+    """Rulebooks not attached to the campaign are rejected with 400 before any LLM call."""
+    client, fake_llm = _make_app_with_fake_llm(tmp_path)
+    _create_campaign(client)
+    upload = client.post(
+        "/api/system-profiles/generic/rulebooks",
+        files={
+            "file": (
+                "unattached.md",
+                b"# Secret\nNot attached to this campaign.",
+                "text/markdown",
+            )
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    rulebook_id = upload.json()["id"]
+
+    resp = client.post(
+        "/api/campaigns/ironlands/adventure-rail/extract",
+        json={"rulebook_ids": [rulebook_id]},
+    )
+    assert resp.status_code == 400, resp.text
     assert len(fake_llm.calls) == 0
 
 
@@ -311,7 +375,9 @@ def test_session_synthesis_includes_sourcebook_and_rail_context(tmp_path: Path) 
     assert resp.status_code == 200, resp.text
     assert len(fake_llm.calls) == 1
     messages = str(fake_llm.calls[0].messages)
-    # Attached sourcebook chunk content reaches the DM-facing synthesis prompt.
+    # Attached sourcebook chunk content and filename attribution reach the DM-facing synthesis prompt.
+    assert "Source: srd.md" in messages
+    assert "Source: source" not in messages
     assert "contested Strength (Athletics) check" in messages
     # Adventure rail baseline context reaches the prompt.
     assert "The Sunless Citadel Rail" in messages
@@ -380,3 +446,142 @@ def test_synthesis_without_rail_or_rulebooks_still_works(tmp_path: Path) -> None
     )
     assert resp.status_code == 200, resp.text
     assert len(fake_llm.calls) == 1
+
+
+def test_session_synthesis_caps_sourcebook_chunks(tmp_path: Path) -> None:
+    """DM synthesis prompts receive at most a bounded number of sourcebook chunks."""
+    client, fake_llm = _make_app_with_fake_llm(tmp_path, tokens=["recap draft"])
+    _create_campaign(client)
+    # Generate 20 distinct paragraphs large enough to produce >= 20 chunks.
+    paragraphs = [f"# Section {i}\nMARKER_{i:02d} " + ("lore " * 150) for i in range(20)]
+    upload = client.post(
+        "/api/system-profiles/generic/rulebooks",
+        files={
+            "file": (
+                "big-book.md",
+                "\n\n".join(paragraphs).encode("utf-8"),
+                "text/markdown",
+            )
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    rulebook_id = upload.json()["id"]
+    client.patch("/api/campaigns/ironlands", json={"rulebook_ids": [rulebook_id]})
+
+    session_resp = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "prep": "prep",
+            "play_log": "log",
+            "recap": "recap",
+            "dm_only_notes": "",
+        },
+    )
+    session_slug = session_resp.json()["slug"]
+
+    resp = client.post(
+        f"/api/campaigns/ironlands/sessions/{session_slug}/synthesize",
+        json={"target": "recap"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(fake_llm.calls) == 1
+    messages = str(fake_llm.calls[0].messages)
+    assert "MARKER_00" in messages
+    assert "MARKER_19" not in messages
+
+
+def test_tangent_cycle_snapshots_and_restores_rail_and_paused_beats(tmp_path: Path) -> None:
+    """Switching to tangent snapshots the pre-tangent rail; re-converging to on-rail restores it."""
+    client = _make_client(tmp_path)
+    _create_campaign(client)
+
+    original_beats = [
+        {"title": "Arrive at Oakhurst", "status": "completed", "section_reference": "ch1"},
+        {"title": "Enter the Ravine", "status": "paused", "section_reference": "ch2"},
+        {"title": "Confront Belak", "status": "pending", "section_reference": "ch4"},
+    ]
+    create = client.post(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "The Sunless Citadel",
+            "rail_state": "on-rail",
+            "beats": original_beats,
+            "section_references": ["ch1", "ch2", "ch4"],
+        },
+    )
+    assert create.status_code == 201, create.text
+    assert create.json()["pre_tangent_snapshot"] is None
+
+    # Transition on-rail -> tangent: original rail is snapshotted, active rail shows tangent
+    to_tangent = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Smuggler's Cove Tangent",
+            "rail_state": "tangent",
+            "beats": [{"title": "Track the smugglers", "status": "in_progress"}],
+            "section_references": ["tangent-1"],
+        },
+    )
+    assert to_tangent.status_code == 200, to_tangent.text
+    tangent_rail = to_tangent.json()
+    assert tangent_rail["rail_state"] == "tangent"
+    assert tangent_rail["title"] == "Smuggler's Cove Tangent"
+    assert tangent_rail["beats"] == [
+        {"title": "Track the smugglers", "status": "in_progress", "section_reference": None}
+    ]
+    assert tangent_rail["pre_tangent_snapshot"] == {
+        "title": "The Sunless Citadel",
+        "beats": original_beats,
+        "section_references": ["ch1", "ch2", "ch4"],
+    }
+
+    # Verify snapshot persists on disk across GET
+    fetched = client.get("/api/campaigns/ironlands/adventure-rail")
+    assert fetched.status_code == 200
+    assert fetched.json()["pre_tangent_snapshot"] == tangent_rail["pre_tangent_snapshot"]
+
+    # Intermediate updates during tangent / re-converging must NOT overwrite the snapshot
+    reconverging = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Returning from the Cove",
+            "rail_state": "re-converging",
+            "beats": [
+                {"title": "Track the smugglers", "status": "completed"},
+                {"title": "Find map back to Oakhurst", "status": "in_progress"},
+            ],
+            "section_references": ["tangent-2"],
+        },
+    )
+    assert reconverging.status_code == 200, reconverging.text
+    assert reconverging.json()["rail_state"] == "re-converging"
+    assert reconverging.json()["pre_tangent_snapshot"] == {
+        "title": "The Sunless Citadel",
+        "beats": original_beats,
+        "section_references": ["ch1", "ch2", "ch4"],
+    }
+
+    # Transition re-converging -> on-rail: restores original rail + paused beats, clears snapshot
+    restored = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Returning from the Cove",
+            "rail_state": "on-rail",
+            "beats": [],
+            "section_references": [],
+        },
+    )
+    assert restored.status_code == 200, restored.text
+    restored_rail = restored.json()
+    assert restored_rail["rail_state"] == "on-rail"
+    assert restored_rail["title"] == "The Sunless Citadel"
+    assert restored_rail["beats"] == original_beats
+    assert restored_rail["section_references"] == ["ch1", "ch2", "ch4"]
+    assert restored_rail["pre_tangent_snapshot"] is None
+
+    # Verify restored state persists on disk
+    final_get = client.get("/api/campaigns/ironlands/adventure-rail")
+    assert final_get.status_code == 200
+    assert final_get.json()["beats"] == original_beats
+    assert final_get.json()["pre_tangent_snapshot"] is None

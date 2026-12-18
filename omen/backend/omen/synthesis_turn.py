@@ -22,6 +22,7 @@ from omen.models import (
     SynthesisResponse,
     SystemProfile,
 )
+from omen.off_script import detect_off_script
 from omen.synthesis_prompts import (
     build_plot_thread_synthesis_messages,
     build_session_synthesis_messages,
@@ -155,7 +156,7 @@ def run_session_synthesis(
         sourcebook_chunks=sourcebook_chunks,
         adventure_rail=adventure_rail,
     )
-    return _complete_synthesis(
+    response = _complete_synthesis(
         llm_config=llm_config,
         llm=llm,
         system_profile=campaign.system_profile,
@@ -164,6 +165,8 @@ def run_session_synthesis(
         agent=agent,
         model_override=request.model,
     )
+    response.off_script_detection = detect_off_script(session, adventure_rail)
+    return response
 
 
 def run_plot_thread_synthesis(

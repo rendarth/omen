@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from omen.off_script import OffScriptDetection
 from omen.spoiler_gate import validate_visibility
 
 VisibilityTag = Annotated[str, AfterValidator(validate_visibility)]
@@ -243,6 +244,7 @@ class SessionDetail(SessionSummary):
     recap: str
     dm_only_notes: str
     markdown: str
+    off_script_detection: OffScriptDetection | None = None
 
 
 class NPCVoiceConfig(BaseModel):
@@ -442,6 +444,7 @@ class SynthesisResponse(BaseModel):
     model: str
     content: str
     agent_id: str | None = None
+    off_script_detection: OffScriptDetection | None = None
 
 
 class GenerateNextSessionRequest(BaseModel):
@@ -450,6 +453,7 @@ class GenerateNextSessionRequest(BaseModel):
     instructions: str = Field(default="", max_length=2000)
     agent_id: str | None = None
     tone_override: ToneConfig | None = None
+    tangent_mode: Literal["auto", "confirm_tangent", "override_on_rail"] | None = None
 
 
 class SessionZeroHooksRequest(BaseModel):

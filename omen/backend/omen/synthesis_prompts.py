@@ -52,6 +52,7 @@ def build_session_synthesis_messages(
     effective_tone: str | None = None,
     sourcebook_chunks: list[dict[str, object]] | None = None,
     adventure_rail: AdventureRailDetail | None = None,
+    tangent_mode: str | None = None,
 ) -> list[LLMMessage]:
     """Assemble DM-facing synthesis prompt for Session prep or recap."""
     system_prompt = _format_system_prompt(
@@ -69,7 +70,9 @@ def build_session_synthesis_messages(
         f"Current Recap:\n{session.recap or '(none)'}",
         f"DM-Only Notes:\n{session.dm_only_notes or '(none)'}",
     ]
-    _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
+    _append_synthesis_context(
+        user_parts, sourcebook_chunks, adventure_rail, instructions, tangent_mode=tangent_mode
+    )
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},
@@ -114,17 +117,54 @@ def _format_rail_context(rail: AdventureRailDetail) -> str:
     )
 
 
+def _append_tangent_guidance(
+    user_parts: list[str],
+    adventure_rail: AdventureRailDetail | None,
+    tangent_mode: str | None,
+) -> None:
+    is_tangent = tangent_mode == "confirm_tangent" or (
+        adventure_rail is not None
+        and adventure_rail.rail_state == "tangent"
+        and tangent_mode != "override_on_rail"
+    )
+    if is_tangent:
+        paused_beats = ""
+        if adventure_rail is not None and adventure_rail.pre_tangent_snapshot is not None:
+            paused = ", ".join(b.title for b in adventure_rail.pre_tangent_snapshot.beats)
+            if paused:
+                paused_beats = f" Paused main-plot beats: {paused}."
+        user_parts.append(
+            "DM Decision: Tangent confirmed. Follow the party's off-script direction while "
+            "keeping the saved Adventure Rail intact. Include a dedicated '## Tie-Back Hooks' "
+            "section with 1-3 optional, non-railroading Tie-Back Hooks that gently connect back "
+            "to the saved Adventure Rail without forcing the players, AND a dedicated "
+            "'## Tangent Prep' section with concrete forward-looking scenes, NPCs, locations, "
+            "and complications so the DM is ready if players ignore the hooks and continue "
+            "off-script." + paused_beats
+        )
+    elif tangent_mode == "override_on_rail":
+        user_parts.append(
+            "DM Decision: Stay on-rail. Ground the next session in the active Adventure Rail beats."
+        )
+
+
 def _append_synthesis_context(
     user_parts: list[str],
     sourcebook_chunks: list[dict[str, object]] | None,
     adventure_rail: AdventureRailDetail | None,
     instructions: str,
+    tangent_mode: str | None = None,
 ) -> None:
     """Append sourcebook, Adventure Rail, and steering-instruction context to the prompt parts."""
     if sourcebook_chunks:
         user_parts.append(format_chunks_context(sourcebook_chunks))
     if adventure_rail is not None:
         user_parts.append(_format_rail_context(adventure_rail))
+        user_parts.append(
+            "Off-Script Check: Compare the session's play log and recap against the active "
+            "Adventure Rail beats and note if the party has gone off-script."
+        )
+    _append_tangent_guidance(user_parts, adventure_rail, tangent_mode)
     if instructions.strip():
         user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
 
@@ -140,6 +180,7 @@ def build_next_session_messages(
     effective_tone: str | None = None,
     sourcebook_chunks: list[dict[str, object]] | None = None,
     adventure_rail: AdventureRailDetail | None = None,
+    tangent_mode: str | None = None,
 ) -> list[LLMMessage]:
     """Build a DM-facing prompt to draft the next Session's Prep section.
 
@@ -166,7 +207,9 @@ def build_next_session_messages(
         f"Previous Session Play Log:\n{previous.play_log or '(none)'}",
         f"Active Plot Threads:\n{thread_lines}",
     ]
-    _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
+    _append_synthesis_context(
+        user_parts, sourcebook_chunks, adventure_rail, instructions, tangent_mode=tangent_mode
+    )
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},

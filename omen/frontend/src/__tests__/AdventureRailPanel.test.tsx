@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AdventureRailPanel } from "../AdventureRailPanel";
 import * as api from "../api";
+import { HttpError } from "../api/http";
 
 const RAIL: api.AdventureRailDetail = {
   slug: "rail",
@@ -30,8 +31,13 @@ vi.mock("../api", async () => {
   };
 });
 
-function renderPanel() {
-  return render(<AdventureRailPanel campaignSlug="ironlands" />);
+function renderPanel(attachedRulebookIds: string[] = []) {
+  return render(
+    <AdventureRailPanel
+      campaignSlug="ironlands"
+      attachedRulebookIds={attachedRulebookIds}
+    />
+  );
 }
 
 describe("AdventureRailPanel", () => {
@@ -64,7 +70,7 @@ describe("AdventureRailPanel", () => {
 
   it("creates a new rail when none exists", async () => {
     vi.mocked(api.getAdventureRail).mockRejectedValueOnce(
-      Object.assign(new Error("not found"), { status: 404 })
+      new HttpError("not found", 404)
     );
     const user = userEvent.setup();
     renderPanel();
@@ -108,7 +114,7 @@ describe("AdventureRailPanel", () => {
   });
 
   it("extracts a draft from sourcebooks and pre-fills the form without persisting", async () => {
-    renderPanel();
+    renderPanel(["rb-1", "rb-2"]);
     await screen.findByLabelText(/title/i).then((el) => expect(el).toHaveValue("The Sunless Citadel Rail"));
 
     const user = userEvent.setup();
@@ -116,7 +122,7 @@ describe("AdventureRailPanel", () => {
 
     await waitFor(() =>
       expect(api.extractAdventureRail).toHaveBeenCalledWith("ironlands", {
-        rulebook_ids: [],
+        rulebook_ids: ["rb-1", "rb-2"],
         instructions: "Extract the Adventure Rail milestones.",
       })
     );
@@ -124,5 +130,65 @@ describe("AdventureRailPanel", () => {
     // Extracting only pre-fills the form; it must not persist until saved.
     expect(api.createAdventureRail).not.toHaveBeenCalled();
     expect(api.updateAdventureRail).not.toHaveBeenCalled();
+  });
+
+  it("displays rail state and supports toggling through tangent and re-converging back to on-rail", async () => {
+    const tangentRail: api.AdventureRailDetail = {
+      ...RAIL,
+      title: "Tavern Heist Tangent",
+      rail_state: "tangent",
+      beats: [{ title: "Rob the Guildmaster", status: "in_progress", section_reference: null }],
+      section_references: [],
+      pre_tangent_snapshot: {
+        title: RAIL.title,
+        beats: RAIL.beats,
+        section_references: RAIL.section_references,
+      },
+    };
+    const reconvergingRail: api.AdventureRailDetail = {
+      ...tangentRail,
+      rail_state: "re-converging",
+    };
+
+    vi.mocked(api.updateAdventureRail)
+      .mockResolvedValueOnce(tangentRail)
+      .mockResolvedValueOnce(reconvergingRail)
+      .mockResolvedValueOnce({ ...RAIL, pre_tangent_snapshot: null });
+
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByLabelText(/title/i);
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("On Rail");
+
+    // Switch to tangent and save
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "tangent");
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("Tangent");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("pre-tangent-snapshot-banner")).toHaveTextContent(
+        /The Sunless Citadel Rail.*2 paused beats/i
+      )
+    );
+
+    // Switch to re-converging and save
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "re-converging");
+    expect(screen.getByTestId("rail-state-badge")).toHaveTextContent("Re-converging");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+    await waitFor(() =>
+      expect(api.updateAdventureRail).toHaveBeenNthCalledWith(
+        2,
+        "ironlands",
+        expect.objectContaining({ rail_state: "re-converging" })
+      )
+    );
+
+    // Switch back to on-rail and save -> original rail restored
+    await user.selectOptions(screen.getByLabelText(/rail state/i), "on-rail");
+    await user.click(screen.getByRole("button", { name: /save rail/i }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/title/i)).toHaveValue("The Sunless Citadel Rail")
+    );
+    expect(screen.queryByTestId("pre-tangent-snapshot-banner")).not.toBeInTheDocument();
   });
 });

@@ -26,6 +26,7 @@ from omen.models import (
     SessionWrite,
     SystemProfileSwitchRequest,
 )
+from omen.off_script import OffScriptDetection, detect_off_script
 from omen.rulebooks import RulebookStore
 from omen.system_profiles import (
     SystemProfileNotFoundError,
@@ -179,6 +180,14 @@ def build_campaign_router(
                 detail=str(exc),
             ) from exc
 
+        attached = set(campaign.rulebook_ids)
+        unattached = [rid for rid in payload.rulebook_ids if rid not in attached]
+        if unattached:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=("Rulebook(s) not attached to this campaign: " + ", ".join(unattached)),
+            )
+
         chunks = gather_extract_chunks(
             campaign=campaign,
             rulebooks=rulebooks,
@@ -196,5 +205,21 @@ def build_campaign_router(
             agent_id=payload.agent_id,
             instructions=payload.instructions or "",
         )
+
+    @router.post(
+        "/{slug}/sessions/{session_slug}/off-script-check",
+        response_model=OffScriptDetection,
+    )
+    def check_session_off_script(slug: str, session_slug: str) -> OffScriptDetection:
+        """Check whether a Session's play log/recap diverges from the active Adventure Rail."""
+        session = entities.get_session(slug, session_slug)
+        try:
+            rail = adventure_rail.get(slug)
+        except AdventureRailNotFoundError:
+            rail = None
+        detection = detect_off_script(session, rail)
+        if detection is None:
+            return OffScriptDetection(off_script=False, reason="", diverged_beats=[])
+        return detection
 
     return router

@@ -346,6 +346,31 @@ export function SynthesisBox({
               )}
             </div>
           </div>
+          {result.off_script_detection?.off_script && (
+            <div
+              data-testid="off-script-banner"
+              role="status"
+              className="mb-3 border px-3 py-2 text-xs"
+              style={{
+                borderColor: "var(--accent-primary)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--text-primary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <p className="font-semibold">Off-script divergence detected</p>
+              {result.off_script_detection.reason && (
+                <p className="mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                  {result.off_script_detection.reason}
+                </p>
+              )}
+              {result.off_script_detection.diverged_beats.length > 0 && (
+                <p className="mt-1" style={{ color: "var(--text-muted)" }}>
+                  Unvisited beats: {result.off_script_detection.diverged_beats.join(", ")}
+                </p>
+              )}
+            </div>
+          )}
           <MarkdownProse content={result.content} />
         </div>
       )}

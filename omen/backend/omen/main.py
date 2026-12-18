@@ -538,7 +538,6 @@ def create_app(
         slug: str,
         payload: GenerateNextSessionRequest,
     ) -> SessionDetail:
-        """Generate a draft next Session from the previous Session and active Plot Threads."""
         try:
             sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
                 campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
@@ -549,6 +548,7 @@ def create_app(
                 profiles=profiles,
                 sourcebook_chunks=sourcebook_chunks,
                 adventure_rail=adventure_rail_ctx,
+                adventure_rail_store=adventure_rail,
                 llm_config=llm_config,
                 llm=resolved_llm,
                 campaign_slug=slug,
