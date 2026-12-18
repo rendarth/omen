@@ -4,8 +4,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from omen.adventure_rail import parse_adventure_rail_markdown
+from omen.adventure_rail import AdventureBeat, AdventureRailStore, AdventureRailWrite
+from omen.campaigns import CampaignStore
 from omen.main import create_app
+from omen.models import CampaignCreate
 from tests.fakes import FakeLLMProvider
 
 
@@ -143,7 +145,7 @@ def test_update_adventure_rail_not_found(tmp_path: Path) -> None:
 
 
 def test_adventure_rail_markdown_round_trip_hand_edited(tmp_path: Path) -> None:
-    """A hand-edited rail.md round-trips through parse/render without clobbering (ADR-0001)."""
+    """A hand-edited rail.md round-trips through AdventureRailStore.update() without clobbering (ADR-0001)."""
     hand_edited = """\
 ---
 slug: rail
@@ -153,33 +155,61 @@ beats:
 - title: The Hook
   status: pending
   section_reference: prologue
-- title: The Reveal
-  status: in_progress
-  section_reference: act2
 section_references:
 - prologue
-- act2
 visibility: dm-only
 created_at: "2026-01-01T00:00:00Z"
 updated_at: "2026-01-02T00:00:00Z"
 ---
 
-# Hand Edited Rail
-
-## Preamble
+# Custom DM Heading
 
 A hand-written preamble that must survive the round-trip.
+
+## DM Scratchpad
+
+Keep track of faction clocks here.
 """
-    # Just verify parse of the hand-edited file preserves custom fields.
-    parsed = parse_adventure_rail_markdown(hand_edited, fallback_slug="rail")
-    assert parsed.title == "Hand Edited Rail"
-    assert parsed.rail_state == "re-converging"
-    assert parsed.visibility == "dm-only"
-    assert [b.title for b in parsed.beats] == ["The Hook", "The Reveal"]
-    assert parsed.beats[0].section_reference == "prologue"
-    assert parsed.section_references == ["prologue", "act2"]
-    assert parsed.created_at == "2026-01-01T00:00:00Z"
-    assert parsed.updated_at == "2026-01-02T00:00:00Z"
+    campaigns = CampaignStore(tmp_path)
+    campaigns.create(CampaignCreate(name="Ironlands", description=""))
+    rail_path = campaigns.get_campaign_dir("ironlands") / "rail.md"
+    rail_path.write_text(hand_edited, encoding="utf-8")
+
+    store = AdventureRailStore(campaigns)
+    updated = store.update(
+        "ironlands",
+        AdventureRailWrite(
+            title="Hand Edited Rail",
+            rail_state="on-rail",
+            beats=[
+                AdventureBeat(
+                    title="The Reveal",
+                    status="in_progress",
+                    section_reference="act2",
+                )
+            ],
+            section_references=["act2"],
+        ),
+    )
+
+    assert updated.rail_state == "on-rail"
+    assert updated.created_at == "2026-01-01T00:00:00Z"
+    assert [b.title for b in updated.beats] == ["The Reveal"]
+    assert "# Custom DM Heading" in updated.markdown
+    assert "A hand-written preamble that must survive the round-trip." in updated.markdown
+    assert "## DM Scratchpad" in updated.markdown
+    assert "Keep track of faction clocks here." in updated.markdown
+
+
+def test_put_adventure_rail_validation_failure(tmp_path: Path) -> None:
+    """PUT /adventure-rail rejects invalid payloads with 422."""
+    client, _ = _make_app_with_fake_llm(tmp_path)
+    _create_campaign(client)
+    resp = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={"title": "Rail", "rail_state": "not-a-valid-state"},
+    )
+    assert resp.status_code == 422, resp.text
 
 
 def test_extract_adventure_rail(tmp_path: Path) -> None:

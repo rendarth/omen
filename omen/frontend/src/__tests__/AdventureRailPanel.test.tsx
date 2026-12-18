@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AdventureRailPanel } from "../AdventureRailPanel";
 import * as api from "../api";
+import { HttpError } from "../api/http";
 
 const RAIL: api.AdventureRailDetail = {
   slug: "rail",
@@ -69,7 +70,7 @@ describe("AdventureRailPanel", () => {
 
   it("creates a new rail when none exists", async () => {
     vi.mocked(api.getAdventureRail).mockRejectedValueOnce(
-      Object.assign(new Error("not found"), { status: 404 })
+      new HttpError("not found", 404)
     );
     const user = userEvent.setup();
     renderPanel();

@@ -1,3 +1,13 @@
+export class HttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
 export async function assertOk(response: Response): Promise<void> {
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -9,7 +19,7 @@ export async function assertOk(response: Response): Promise<void> {
     } catch {
       // ignore JSON parse failure on error responses
     }
-    throw new Error(detail);
+    throw new HttpError(detail, response.status);
   }
 }
 

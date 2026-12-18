@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { CSSProperties, useCallback, useEffect, useState } from "react";
 import { Minus, Plus, Sparkles } from "lucide-react";
 import {
   createAdventureRail,
@@ -7,6 +7,27 @@ import {
   updateAdventureRail,
 } from "./api";
 import type { AdventureBeat, AdventureRailDetail, AdventureRailWrite } from "./api/types";
+import { DMOnlyPill, INPUT_STYLE, PRIMARY_BTN_STYLE } from "./entities/ui";
+
+const SECONDARY_BTN_STYLE: CSSProperties = {
+  borderColor: "var(--border-subtle)",
+  backgroundColor: "var(--bg-elevated)",
+  color: "var(--text-primary)",
+  borderRadius: "var(--radius-sm)",
+};
+
+const MUTED_BTN_STYLE: CSSProperties = {
+  borderColor: "var(--border-subtle)",
+  backgroundColor: "var(--bg-elevated)",
+  color: "var(--text-secondary)",
+  borderRadius: "var(--radius-sm)",
+};
+
+const ICON_BTN_STYLE: CSSProperties = {
+  borderColor: "var(--border-subtle)",
+  color: "var(--text-secondary)",
+  borderRadius: "var(--radius-sm)",
+};
 
 interface AdventureRailPanelProps {
   campaignSlug: string;
@@ -223,19 +244,7 @@ export function AdventureRailPanel({
             Sourcebook. Always {hasRail ? rail!.visibility : "dm-only"}.
           </p>
         </div>
-        {hasRail && rail.visibility === "dm-only" && (
-          <span
-            className="inline-flex items-center gap-1 border px-2 py-0.5 text-xs font-medium"
-            style={{
-              borderColor: "var(--spoiler-dm-border)",
-              backgroundColor: "var(--spoiler-dm-bg)",
-              color: "var(--text-primary)",
-              borderRadius: "var(--radius-sm)",
-            }}
-          >
-            <span style={{ color: "var(--spoiler-dm-border)" }}>DM Only</span>
-          </span>
-        )}
+        {hasRail && rail.visibility === "dm-only" && <DMOnlyPill />}
       </div>
 
       {error && (
@@ -268,12 +277,7 @@ export function AdventureRailPanel({
             onChange={(e) => setField("title", e.target.value)}
             disabled={loading || saving}
             className="w-full border px-3 py-1.5 text-xs outline-none"
-            style={{
-              backgroundColor: "var(--bg-canvas)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
-              borderRadius: "var(--radius-sm)",
-            }}
+            style={INPUT_STYLE}
           />
         </div>
 
@@ -291,12 +295,7 @@ export function AdventureRailPanel({
             onChange={(e) => setField("rail_state", e.target.value as AdventureRailWrite["rail_state"])}
             disabled={loading || saving}
             className="w-full border px-3 py-1.5 text-xs outline-none"
-            style={{
-              backgroundColor: "var(--bg-canvas)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
-              borderRadius: "var(--radius-sm)",
-            }}
+            style={INPUT_STYLE}
           >
             {RAIL_STATES.map((s) => (
               <option key={s.value} value={s.value}>
@@ -316,12 +315,7 @@ export function AdventureRailPanel({
               onClick={addBeat}
               disabled={loading || saving}
               className="inline-flex items-center gap-1 border px-2 py-1 text-xs font-medium disabled:opacity-50"
-              style={{
-                borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-              }}
+              style={SECONDARY_BTN_STYLE}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
               Add Beat
@@ -349,23 +343,13 @@ export function AdventureRailPanel({
                       onChange={(e) => setBeatField(index, "title", e.target.value)}
                       placeholder="Beat title"
                       className="border px-2 py-1 text-xs w-48 outline-none"
-                      style={{
-                        backgroundColor: "var(--bg-canvas)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
+                      style={INPUT_STYLE}
                     />
                     <select
                       value={beat.status || "pending"}
                       onChange={(e) => setBeatField(index, "status", e.target.value)}
                       className="border px-2 py-1 text-xs outline-none"
-                      style={{
-                        backgroundColor: "var(--bg-canvas)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
+                      style={INPUT_STYLE}
                     >
                       <option value="pending">Pending</option>
                       <option value="in_progress">In Progress</option>
@@ -377,22 +361,14 @@ export function AdventureRailPanel({
                       onChange={(e) => setBeatField(index, "section_reference", e.target.value)}
                       placeholder="Section reference"
                       className="border px-2 py-1 text-xs w-40 outline-none"
-                      style={{
-                        backgroundColor: "var(--bg-canvas)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
+                      style={INPUT_STYLE}
                     />
                     <button
                       type="button"
+                      aria-label="Remove beat"
                       onClick={() => void removeBeat(index)}
                       className="inline-flex items-center gap-1 border px-2 py-1 text-xs"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-secondary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
+                      style={ICON_BTN_STYLE}
                     >
                       <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </button>
@@ -413,12 +389,7 @@ export function AdventureRailPanel({
               onClick={addSectionReference}
               disabled={loading || saving}
               className="inline-flex items-center gap-1 border px-2 py-1 text-xs font-medium disabled:opacity-50"
-              style={{
-                borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-              }}
+              style={SECONDARY_BTN_STYLE}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
               Add Reference
@@ -437,22 +408,14 @@ export function AdventureRailPanel({
                     onChange={(e) => void setSectionReference(index, e.target.value)}
                     placeholder="e.g. prologue"
                     className="flex-1 border px-2 py-1 text-xs outline-none"
-                    style={{
-                      backgroundColor: "var(--bg-canvas)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                      borderRadius: "var(--radius-sm)",
-                    }}
+                    style={INPUT_STYLE}
                   />
                   <button
                     type="button"
+                    aria-label="Remove section reference"
                     onClick={() => void removeSectionReference(index)}
                     className="inline-flex items-center gap-1 border px-2 py-1 text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                      borderRadius: "var(--radius-sm)",
-                    }}
+                    style={ICON_BTN_STYLE}
                   >
                     <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>
@@ -476,12 +439,7 @@ export function AdventureRailPanel({
             onClick={handleExtract}
             disabled={loading || saving || extracting}
             className="inline-flex items-center gap-1.5 border px-4 py-1.5 text-xs font-medium disabled:opacity-50"
-            style={{
-              borderColor: "var(--border-subtle)",
-              backgroundColor: "var(--bg-elevated)",
-              color: "var(--text-primary)",
-              borderRadius: "var(--radius-sm)",
-            }}
+            style={SECONDARY_BTN_STYLE}
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
             {extracting ? "Extracting..." : "Extract from Sourcebooks"}
@@ -491,12 +449,7 @@ export function AdventureRailPanel({
             onClick={() => void load()}
             disabled={loading || saving}
             className="inline-flex items-center gap-1 border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-            style={{
-              borderColor: "var(--border-subtle)",
-              backgroundColor: "var(--bg-elevated)",
-              color: "var(--text-secondary)",
-              borderRadius: "var(--radius-sm)",
-            }}
+            style={MUTED_BTN_STYLE}
           >
             Reload
           </button>
@@ -513,12 +466,7 @@ export function AdventureRailPanel({
               type="button"
               onClick={() => setShowSource((prev) => !prev)}
               className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium"
-              style={{
-                borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-secondary)",
-                borderRadius: "var(--radius-sm)",
-              }}
+              style={MUTED_BTN_STYLE}
             >
               {showSource ? "Hide Source" : "Show Source"}
             </button>
@@ -559,10 +507,3 @@ export function AdventureRailPanel({
     </section>
   );
 }
-
-const PRIMARY_BTN_STYLE = {
-  borderColor: "var(--border-strong)",
-  backgroundColor: "var(--bg-elevated)",
-  color: "var(--text-primary)",
-  borderRadius: "var(--radius-sm)",
-};

@@ -16,6 +16,7 @@ export type CanonicalTermKey =
   | "plot_threads"
   | "quest"
   | "quests"
+  | "adventure_rail"
   | "rulebooks";
 
 const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
@@ -34,6 +35,7 @@ const CANONICAL_GLOSSARY_TERMS: Record<CanonicalTermKey, string> = {
   plot_threads: "Plot Threads",
   quest: "Quest",
   quests: "Quests",
+  adventure_rail: "Adventure Rail",
   rulebooks: "Rulebooks",
 };
 

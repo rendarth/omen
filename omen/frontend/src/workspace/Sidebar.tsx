@@ -87,7 +87,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
     { id: "quests", label: terms.quests, icon: Compass, count: ws.quests.length },
-    { id: "rail", label: "Adventure Rail", icon: Map },
+    { id: "rail", label: terms.adventure_rail, icon: Map },
     { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
     { id: "bestiary", label: terms.bestiary, icon: Skull },
     { id: "encounters", label: terms.encounters, icon: Swords },
