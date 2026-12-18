@@ -226,8 +226,11 @@ def test_extract_adventure_rail(tmp_path: Path) -> None:
     assert len(body["beats"]) == 1
     assert body["beats"][0]["title"] == "Enter the Crypt"
     assert len(fake_llm.calls) == 1
-    # The extraction prompt must include the sourcebook chunk content.
-    assert "The party enters the crypt at dusk" in str(fake_llm.calls[0].messages)
+    # The extraction prompt must include the sourcebook chunk content and filename attribution.
+    messages = str(fake_llm.calls[0].messages)
+    assert "The party enters the crypt at dusk" in messages
+    assert "Source: adventure.md" in messages
+    assert "Source: source" not in messages
 
 
 def test_extract_adventure_rail_campaign_missing(tmp_path: Path) -> None:
@@ -342,7 +345,9 @@ def test_session_synthesis_includes_sourcebook_and_rail_context(tmp_path: Path) 
     assert resp.status_code == 200, resp.text
     assert len(fake_llm.calls) == 1
     messages = str(fake_llm.calls[0].messages)
-    # Attached sourcebook chunk content reaches the DM-facing synthesis prompt.
+    # Attached sourcebook chunk content and filename attribution reach the DM-facing synthesis prompt.
+    assert "Source: srd.md" in messages
+    assert "Source: source" not in messages
     assert "contested Strength (Athletics) check" in messages
     # Adventure rail baseline context reaches the prompt.
     assert "The Sunless Citadel Rail" in messages

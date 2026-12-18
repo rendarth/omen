@@ -467,7 +467,7 @@ class RulebookStore:
             if limit is None:
                 rows = conn.execute(
                     """
-                    SELECT content, page, chunk_index
+                    SELECT filename, content, page, chunk_index
                     FROM rulebook_chunks
                     WHERE rulebook_id = ? AND system_profile = ?
                     ORDER BY chunk_index
@@ -477,7 +477,7 @@ class RulebookStore:
             else:
                 rows = conn.execute(
                     """
-                    SELECT content, page, chunk_index
+                    SELECT filename, content, page, chunk_index
                     FROM rulebook_chunks
                     WHERE rulebook_id = ? AND system_profile = ?
                     ORDER BY chunk_index
@@ -487,6 +487,7 @@ class RulebookStore:
                 ).fetchall()
             return [
                 {
+                    "filename": row["filename"],
                     "content": row["content"],
                     "page": row["page"],
                     "chunk_index": row["chunk_index"],
