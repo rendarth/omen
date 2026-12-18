@@ -25,10 +25,10 @@ def _create_campaign(client: TestClient, name: str = "Sunken Crown") -> str:
 def test_session_crud_and_markdown_persistence(client: TestClient, workspace_dir: Path) -> None:
     campaign_slug = _create_campaign(client)
 
-    # Initially empty
+    # Initially contains auto-created Session 0
     list_res = client.get(f"/api/campaigns/{campaign_slug}/sessions")
     assert list_res.status_code == 200
-    assert list_res.json() == []
+    assert [s["slug"] for s in list_res.json()] == ["session-0"]
 
     # Create session with prep, play_log, recap, and dm_only_notes
     create_res = client.post(
@@ -70,14 +70,14 @@ def test_session_crud_and_markdown_persistence(client: TestClient, workspace_dir
     assert "The ferryman works for the Sunken Crown." in raw
     assert created["markdown"] == raw
 
-    # List returns summary
+    # List returns summary (Session 0 + Session 1)
     list_after = client.get(f"/api/campaigns/{campaign_slug}/sessions")
     assert list_after.status_code == 200
     items = list_after.json()
-    assert len(items) == 1
-    assert items[0]["slug"] == "session-1-the-flooded-gate"
-    assert items[0]["title"] == "Session 1: The Flooded Gate"
-    assert items[0]["session_number"] == 1
+    assert len(items) == 2
+    by_slug = {item["slug"]: item for item in items}
+    assert by_slug["session-1-the-flooded-gate"]["title"] == "Session 1: The Flooded Gate"
+    assert by_slug["session-1-the-flooded-gate"]["session_number"] == 1
 
     # Get returns full detail
     get_res = client.get(f"/api/campaigns/{campaign_slug}/sessions/session-1-the-flooded-gate")
@@ -657,10 +657,12 @@ def test_visibility_round_trip_for_sessions_and_plot_threads(
 def test_read_paths_do_not_create_entity_directories(
     client: TestClient, workspace_dir: Path
 ) -> None:
+    import shutil
+
     campaign_slug = _create_campaign(client)
     campaign_dir = workspace_dir / campaign_slug
     for subdir in ("sessions", "npcs", "plot-threads"):
-        (campaign_dir / subdir).rmdir()
+        shutil.rmtree(campaign_dir / subdir)
 
     assert client.get(f"/api/campaigns/{campaign_slug}/sessions").json() == []
     assert client.get(f"/api/campaigns/{campaign_slug}/npcs").json() == []

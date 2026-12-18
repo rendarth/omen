@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 
-def _create_campaign(client: TestClient, system_profile: str = "dnd-5e") -> str:
+def _create_campaign(client: TestClient, system_profile: str = "dnd5e") -> str:
     resp = client.post(
         "/api/campaigns",
         json={
@@ -19,7 +19,7 @@ def _create_campaign(client: TestClient, system_profile: str = "dnd-5e") -> str:
 
 
 def test_difficulty_preview_computes_stats_and_posture_from_profile(client: TestClient) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
 
     resp = client.post(
         f"/api/campaigns/{slug}/npcs/difficulty-preview",
@@ -36,7 +36,7 @@ def test_difficulty_preview_computes_stats_and_posture_from_profile(client: Test
 
 
 def test_difficulty_preview_preserves_manual_overrides(client: TestClient) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
 
     base = client.post(
         f"/api/campaigns/{slug}/npcs/difficulty-preview",
@@ -61,7 +61,7 @@ def test_difficulty_preview_preserves_manual_overrides(client: TestClient) -> No
 def test_create_npc_auto_computes_difficulty_and_round_trips_markdown(
     client: TestClient,
 ) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
 
     create_resp = client.post(
         f"/api/campaigns/{slug}/npcs",
@@ -90,7 +90,7 @@ def test_create_npc_auto_computes_difficulty_and_round_trips_markdown(
 
 
 def test_update_npc_preserves_manual_stat_overrides(client: TestClient) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
 
     created = client.post(
         f"/api/campaigns/{slug}/npcs",
@@ -131,7 +131,7 @@ def test_npc_difficulty_preview_unknown_campaign_returns_404(client: TestClient)
 
 
 def test_npc_difficulty_preview_invalid_payload_returns_422(client: TestClient) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
     resp = client.post(
         f"/api/campaigns/{slug}/npcs/difficulty-preview",
         json={"disposition": "not-a-valid-disposition"},
@@ -142,7 +142,7 @@ def test_npc_difficulty_preview_invalid_payload_returns_422(client: TestClient) 
 def test_update_npc_difficulty_preserves_hand_edited_markdown(
     client: TestClient, workspace_dir: Path
 ) -> None:
-    slug = _create_campaign(client, system_profile="dnd-5e")
+    slug = _create_campaign(client, system_profile="dnd5e")
     npc_dir = workspace_dir / slug / "npcs"
     npc_dir.mkdir(parents=True, exist_ok=True)
     npc_path = npc_dir / "lady-corvus.md"

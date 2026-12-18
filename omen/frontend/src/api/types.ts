@@ -1,19 +1,54 @@
+export type SynthesisRole =
+  | "session_synthesis"
+  | "hook_synthesis"
+  | "quest_thread_builder";
+
+export interface ToneConfig {
+  tags: string[];
+  vibe_note: string;
+}
+
+export interface SynthesisAgent {
+  id: string;
+  name: string;
+  description: string;
+  prompt_style: string;
+  model_override?: string | null;
+}
+
 export interface CampaignSummary {
   slug: string;
   name: string;
   description: string;
   system_profile: string;
+  default_tone?: ToneConfig;
+  synthesis_agents?: Partial<Record<SynthesisRole, string>>;
   created_at: string;
 }
 
 export interface CampaignDetail extends CampaignSummary {
   markdown: string;
+  initial_session_slug?: string | null;
 }
 
 export interface CampaignCreateInput {
   name: string;
   description: string;
+  system_profile?: string | null;
+  default_tone?: ToneConfig;
+  synthesis_agents?: Partial<Record<SynthesisRole, string>> | null;
 }
+
+export type CampaignCreate = CampaignCreateInput;
+
+export interface CampaignUpdateInput {
+  name?: string | null;
+  description?: string | null;
+  default_tone?: ToneConfig | null;
+  synthesis_agents?: Partial<Record<SynthesisRole, string>> | null;
+}
+
+export type CampaignUpdate = CampaignUpdateInput;
 
 export interface StatFieldSchema {
   key: string;
@@ -89,6 +124,8 @@ export interface SystemProfile {
   social_difficulty?: SocialDifficultyRule[];
   encounter_balance?: EncounterBalanceConfig | null;
   starter_bestiary?: BestiaryEntryTemplate[];
+  synthesis_agents?: SynthesisAgent[];
+  default_synthesis_agents?: Partial<Record<SynthesisRole, string>>;
 }
 
 export interface EffectiveLLMConfig {
@@ -104,6 +141,8 @@ export interface GenerateNextSessionInput {
   previous_session_slug: string;
   model?: string | null;
   instructions: string;
+  agent_id?: string | null;
+  tone_override?: ToneConfig | null;
 }
 
 export interface RulebookSummary {
@@ -128,17 +167,21 @@ export interface SessionWriteInput {
   title: string;
   session_number: number | null;
   visibility?: string;
+  tone_override?: ToneConfig | null;
   prep: string;
   play_log: string;
   recap: string;
   dm_only_notes: string;
 }
 
+export type SessionWrite = SessionWriteInput;
+
 export interface SessionSummary {
   slug: string;
   title: string;
   session_number: number | null;
   visibility: string;
+  tone_override?: ToneConfig | null;
   created_at: string;
   updated_at: string;
 }

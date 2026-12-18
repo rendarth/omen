@@ -83,6 +83,7 @@ def start_npc_turn(
         speaking_npc=speaking_npc,
         sessions=entities.list_session_details(campaign_slug),
         plot_threads=entities.list_plot_thread_details(campaign_slug),
+        quests=entities.list_quest_details(campaign_slug),
         other_npcs=entities.list_npc_details(campaign_slug),
         prompt=request.prompt,
         history=request.history,

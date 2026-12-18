@@ -13,12 +13,13 @@ from omen.models import (
     CampaignDetail,
     NPCDetail,
     PlotThreadDetail,
+    QuestDetail,
     SessionDetail,
     SystemProfile,
 )
 from omen.spoiler_gate import PUBLIC, is_visible_to_npc, strip_restricted_markdown
 
-EntityKind = Literal["campaign", "npc", "session", "plot_thread"]
+EntityKind = Literal["campaign", "npc", "session", "plot_thread", "quest"]
 NPCView = dict[str, str | list[str]]
 
 
@@ -31,6 +32,7 @@ NPC_VISIBLE_FIELDS: dict[EntityKind, tuple[str, ...]] = {
     "npc": ("name", "role", "relationships", "public_knowledge", "roleplay_posture"),
     "session": ("title", "recap", "play_log"),
     "plot_thread": ("title", "status", "what_happened", "active_tensions"),
+    "quest": ("title", "status", "objective", "quest_giver", "stakes_rewards"),
 }
 
 
@@ -75,6 +77,7 @@ def build_npc_dialogue_messages(
     plot_threads: list[PlotThreadDetail],
     other_npcs: list[NPCDetail],
     prompt: str,
+    quests: list[QuestDetail] | None = None,
     history: list[dict[str, str]] | None = None,
 ) -> list[LLMMessage]:
     """Assemble Spoiler-Gate-filtered prompt messages for live NPC dialogue."""
@@ -151,6 +154,29 @@ def build_npc_dialogue_messages(
             )
     if thread_lines:
         context_parts.append("Active Rumors & Plot Threads:\n" + "\n".join(thread_lines))
+
+    quest_lines: list[str] = []
+    for quest in quests or []:
+        qv = npc_view("quest", quest, npc_slug)
+        if qv is None:
+            continue
+        q_parts = [
+            p
+            for p in (
+                _text(qv, "objective"),
+                f"Quest Giver: {_text(qv, 'quest_giver')}" if _text(qv, "quest_giver") else "",
+                f"Stakes/Rewards: {_text(qv, 'stakes_rewards')}"
+                if _text(qv, "stakes_rewards")
+                else "",
+            )
+            if p
+        ]
+        if q_parts:
+            quest_lines.append(
+                f"- {_text(qv, 'title')} ({_text(qv, 'status')}): {' | '.join(q_parts)}"
+            )
+    if quest_lines:
+        context_parts.append("Active Quests:\n" + "\n".join(quest_lines))
 
     messages: list[LLMMessage] = [{"role": "system", "content": "\n\n".join(context_parts)}]
     for turn in history or []:

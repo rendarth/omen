@@ -1,13 +1,23 @@
 import { useEffect, useState } from "react";
-import { type StatFieldSchema, listTTSProviders } from "./api";
+import {
+  type StatFieldSchema,
+  type SynthesisAgent,
+  type SynthesisRole,
+  listTTSProviders,
+} from "./api";
 import { EntityWorkspace } from "./entities/EntityWorkspace";
-import { npcKind, pcKind, sessionKind, threadKind } from "./entities/entityKinds";
+import { npcKind, pcKind, questKind, sessionKind, threadKind } from "./entities/entityKinds";
 import type { EntityContext, EntityTab } from "./entities/types";
 
 interface CampaignEntitiesPanelProps {
   campaignSlug: string;
   controlledTab?: EntityTab;
   statSchema?: StatFieldSchema[];
+  initialSelectedSlug?: string | null;
+  synthesisAgents?: SynthesisAgent[];
+  campaignDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
+  profileDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
+  defaultSynthesisAgents?: Partial<Record<SynthesisRole, string>>;
 }
 
 const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
@@ -16,6 +26,11 @@ export function CampaignEntitiesPanel({
   campaignSlug,
   controlledTab,
   statSchema,
+  initialSelectedSlug,
+  synthesisAgents,
+  campaignDefaultAgents,
+  profileDefaultAgents,
+  defaultSynthesisAgents,
 }: CampaignEntitiesPanelProps) {
   const tab: EntityTab = controlledTab ?? "sessions";
   const [voiceProviders, setVoiceProviders] = useState<string[]>(VOICE_PROVIDERS);
@@ -34,6 +49,10 @@ export function CampaignEntitiesPanel({
     campaignSlug,
     voiceProviders,
     statSchema,
+    synthesisAgents,
+    campaignDefaultAgents,
+    profileDefaultAgents,
+    defaultSynthesisAgents,
   };
 
   // `key` resets all workspace state when the campaign or tab changes.
@@ -43,5 +62,15 @@ export function CampaignEntitiesPanel({
   if (tab === "plot-threads") {
     return <EntityWorkspace key={key} kind={threadKind} ctx={ctx} />;
   }
-  return <EntityWorkspace key={key} kind={sessionKind} ctx={ctx} />;
+  if (tab === "quests") {
+    return <EntityWorkspace key={key} kind={questKind} ctx={ctx} />;
+  }
+  return (
+    <EntityWorkspace
+      key={key}
+      kind={sessionKind}
+      ctx={ctx}
+      initialSelectedSlug={initialSelectedSlug}
+    />
+  );
 }

@@ -315,4 +315,48 @@ describe("SynthesisBox", () => {
       await within(dmCard).findByRole("button", { name: /appended/i })
     ).toBeInTheDocument();
   });
+
+  it("renders inline SynthesisAgentSelector and passes selected agent_id to synthesis call", async () => {
+    const user = userEvent.setup();
+    const agents: api.SynthesisAgent[] = [
+      {
+        id: "chronicler",
+        name: "The Chronicler",
+        description: "Narrative prep",
+        prompt_style: "Atmospheric",
+      },
+      {
+        id: "tactician",
+        name: "The Tactician",
+        description: "Tactical prep",
+        prompt_style: "Crisp",
+      },
+    ];
+
+    render(
+      <SynthesisBox
+        campaignSlug="ironlands"
+        entityType="session"
+        entitySlug="winter-watch"
+        agents={agents}
+        campaignDefaultAgents={{ session_synthesis: "chronicler" }}
+      />
+    );
+
+    const agentSelect = screen.getByLabelText(
+      /^agent$/i
+    ) as HTMLSelectElement;
+    expect(agentSelect.value).toBe("chronicler");
+
+    await user.selectOptions(agentSelect, "tactician");
+    await user.click(screen.getByRole("button", { name: /synthesize prep/i }));
+
+    expect(api.synthesizeSession).toHaveBeenCalledWith(
+      "ironlands",
+      "winter-watch",
+      "prep",
+      "",
+      { agent_id: "tactician" }
+    );
+  });
 });

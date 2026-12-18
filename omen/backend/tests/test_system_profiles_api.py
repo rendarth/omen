@@ -244,3 +244,36 @@ def test_switch_system_profile_preserves_and_reads_entities_with_other_schema_fi
     )
     assert put_resp.status_code == 200
     assert put_resp.json()["role"] == "Fallen Knight"
+
+
+def test_system_profiles_expose_ruleset_flavored_synthesis_agents_and_defaults(
+    client: TestClient,
+) -> None:
+    response = client.get("/api/system-profiles")
+    assert response.status_code == 200
+    profiles = response.json()
+    expected_roles = {"session_synthesis", "hook_synthesis", "quest_thread_builder"}
+
+    names_by_profile: dict[str, set[str]] = {}
+    for profile in profiles:
+        agents = profile["synthesis_agents"]
+        defaults = profile["default_synthesis_agents"]
+        assert len(agents) >= 3
+        agent_ids = set()
+        for agent in agents:
+            assert agent["id"].strip()
+            assert agent["name"].strip()
+            assert agent["description"].strip()
+            assert agent["prompt_style"].strip()
+            assert "model_override" in agent
+            agent_ids.add(agent["id"])
+
+        assert set(defaults.keys()) == expected_roles
+        for role, agent_id in defaults.items():
+            assert agent_id in agent_ids, f"{profile['id']} default for {role} missing"
+
+        names_by_profile[profile["id"]] = {a["name"] for a in agents}
+
+    # Ruleset-flavored personas are distinct across profiles
+    assert names_by_profile["dnd5e"].isdisjoint(names_by_profile["mork-borg"])
+    assert names_by_profile["dnd5e"].isdisjoint(names_by_profile["cy-borg"])

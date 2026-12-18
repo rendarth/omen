@@ -3,10 +3,10 @@ import type {
   CampaignCreateInput,
   CampaignDetail,
   CampaignSummary,
+  CampaignUpdateInput,
   CredentialsConfigured,
   CredentialsTestResponse,
   EffectiveLLMConfig,
-  GenerateNextSessionInput,
   LLMConfigResponse,
   LLMConfigUpdate,
   NPCDetail,
@@ -32,8 +32,14 @@ import type {
   TTSConfigResponse,
   TTSConfigUpdate,
 } from "./api/types";
+import type {
+  QuestDetail,
+  QuestSummary,
+  QuestWriteInput,
+} from "./api/synthesis";
 
 export * from "./api/types";
+export * from "./api/synthesis";
 
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   const res = await fetch("/api/campaigns");
@@ -53,6 +59,18 @@ export async function createCampaign(
 
 export async function getCampaign(slug: string): Promise<CampaignDetail> {
   const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`);
+  return handleResponse<CampaignDetail>(res);
+}
+
+export async function updateCampaign(
+  slug: string,
+  payload: CampaignUpdateInput
+): Promise<CampaignDetail> {
+  const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
   return handleResponse<CampaignDetail>(res);
 }
 
@@ -240,6 +258,11 @@ const plotThreadClient = createEntityClient<
   PlotThreadDetail,
   PlotThreadWriteInput
 >("plot-threads");
+const questClient = createEntityClient<
+  QuestSummary,
+  QuestDetail,
+  QuestWriteInput
+>("quests");
 const pcClient = createEntityClient<PCSummary, PCDetail, PCWriteInput>("pcs");
 
 export const listSessions = sessionClient.list;
@@ -274,6 +297,12 @@ export const createPlotThread = plotThreadClient.create;
 export const getPlotThread = plotThreadClient.get;
 export const updatePlotThread = plotThreadClient.update;
 export const deletePlotThread = plotThreadClient.remove;
+
+export const listQuests = questClient.list;
+export const createQuest = questClient.create;
+export const getQuest = questClient.get;
+export const updateQuest = questClient.update;
+export const deleteQuest = questClient.remove;
 
 export async function listPCs(
   campaignSlug: string,
@@ -356,12 +385,6 @@ export interface StreamNPCDialogueOptions {
   onAudioError?: (message: string) => void;
 }
 
-export interface SynthesisResponse {
-  target: string;
-  model: string;
-  content: string;
-}
-
 export async function streamNPCDialogue(
   campaignSlug: string,
   npcSlug: string,
@@ -413,59 +436,6 @@ export async function streamNPCDialogue(
     }
   });
   return model;
-}
-
-export async function generateNextSession(
-  campaignSlug: string,
-  input: GenerateNextSessionInput
-): Promise<SessionDetail> {
-  const res = await fetch(
-    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/generate-next-session`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        previous_session_slug: input.previous_session_slug,
-        model: input.model ?? null,
-        instructions: input.instructions,
-      }),
-    }
-  );
-  return handleResponse<SessionDetail>(res);
-}
-
-export async function synthesizeSession(
-  campaignSlug: string,
-  sessionSlug: string,
-  target: "prep" | "recap",
-  instructions = ""
-): Promise<SynthesisResponse> {
-  const res = await fetch(
-    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}/synthesize`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target, instructions }),
-    }
-  );
-  return handleResponse<SynthesisResponse>(res);
-}
-
-export async function synthesizePlotThread(
-  campaignSlug: string,
-  threadSlug: string,
-  target = "what_might_happen",
-  instructions = ""
-): Promise<SynthesisResponse> {
-  const res = await fetch(
-    `/api/campaigns/${encodeURIComponent(campaignSlug)}/plot-threads/${encodeURIComponent(threadSlug)}/synthesize`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target, instructions }),
-    }
-  );
-  return handleResponse<SynthesisResponse>(res);
 }
 
 export async function listTTSProviders(): Promise<string[]> {

@@ -1,5 +1,6 @@
 import {
   Calendar,
+  Compass,
   Database,
   FileText,
   GitBranch,
@@ -84,6 +85,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "pcs", label: terms.pcs, icon: Shield },
     { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
     { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "quests", label: terms.quests, icon: Compass, count: ws.quests.length },
     { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
     { id: "bestiary", label: terms.bestiary, icon: Skull },
     { id: "encounters", label: terms.encounters, icon: Swords },

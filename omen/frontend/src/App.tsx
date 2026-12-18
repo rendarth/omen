@@ -23,11 +23,14 @@ export function App() {
 
   function renderMain() {
     if (ws.creating) {
+      const defaultProfile = activeProfile ?? ws.systemProfiles[0] ?? null;
       return (
         <NewCampaignForm
           onCreate={ws.create}
           onCancel={() => ws.setCreating(false)}
           onError={ws.reportError}
+          agents={defaultProfile?.synthesis_agents ?? []}
+          profileDefaults={defaultProfile?.default_synthesis_agents}
         />
       );
     }
@@ -41,7 +44,15 @@ export function App() {
       return <WelcomeEmpty onCreate={() => ws.setCreating(true)} />;
     }
     if (section === "overview") {
-      return <CampaignOverview key={activeCampaign.slug} campaign={activeCampaign} />;
+      return (
+        <CampaignOverview
+          key={activeCampaign.slug}
+          campaign={activeCampaign}
+          agents={activeProfile?.synthesis_agents ?? []}
+          profileDefaults={activeProfile?.default_synthesis_agents}
+          onUpdateCampaign={ws.updateActiveCampaign}
+        />
+      );
     }
     if (section === "bestiary") {
       return <BestiaryPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
@@ -53,13 +64,21 @@ export function App() {
       section === "sessions" ||
       section === "pcs" ||
       section === "npcs" ||
-      section === "threads"
+      section === "threads" ||
+      section === "quests"
     ) {
       return (
         <CampaignEntitiesPanel
           campaignSlug={activeCampaign.slug}
           controlledTab={section === "threads" ? "plot-threads" : section}
           statSchema={activeProfile?.stat_schema ?? []}
+          initialSelectedSlug={
+            section === "sessions" ? ws.initialSessionSlug : null
+          }
+          synthesisAgents={activeProfile?.synthesis_agents ?? []}
+          campaignDefaultAgents={activeCampaign.synthesis_agents}
+          profileDefaultAgents={activeProfile?.default_synthesis_agents}
+          defaultSynthesisAgents={activeCampaign.synthesis_agents}
         />
       );
     }

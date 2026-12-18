@@ -6,38 +6,47 @@ import {
   PCSummary,
   PlotThreadDetail,
   PlotThreadSummary,
+  QuestDetail,
+  QuestSummary,
   SessionDetail,
   SessionSummary,
   createNPC,
   createPC,
   createPlotThread,
+  createQuest,
   createSession,
   deleteNPC,
   deletePC,
   deletePlotThread,
+  deleteQuest,
   deleteSession,
   getNPC,
   getPC,
   getPlotThread,
+  getQuest,
   getSession,
   listNPCs,
   listPCs,
   listPlotThreads,
+  listQuests,
   listSessions,
   updateNPC,
   updatePC,
   updatePlotThread,
+  updateQuest,
   updateSession,
 } from "../api";
 import {
   NpcFields,
   NpcForm,
+  QuestFields,
+  QuestForm,
   SessionFields,
   SessionForm,
   ThreadFields,
   ThreadForm,
 } from "./EntityForms";
-import { NpcView, SessionView, ThreadView } from "./EntityDetails";
+import { NpcView, QuestView, SessionView, ThreadView } from "./EntityDetails";
 import { PCFields, PCForm, PCView } from "./PCCharacterSheet";
 import type { DetailProps, EntityTab, FormProps } from "./types";
 
@@ -90,6 +99,12 @@ export const sessionKind: EntityKind<SessionSummary, SessionDetail, SessionForm>
       title: form.title.trim(),
       session_number: Number.isNaN(parsedNum) ? null : parsedNum,
       visibility: form.visibility,
+      tone_override: form.toneOverride
+        ? {
+            tags: form.toneOverride.tags,
+            vibe_note: form.toneOverride.vibe_note.trim(),
+          }
+        : null,
       prep: form.prep,
       play_log: form.playLog,
       recap: form.recap,
@@ -103,6 +118,7 @@ export const sessionKind: EntityKind<SessionSummary, SessionDetail, SessionForm>
     title: "",
     number: String(nextSessionNumber(existing)),
     visibility: "public",
+    toneOverride: null,
     prep: "",
     playLog: "",
     recap: "",
@@ -112,6 +128,7 @@ export const sessionKind: EntityKind<SessionSummary, SessionDetail, SessionForm>
     title: d.title,
     number: d.session_number !== null ? String(d.session_number) : "",
     visibility: d.visibility,
+    toneOverride: d.tone_override ?? null,
     prep: d.prep,
     playLog: d.play_log,
     recap: d.recap,
@@ -239,6 +256,55 @@ export const threadKind: EntityKind<PlotThreadSummary, PlotThreadDetail, ThreadF
   }),
   Fields: ThreadFields,
   View: ThreadView,
+};
+
+export const questKind: EntityKind<QuestSummary, QuestDetail, QuestForm> = {
+  tab: "quests",
+  list: listQuests,
+  get: getQuest,
+  remove: deleteQuest,
+  async save(campaign, form, editingSlug) {
+    const payload = {
+      title: form.title.trim(),
+      status: form.status.trim() || "active",
+      visibility: form.visibility,
+      quest_giver: form.questGiver.trim(),
+      objective: form.objective,
+      stakes_rewards: form.stakesRewards,
+      dm_only_notes: form.dmOnly,
+    };
+    return editingSlug === null
+      ? createQuest(campaign, payload)
+      : updateQuest(campaign, editingSlug, payload);
+  },
+  emptyForm: () => ({
+    title: "",
+    status: "active",
+    visibility: "public",
+    questGiver: "",
+    objective: "",
+    stakesRewards: "",
+    dmOnly: "",
+  }),
+  toForm: (d) => ({
+    title: d.title,
+    status: d.status,
+    visibility: d.visibility,
+    questGiver: d.quest_giver,
+    objective: d.objective,
+    stakesRewards: d.stakes_rewards,
+    dmOnly: d.dm_only_notes,
+  }),
+  heading: (d) => d.title,
+  listItem: (q) => ({
+    title: q.title,
+    subtitle: q.quest_giver
+      ? `${q.status.toUpperCase()} · ${q.quest_giver}`
+      : q.status.toUpperCase(),
+    isDmOnly: q.visibility === "dm-only",
+  }),
+  Fields: QuestFields,
+  View: QuestView,
 };
 
 function parseOptionalInt(raw: string): number | null {

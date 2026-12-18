@@ -175,7 +175,7 @@ def test_adhoc_routes_invalid_payload_return_422(tmp_path: Path) -> None:
     client = TestClient(create_app(workspace_dir=tmp_path))
     created = client.post(
         "/api/campaigns",
-        json={"name": "AdHoc Validation", "system_profile": "knave"},
+        json={"name": "AdHoc Validation", "system_profile": "generic"},
     )
     slug = created.json()["slug"]
 

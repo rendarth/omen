@@ -30,6 +30,8 @@ interface EntityWorkspaceProps<
   ctx: EntityContext;
   /** Optional callback invoked when a derived entity is generated (e.g. next Session). */
   onGenerateNextSession?: (session: D) => void;
+  /** Optional slug to select on initial load (e.g. Session 0 after campaign creation). */
+  initialSelectedSlug?: string | null;
 }
 
 /**
@@ -42,7 +44,7 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility?: string; markdown: string },
   F,
->({ kind, ctx, onGenerateNextSession }: EntityWorkspaceProps<S, D, F>) {
+>({ kind, ctx, onGenerateNextSession, initialSelectedSlug }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
   const diceRoller = useOptionalDiceRoller();
   const { campaignSlug } = ctx;
@@ -106,12 +108,17 @@ export function EntityWorkspace<
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      await load({ autoSelectFirst: true }, () => cancelled);
+      await load(
+        initialSelectedSlug
+          ? { selectSlug: initialSelectedSlug }
+          : { autoSelectFirst: true },
+        () => cancelled
+      );
     })();
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, initialSelectedSlug]);
 
   const setActiveSession = diceRoller?.setActiveSession;
   useEffect(() => {
@@ -349,7 +356,12 @@ export function EntityWorkspace<
               <h3 className="text-base font-semibold">
                 {mode === "create" ? "New" : "Edit"} {tabLabels.singular}
               </h3>
-              <kind.Fields form={form} setField={setField} ctx={ctx} />
+              <kind.Fields
+                form={form}
+                setField={setField}
+                ctx={ctx}
+                editingSlug={mode === "edit" && selected ? selected.slug : null}
+              />
               <FormActions saving={saving} onCancel={() => setMode("view")} />
             </form>
           ) : selected ? (
