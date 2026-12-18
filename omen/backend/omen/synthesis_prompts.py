@@ -76,7 +76,14 @@ def build_session_synthesis_messages(
     ]
 
 
-def _format_sourcebook_context(chunks: list[dict[str, object]]) -> str:
+def format_chunks_context(chunks: list[dict[str, object]]) -> str:
+    """Render Sourcebook chunks as the shared ``dm-only`` prompt context block.
+
+    The one formatter for every DM-facing prompt that embeds chunks (Session
+    synthesis, Next-Session Generation, and Adventure Rail extraction), so the
+    chunk wire shape (``filename``/``page``/``chunk_index``/``content``) is
+    serialized identically everywhere.
+    """
     if not chunks:
         return "(no attached sourcebook chunks)"
     blocks: list[str] = []
@@ -115,7 +122,7 @@ def _append_synthesis_context(
 ) -> None:
     """Append sourcebook, Adventure Rail, and steering-instruction context to the prompt parts."""
     if sourcebook_chunks:
-        user_parts.append(_format_sourcebook_context(sourcebook_chunks))
+        user_parts.append(format_chunks_context(sourcebook_chunks))
     if adventure_rail is not None:
         user_parts.append(_format_rail_context(adventure_rail))
     if instructions.strip():

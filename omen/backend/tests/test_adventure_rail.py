@@ -250,6 +250,18 @@ def test_extract_adventure_rail_no_rulebooks(tmp_path: Path) -> None:
     assert len(fake_llm.calls) == 1
 
 
+def test_extract_adventure_rail_validation_failure(tmp_path: Path) -> None:
+    """A non-list rulebook_ids payload is rejected as 422 before any LLM call."""
+    client, fake_llm = _make_app_with_fake_llm(tmp_path)
+    _create_campaign(client)
+    resp = client.post(
+        "/api/campaigns/ironlands/adventure-rail/extract",
+        json={"rulebook_ids": "the-sunless-citadel"},
+    )
+    assert resp.status_code == 422, resp.text
+    assert len(fake_llm.calls) == 0
+
+
 def _attach_rulebook(client: TestClient, profile_id: str = "generic") -> str:
     upload = client.post(
         f"/api/system-profiles/{profile_id}/rulebooks",

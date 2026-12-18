@@ -8,6 +8,7 @@ from omen.adventure_rail import (
     AdventureRailStore,
     AdventureRailWrite,
     extract_adventure_rail,
+    gather_extract_chunks,
 )
 from omen.campaigns import (
     DEFAULT_SYSTEM_PROFILE,
@@ -178,9 +179,11 @@ def build_campaign_router(
                 detail=str(exc),
             ) from exc
 
-        chunks: list[dict[str, object]] = []
-        for rulebook_id in payload.rulebook_ids:
-            chunks.extend(rulebooks.chunks_for_rulebook(campaign.system_profile, rulebook_id))
+        chunks = gather_extract_chunks(
+            campaign=campaign,
+            rulebooks=rulebooks,
+            rulebook_ids=payload.rulebook_ids,
+        )
 
         return extract_adventure_rail(
             store=store,

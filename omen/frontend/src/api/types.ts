@@ -597,4 +597,3 @@ export interface AdventureRailExtractRequest {
   agent_id?: string | null;
   instructions?: string | null;
 }
-export type AdventureRailExtractResponse = AdventureRailWrite;

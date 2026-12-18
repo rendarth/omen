@@ -27,6 +27,7 @@ from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError
 from omen.models import CampaignDetail, NonBlankStr, SystemProfile
 from omen.rulebooks import RulebookStore
 from omen.spoiler_gate import normalize_visibility
+from omen.synthesis_prompts import format_chunks_context
 from omen.synthesis_turn import extract_json_object, resolve_synthesis_model
 from omen.system_profiles import (
     SystemProfileRegistry,
@@ -34,6 +35,10 @@ from omen.system_profiles import (
     resolve_synthesis_agent,
 )
 
+# The Rail keeps all structured content (beats, section references) in YAML
+# frontmatter, so it reserves no H2 body sections: every heading in the body is
+# DM prose, preserved verbatim as preamble/extra sections by
+# ``parse_known_h2_sections`` (ADR-0001: the Markdown file is the source of truth).
 RAIL_KNOWN_SECTIONS: frozenset[str] = frozenset({})
 
 _RAIL_SCHEMA_HINT = (
@@ -155,6 +160,22 @@ class AdventureRailStore:
         return parse_adventure_rail_markdown(raw, fallback_slug="rail")
 
 
+def _chunks_for_rulebooks(
+    rulebooks: RulebookStore,
+    system_profile: str,
+    ordered_ids: list[str],
+) -> list[dict[str, object]]:
+    """Collect chunks for ``ordered_ids`` in order, deduplicated by rulebook id."""
+    chunks: list[dict[str, object]] = []
+    seen: set[str] = set()
+    for rulebook_id in ordered_ids:
+        if rulebook_id in seen:
+            continue
+        seen.add(rulebook_id)
+        chunks.extend(rulebooks.chunks_for_rulebook(system_profile, rulebook_id))
+    return chunks
+
+
 def gather_synthesis_context(
     *,
     campaign: CampaignDetail,
@@ -167,17 +188,11 @@ def gather_synthesis_context(
     deduplicated by rulebook id. All returned context is ``dm-only``: it is meant for
     DM-facing synthesis only and must never reach an NPC-facing prompt (US 20 / ADR-0002).
     """
-    chunks: list[dict[str, object]] = []
-    seen: set[str] = set()
     ordered_ids = [
         *campaign.rulebook_ids,
         *(rb.id for rb in rulebooks.list_by_profile(campaign.system_profile)),
     ]
-    for rulebook_id in ordered_ids:
-        if rulebook_id in seen:
-            continue
-        seen.add(rulebook_id)
-        chunks.extend(rulebooks.chunks_for_rulebook(campaign.system_profile, rulebook_id))
+    chunks = _chunks_for_rulebooks(rulebooks, campaign.system_profile, ordered_ids)
 
     rail: AdventureRailDetail | None = None
     try:
@@ -185,6 +200,21 @@ def gather_synthesis_context(
     except AdventureRailNotFoundError:
         rail = None
     return chunks, rail
+
+
+def gather_extract_chunks(
+    *,
+    campaign: CampaignDetail,
+    rulebooks: RulebookStore,
+    rulebook_ids: list[str],
+) -> list[dict[str, object]]:
+    """Gather chunks for the Sourcebooks explicitly requested for Rail extraction.
+
+    Same ordering/dedup contract as :func:`gather_synthesis_context`, but driven by
+    the caller-supplied ``rulebook_ids`` instead of the Campaign's attachments.
+    Result is ``dm-only`` context for Rail extraction only (US 20 / ADR-0002).
+    """
+    return _chunks_for_rulebooks(rulebooks, campaign.system_profile, rulebook_ids)
 
 
 def render_adventure_rail_markdown(
@@ -255,20 +285,6 @@ def parse_adventure_rail_markdown(raw: str, fallback_slug: str) -> AdventureRail
     )
 
 
-def _format_chunks_context(chunks: list[dict[str, object]]) -> str:
-    if not chunks:
-        return "(no sourcebook chunks retrieved)"
-    blocks: list[str] = []
-    for chunk in chunks:
-        location = (
-            f"{chunk.get('filename', 'source')}"
-            + (f" p. {chunk.get('page')}" if chunk.get("page") is not None else "")
-            + f" (chunk {chunk.get('chunk_index')})"
-        )
-        blocks.append(f"### Source: {location}\n{chunk.get('content', '')}")
-    return "Attached Sourcebook Chunks:\n" + "\n\n".join(blocks)
-
-
 def extract_adventure_rail(
     *,
     store: CampaignStore,
@@ -313,7 +329,7 @@ def extract_adventure_rail(
     user_parts = [
         f"Campaign: {campaign.name}.",
         f"Campaign Description: {campaign.description or '(none)'}",
-        _format_chunks_context(rulebook_chunks),
+        format_chunks_context(rulebook_chunks),
     ]
     if instructions.strip():
         user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
