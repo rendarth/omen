@@ -22,3 +22,5 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
   fi
   "$HOOK_DIR/check-commits.sh" "${BASE}..${local_sha}"
 done
+
+exec "$(git rev-parse --show-toplevel)/omen/check"

@@ -404,6 +404,28 @@ def check_unprefixed_env_vars(errors: list[str]) -> None:
                 errors.append(f"{rel}:{n}: unprefixed env var `{var}`; use `OMEN_{var}`")
 
 
+_HEADING_TERM_RE = re.compile(
+    r"<h[1-6][^>]*>\s*(Adventure Rail|Bestiary|Encounters|Plot Threads|Quests|Rulebooks|Sessions)\s*</h[1-6]>"
+)
+
+
+def check_hardcoded_canonical_terms(errors: list[str]) -> None:
+    """Flag JSX headings that hardcode canonical terminology instead of using useTerms()."""
+    src_dir = ROOT / "frontend" / "src"
+    if not src_dir.exists():
+        return
+    for path in sorted(src_dir.rglob("*.tsx")):
+        if "__tests__" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for m in _HEADING_TERM_RE.finditer(text):
+            line = text.count("\n", 0, m.start()) + 1
+            rel = path.relative_to(ROOT)
+            errors.append(
+                f"{rel}:{line}: hardcoded canonical heading '{m.group(1)}' — resolve via useTerms()."
+            )
+
+
 def main() -> int:
     errors: list[str] = []
     check_noqa(errors)
@@ -418,6 +440,7 @@ def main() -> int:
     check_lucide_stroke_width(errors)
     check_compose(errors)
     check_file_length(errors)
+    check_hardcoded_canonical_terms(errors)
     for e in errors:
         print(e)
     return 1 if errors else 0

@@ -4,6 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+FAST=0
+if [ "${1:-}" = "--fast" ]; then
+  FAST=1
+fi
+
 # Worktrees symlink backend/.venv from the main checkout, whose editable install
 # still maps `omen` to the main tree. Prepend this tree's backend/ so pytest, mypy
 # and anything else importing `omen` resolves the tree being checked, not a stale
@@ -32,9 +37,17 @@ run frontend/node_modules/.bin/jscpd --config .jscpd.json
   run ${PY:+../$PY/}ruff check . ../scripts/check_standards.py
   run ${PY:+../$PY/}ruff format --check . ../scripts/check_standards.py
   run ${PY:+../$PY/}mypy
-  run ${PY:+../$PY/}pytest -q )
+  if [ "$FAST" -eq 0 ]; then
+    run ${PY:+../$PY/}pytest -q
+  fi )
 ( cd frontend
   run npm run -s lint
   run npm run -s typecheck
-  run npm test --silent )
+  if [ "$FAST" -eq 0 ]; then
+    if [ -t 1 ]; then
+      run npm test --silent
+    else
+      run npm test --silent -- --reporter=dot
+    fi
+  fi )
 echo "check: all green"

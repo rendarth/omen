@@ -20,4 +20,4 @@ All frontend work must follow `omen/docs/ui-design-system.md` (editorial tableto
 
 ### Checks and standards
 
-Run `./omen/check` until green before handing work back; the pre-commit hook and CI run it too. After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `omen/CODING_STANDARDS.md`.
+Run `./omen/check` until green before handing work back; the pre-commit hook runs `./omen/check --fast` and pre-push/CI run the full `./omen/check`. Issue references in commit messages must use `Fixes #N` or `Closes #N` (never bare `(#N)`). After a fresh clone run `git config core.hooksPath .githooks`. Reviewers apply `omen/CODING_STANDARDS.md`.
