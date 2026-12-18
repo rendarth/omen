@@ -411,3 +411,46 @@ def test_synthesis_without_rail_or_rulebooks_still_works(tmp_path: Path) -> None
     )
     assert resp.status_code == 200, resp.text
     assert len(fake_llm.calls) == 1
+
+
+def test_session_synthesis_caps_sourcebook_chunks(tmp_path: Path) -> None:
+    """DM synthesis prompts receive at most a bounded number of sourcebook chunks."""
+    client, fake_llm = _make_app_with_fake_llm(tmp_path, tokens=["recap draft"])
+    _create_campaign(client)
+    # Generate 20 distinct paragraphs large enough to produce >= 20 chunks.
+    paragraphs = [f"# Section {i}\nMARKER_{i:02d} " + ("lore " * 150) for i in range(20)]
+    upload = client.post(
+        "/api/system-profiles/generic/rulebooks",
+        files={
+            "file": (
+                "big-book.md",
+                "\n\n".join(paragraphs).encode("utf-8"),
+                "text/markdown",
+            )
+        },
+    )
+    assert upload.status_code == 201, upload.text
+    rulebook_id = upload.json()["id"]
+    client.patch("/api/campaigns/ironlands", json={"rulebook_ids": [rulebook_id]})
+
+    session_resp = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "prep": "prep",
+            "play_log": "log",
+            "recap": "recap",
+            "dm_only_notes": "",
+        },
+    )
+    session_slug = session_resp.json()["slug"]
+
+    resp = client.post(
+        f"/api/campaigns/ironlands/sessions/{session_slug}/synthesize",
+        json={"target": "recap"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(fake_llm.calls) == 1
+    messages = str(fake_llm.calls[0].messages)
+    assert "MARKER_00" in messages
+    assert "MARKER_19" not in messages

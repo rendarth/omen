@@ -451,20 +451,40 @@ class RulebookStore:
                 )
             return results
 
-    def chunks_for_rulebook(self, system_profile: str, rulebook_id: str) -> list[dict[str, object]]:
-        """Return all chunks for a rulebook, ordered by ``chunk_index``."""
+    def chunks_for_rulebook(
+        self,
+        system_profile: str,
+        rulebook_id: str,
+        *,
+        limit: int | None = None,
+    ) -> list[dict[str, object]]:
+        """Return chunks for a rulebook, ordered by ``chunk_index``."""
         if not self._db_path.exists():
             return []
+        if limit is not None and limit <= 0:
+            return []
         with self._connection() as conn:
-            rows = conn.execute(
-                """
-                SELECT content, page, chunk_index
-                FROM rulebook_chunks
-                WHERE rulebook_id = ? AND system_profile = ?
-                ORDER BY chunk_index
-                """,
-                (rulebook_id, system_profile),
-            ).fetchall()
+            if limit is None:
+                rows = conn.execute(
+                    """
+                    SELECT content, page, chunk_index
+                    FROM rulebook_chunks
+                    WHERE rulebook_id = ? AND system_profile = ?
+                    ORDER BY chunk_index
+                    """,
+                    (rulebook_id, system_profile),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT content, page, chunk_index
+                    FROM rulebook_chunks
+                    WHERE rulebook_id = ? AND system_profile = ?
+                    ORDER BY chunk_index
+                    LIMIT ?
+                    """,
+                    (rulebook_id, system_profile, limit),
+                ).fetchall()
             return [
                 {
                     "content": row["content"],

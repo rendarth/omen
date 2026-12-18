@@ -160,10 +160,15 @@ class AdventureRailStore:
         return parse_adventure_rail_markdown(raw, fallback_slug="rail")
 
 
+DEFAULT_SYNTHESIS_CHUNK_CAP = 12
+
+
 def _chunks_for_rulebooks(
     rulebooks: RulebookStore,
     system_profile: str,
     ordered_ids: list[str],
+    *,
+    max_chunks: int | None = None,
 ) -> list[dict[str, object]]:
     """Collect chunks for ``ordered_ids`` in order, deduplicated by rulebook id."""
     chunks: list[dict[str, object]] = []
@@ -172,7 +177,12 @@ def _chunks_for_rulebooks(
         if rulebook_id in seen:
             continue
         seen.add(rulebook_id)
-        chunks.extend(rulebooks.chunks_for_rulebook(system_profile, rulebook_id))
+        remaining: int | None = None
+        if max_chunks is not None:
+            remaining = max_chunks - len(chunks)
+            if remaining <= 0:
+                break
+        chunks.extend(rulebooks.chunks_for_rulebook(system_profile, rulebook_id, limit=remaining))
     return chunks
 
 
@@ -181,18 +191,25 @@ def gather_synthesis_context(
     campaign: CampaignDetail,
     rulebooks: RulebookStore,
     adventure_rail: AdventureRailStore,
+    max_chunks: int = DEFAULT_SYNTHESIS_CHUNK_CAP,
 ) -> tuple[list[dict[str, object]], AdventureRailDetail | None]:
     """Gather sourcebook chunks (direct + inherited) and the active Adventure Rail.
 
     Direct campaign attachments come first, then system-profile-inherited rulebooks,
-    deduplicated by rulebook id. All returned context is ``dm-only``: it is meant for
-    DM-facing synthesis only and must never reach an NPC-facing prompt (US 20 / ADR-0002).
+    deduplicated by rulebook id, bounded to ``max_chunks`` total chunks. All returned
+    context is ``dm-only``: it is meant for DM-facing synthesis only and must never
+    reach an NPC-facing prompt (US 20 / ADR-0002).
     """
     ordered_ids = [
         *campaign.rulebook_ids,
         *(rb.id for rb in rulebooks.list_by_profile(campaign.system_profile)),
     ]
-    chunks = _chunks_for_rulebooks(rulebooks, campaign.system_profile, ordered_ids)
+    chunks = _chunks_for_rulebooks(
+        rulebooks,
+        campaign.system_profile,
+        ordered_ids,
+        max_chunks=max_chunks,
+    )
 
     rail: AdventureRailDetail | None = None
     try:
