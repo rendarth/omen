@@ -463,28 +463,18 @@ class RulebookStore:
             return []
         if limit is not None and limit <= 0:
             return []
+        sql = """
+            SELECT filename, content, page, chunk_index
+            FROM rulebook_chunks
+            WHERE rulebook_id = ? AND system_profile = ?
+            ORDER BY chunk_index
+        """
+        params: tuple[object, ...] = (rulebook_id, system_profile)
+        if limit is not None:
+            sql += " LIMIT ?"
+            params = (rulebook_id, system_profile, limit)
         with self._connection() as conn:
-            if limit is None:
-                rows = conn.execute(
-                    """
-                    SELECT filename, content, page, chunk_index
-                    FROM rulebook_chunks
-                    WHERE rulebook_id = ? AND system_profile = ?
-                    ORDER BY chunk_index
-                    """,
-                    (rulebook_id, system_profile),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """
-                    SELECT filename, content, page, chunk_index
-                    FROM rulebook_chunks
-                    WHERE rulebook_id = ? AND system_profile = ?
-                    ORDER BY chunk_index
-                    LIMIT ?
-                    """,
-                    (rulebook_id, system_profile, limit),
-                ).fetchall()
+            rows = conn.execute(sql, params).fetchall()
             return [
                 {
                     "filename": row["filename"],

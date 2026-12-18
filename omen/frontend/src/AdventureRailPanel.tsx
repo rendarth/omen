@@ -8,6 +8,7 @@ import {
 } from "./api";
 import type { AdventureBeat, AdventureRailDetail, AdventureRailWrite } from "./api/types";
 import { DMOnlyPill, INPUT_STYLE, PRIMARY_BTN_STYLE } from "./entities/ui";
+import { useTerms } from "./terminology";
 
 const SECONDARY_BTN_STYLE: CSSProperties = {
   borderColor: "var(--border-subtle)",
@@ -48,6 +49,7 @@ export function AdventureRailPanel({
   campaignSlug,
   attachedRulebookIds = [],
 }: AdventureRailPanelProps) {
+  const terms = useTerms();
   const [rail, setRail] = useState<AdventureRailDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +239,7 @@ export function AdventureRailPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
           <h3 className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-            Adventure Rail
+            {terms.adventure_rail}
           </h3>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
             Editable milestone outline of key story beats extracted from an attached Adventure
