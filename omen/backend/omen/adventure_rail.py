@@ -66,6 +66,14 @@ class AdventureRailWrite(BaseModel):
     section_references: list[str] = Field(default_factory=list)
 
 
+class AdventureRailSnapshot(BaseModel):
+    """Pre-tangent snapshot of an Adventure Rail's title, beats, and section references."""
+
+    title: str
+    beats: list[AdventureBeat] = Field(default_factory=list)
+    section_references: list[str] = Field(default_factory=list)
+
+
 class AdventureRailDetail(BaseModel):
     """A Campaign's Adventure Rail, persisted as Markdown with YAML frontmatter."""
 
@@ -74,6 +82,7 @@ class AdventureRailDetail(BaseModel):
     rail_state: str
     beats: list[AdventureBeat] = Field(default_factory=list)
     section_references: list[str] = Field(default_factory=list)
+    pre_tangent_snapshot: AdventureRailSnapshot | None = None
     visibility: str = "dm-only"
     created_at: str
     updated_at: str
@@ -147,6 +156,29 @@ class AdventureRailStore:
         now = datetime.now(UTC).isoformat()
         slug = str(existing_meta.get("slug") or "rail")
         created_at = str(existing_meta.get("created_at") or now)
+
+        existing_rail = parse_adventure_rail_markdown(existing_raw, fallback_slug=slug)
+        effective_payload = payload
+        snapshot = existing_rail.pre_tangent_snapshot
+        if existing_rail.rail_state == "on-rail" and payload.rail_state != "on-rail":
+            snapshot = AdventureRailSnapshot(
+                title=existing_rail.title,
+                beats=list(existing_rail.beats),
+                section_references=list(existing_rail.section_references),
+            )
+        elif (
+            existing_rail.rail_state != "on-rail"
+            and payload.rail_state == "on-rail"
+            and existing_rail.pre_tangent_snapshot is not None
+        ):
+            effective_payload = AdventureRailWrite(
+                title=existing_rail.pre_tangent_snapshot.title,
+                rail_state="on-rail",
+                beats=list(existing_rail.pre_tangent_snapshot.beats),
+                section_references=list(existing_rail.pre_tangent_snapshot.section_references),
+            )
+            snapshot = None
+
         ctx = RenderContext(
             created_at=created_at,
             updated_at=now,
@@ -155,7 +187,9 @@ class AdventureRailStore:
             preamble=parsed_body.preamble,
             heading_override=heading_override,
         )
-        raw = render_adventure_rail_markdown(slug, payload, ctx)
+        raw = render_adventure_rail_markdown(
+            slug, effective_payload, ctx, pre_tangent_snapshot=snapshot
+        )
         path.write_text(raw, encoding="utf-8")
         return parse_adventure_rail_markdown(raw, fallback_slug="rail")
 
@@ -235,7 +269,11 @@ def gather_extract_chunks(
 
 
 def render_adventure_rail_markdown(
-    slug: str, payload: AdventureRailWrite, ctx: RenderContext
+    slug: str,
+    payload: AdventureRailWrite,
+    ctx: RenderContext,
+    *,
+    pre_tangent_snapshot: AdventureRailSnapshot | None = None,
 ) -> str:
     meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
@@ -252,6 +290,10 @@ def render_adventure_rail_markdown(
             "updated_at": ctx.updated_at,
         }
     )
+    if pre_tangent_snapshot is not None:
+        meta["pre_tangent_snapshot"] = pre_tangent_snapshot.model_dump()
+    else:
+        meta.pop("pre_tangent_snapshot", None)
     return render_markdown_document(
         frontmatter_data=meta,
         heading=ctx.heading_override or payload.title.strip(),
@@ -259,6 +301,28 @@ def render_adventure_rail_markdown(
         extra_sections=ctx.extra_sections,
         preamble=ctx.preamble,
     )
+
+
+def _parse_beats(raw_beats: object, fallback_title: str) -> list[AdventureBeat]:
+    beats: list[AdventureBeat] = []
+    if isinstance(raw_beats, list):
+        for item in raw_beats:
+            if isinstance(item, dict):
+                section_ref = str(item.get("section_reference") or "").strip() or None
+                beats.append(
+                    AdventureBeat(
+                        title=str(item.get("title") or "").strip() or fallback_title,
+                        status=str(item.get("status") or "pending").strip() or "pending",
+                        section_reference=section_ref,
+                    )
+                )
+    return beats
+
+
+def _parse_section_references(raw_refs: object) -> list[str]:
+    if not isinstance(raw_refs, list):
+        return []
+    return [str(ref).strip() for ref in raw_refs if str(ref).strip()]
 
 
 def parse_adventure_rail_markdown(raw: str, fallback_slug: str) -> AdventureRailDetail:
@@ -269,23 +333,17 @@ def parse_adventure_rail_markdown(raw: str, fallback_slug: str) -> AdventureRail
     rail_state = str(meta.get("rail_state") or "on-rail")
     if rail_state not in {"on-rail", "tangent", "re-converging"}:
         rail_state = "on-rail"
-    raw_beats = meta.get("beats")
-    beats: list[AdventureBeat] = []
-    if isinstance(raw_beats, list):
-        for item in raw_beats:
-            if isinstance(item, dict):
-                section_ref = str(item.get("section_reference") or "").strip() or None
-                beats.append(
-                    AdventureBeat(
-                        title=str(item.get("title") or "").strip() or slug,
-                        status=str(item.get("status") or "pending").strip() or "pending",
-                        section_reference=section_ref,
-                    )
-                )
-    raw_refs = meta.get("section_references")
-    section_references: list[str] = []
-    if isinstance(raw_refs, list):
-        section_references = [str(ref).strip() for ref in raw_refs if str(ref).strip()]
+    beats = _parse_beats(meta.get("beats"), fallback_title=slug)
+    section_references = _parse_section_references(meta.get("section_references"))
+    raw_snapshot = meta.get("pre_tangent_snapshot")
+    pre_tangent_snapshot: AdventureRailSnapshot | None = None
+    if isinstance(raw_snapshot, dict):
+        snapshot_title = str(raw_snapshot.get("title") or title).strip() or title
+        pre_tangent_snapshot = AdventureRailSnapshot(
+            title=snapshot_title,
+            beats=_parse_beats(raw_snapshot.get("beats"), fallback_title=slug),
+            section_references=_parse_section_references(raw_snapshot.get("section_references")),
+        )
     visibility = normalize_visibility(meta.get("visibility"))
     created_at = str(meta.get("created_at") or "")
     updated_at = str(meta.get("updated_at") or created_at)
@@ -295,6 +353,7 @@ def parse_adventure_rail_markdown(raw: str, fallback_slug: str) -> AdventureRail
         rail_state=rail_state,
         beats=beats,
         section_references=section_references,
+        pre_tangent_snapshot=pre_tangent_snapshot,
         visibility=visibility,
         created_at=created_at,
         updated_at=updated_at,

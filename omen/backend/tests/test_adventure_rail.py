@@ -489,3 +489,99 @@ def test_session_synthesis_caps_sourcebook_chunks(tmp_path: Path) -> None:
     messages = str(fake_llm.calls[0].messages)
     assert "MARKER_00" in messages
     assert "MARKER_19" not in messages
+
+
+def test_tangent_cycle_snapshots_and_restores_rail_and_paused_beats(tmp_path: Path) -> None:
+    """Switching to tangent snapshots the pre-tangent rail; re-converging to on-rail restores it."""
+    client = _make_client(tmp_path)
+    _create_campaign(client)
+
+    original_beats = [
+        {"title": "Arrive at Oakhurst", "status": "completed", "section_reference": "ch1"},
+        {"title": "Enter the Ravine", "status": "paused", "section_reference": "ch2"},
+        {"title": "Confront Belak", "status": "pending", "section_reference": "ch4"},
+    ]
+    create = client.post(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "The Sunless Citadel",
+            "rail_state": "on-rail",
+            "beats": original_beats,
+            "section_references": ["ch1", "ch2", "ch4"],
+        },
+    )
+    assert create.status_code == 201, create.text
+    assert create.json()["pre_tangent_snapshot"] is None
+
+    # Transition on-rail -> tangent: original rail is snapshotted, active rail shows tangent
+    to_tangent = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Smuggler's Cove Tangent",
+            "rail_state": "tangent",
+            "beats": [{"title": "Track the smugglers", "status": "in_progress"}],
+            "section_references": ["tangent-1"],
+        },
+    )
+    assert to_tangent.status_code == 200, to_tangent.text
+    tangent_rail = to_tangent.json()
+    assert tangent_rail["rail_state"] == "tangent"
+    assert tangent_rail["title"] == "Smuggler's Cove Tangent"
+    assert tangent_rail["beats"] == [
+        {"title": "Track the smugglers", "status": "in_progress", "section_reference": None}
+    ]
+    assert tangent_rail["pre_tangent_snapshot"] == {
+        "title": "The Sunless Citadel",
+        "beats": original_beats,
+        "section_references": ["ch1", "ch2", "ch4"],
+    }
+
+    # Verify snapshot persists on disk across GET
+    fetched = client.get("/api/campaigns/ironlands/adventure-rail")
+    assert fetched.status_code == 200
+    assert fetched.json()["pre_tangent_snapshot"] == tangent_rail["pre_tangent_snapshot"]
+
+    # Intermediate updates during tangent / re-converging must NOT overwrite the snapshot
+    reconverging = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Returning from the Cove",
+            "rail_state": "re-converging",
+            "beats": [
+                {"title": "Track the smugglers", "status": "completed"},
+                {"title": "Find map back to Oakhurst", "status": "in_progress"},
+            ],
+            "section_references": ["tangent-2"],
+        },
+    )
+    assert reconverging.status_code == 200, reconverging.text
+    assert reconverging.json()["rail_state"] == "re-converging"
+    assert reconverging.json()["pre_tangent_snapshot"] == {
+        "title": "The Sunless Citadel",
+        "beats": original_beats,
+        "section_references": ["ch1", "ch2", "ch4"],
+    }
+
+    # Transition re-converging -> on-rail: restores original rail + paused beats, clears snapshot
+    restored = client.put(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={
+            "title": "Returning from the Cove",
+            "rail_state": "on-rail",
+            "beats": [],
+            "section_references": [],
+        },
+    )
+    assert restored.status_code == 200, restored.text
+    restored_rail = restored.json()
+    assert restored_rail["rail_state"] == "on-rail"
+    assert restored_rail["title"] == "The Sunless Citadel"
+    assert restored_rail["beats"] == original_beats
+    assert restored_rail["section_references"] == ["ch1", "ch2", "ch4"]
+    assert restored_rail["pre_tangent_snapshot"] is None
+
+    # Verify restored state persists on disk
+    final_get = client.get("/api/campaigns/ironlands/adventure-rail")
+    assert final_get.status_code == 200
+    assert final_get.json()["beats"] == original_beats
+    assert final_get.json()["pre_tangent_snapshot"] is None
