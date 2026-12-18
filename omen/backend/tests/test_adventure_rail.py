@@ -94,6 +94,16 @@ def test_create_adventure_rail_campaign_missing(tmp_path: Path) -> None:
     assert resp.status_code == 404
 
 
+def test_create_adventure_rail_validation_failure(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    _create_campaign(client)
+    resp = client.post(
+        "/api/campaigns/ironlands/adventure-rail",
+        json={"title": "Rail", "rail_state": "bogus", "beats": []},
+    )
+    assert resp.status_code == 422, resp.text
+
+
 def test_update_adventure_rail_preserves_created_at(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     _create_campaign(client)
