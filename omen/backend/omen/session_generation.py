@@ -10,7 +10,13 @@ from omen.adventure_rail import AdventureRailDetail, AdventureRailStore, Adventu
 from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, is_local_model
-from omen.models import GenerateNextSessionRequest, SessionDetail, SessionWrite
+from omen.models import (
+    GenerateNextSessionRequest,
+    PlotThreadWrite,
+    QuestWrite,
+    SessionDetail,
+    SessionWrite,
+)
 from omen.off_script import OffScriptDetection, detect_off_script
 from omen.synthesis_prompts import build_next_session_messages
 from omen.system_profiles import (
@@ -108,4 +114,90 @@ def generate_next_session(
         ),
     )
     created.off_script_detection = detection
+
+    is_tangent = request.tangent_mode == "confirm_tangent" or (
+        adventure_rail is not None
+        and adventure_rail.rail_state == "tangent"
+        and request.tangent_mode != "override_on_rail"
+    )
+    if is_tangent:
+        _sync_tangent_entities(entities, campaign_slug, previous, created)
+
     return created
+
+
+def _sync_tangent_entities(
+    entities: EntityStore,
+    campaign_slug: str,
+    previous: SessionDetail,
+    created: SessionDetail,
+) -> None:
+    """Create or update a tangent Plot Thread and Quest for continued off-script play."""
+    snippet = (previous.recap or previous.play_log or previous.title).strip()
+    note_line = f"- {previous.title} -> {created.title}: {snippet}"
+
+    existing_threads = [
+        t for t in entities.list_plot_threads(campaign_slug) if t.title.startswith("Tangent:")
+    ]
+    if existing_threads:
+        detail = entities.get_plot_thread(campaign_slug, existing_threads[0].slug)
+        updated_happened = (
+            f"{detail.what_happened}\n{note_line}".strip() if detail.what_happened else note_line
+        )
+        entities.update_plot_thread(
+            campaign_slug,
+            detail.slug,
+            PlotThreadWrite(
+                title=detail.title,
+                status="active",
+                visibility=detail.visibility,
+                what_happened=updated_happened,
+                active_tensions=detail.active_tensions,
+                what_might_happen=detail.what_might_happen,
+                dm_only_notes=detail.dm_only_notes,
+            ),
+        )
+    else:
+        entities.create_plot_thread(
+            campaign_slug,
+            PlotThreadWrite(
+                title="Tangent: Off-Script Storyline",
+                status="active",
+                visibility="dm-only",
+                what_happened=note_line,
+                active_tensions="Party diverged from the active Adventure Rail.",
+            ),
+        )
+
+    existing_quests = [
+        q for q in entities.list_quests(campaign_slug) if q.title.startswith("Tangent:")
+    ]
+    if existing_quests:
+        q_detail = entities.get_quest(campaign_slug, existing_quests[0].slug)
+        updated_obj = (
+            f"{q_detail.objective}\n{note_line}".strip() if q_detail.objective else note_line
+        )
+        entities.update_quest(
+            campaign_slug,
+            q_detail.slug,
+            QuestWrite(
+                title=q_detail.title,
+                status="active",
+                visibility=q_detail.visibility,
+                objective=updated_obj,
+                quest_giver=q_detail.quest_giver,
+                stakes_rewards=q_detail.stakes_rewards,
+                dm_only_notes=q_detail.dm_only_notes,
+            ),
+        )
+    else:
+        entities.create_quest(
+            campaign_slug,
+            QuestWrite(
+                title="Tangent: Off-Script Objective",
+                status="active",
+                visibility="dm-only",
+                objective=note_line,
+                quest_giver="Emergent (Off-Script)",
+            ),
+        )

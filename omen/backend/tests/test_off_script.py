@@ -163,3 +163,56 @@ def test_confirmed_tangent_prompt_requests_tie_back_hooks_for_paused_beats(tmp_p
     assert "Enter the Citadel" in prompt_text
     assert "Tangent Prep" in prompt_text
     assert "forward-looking" in prompt_text
+
+
+def test_tangent_sessions_create_and_update_tangent_plot_thread_and_quest(tmp_path: Path) -> None:
+    client, _fake_llm = _setup_campaign_with_rail(tmp_path)
+    s1 = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "session_number": 1,
+            "play_log": "The party abandoned the dungeon and joined a pirate crew.",
+            "recap": "They set sail for the Corsair Isles.",
+        },
+    ).json()
+
+    # First tangent session creates a tangent Plot Thread and Quest
+    r1 = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": s1["slug"], "tangent_mode": "confirm_tangent"},
+    )
+    assert r1.status_code == 201
+    threads = client.get("/api/campaigns/ironlands/plot-threads").json()
+    quests = client.get("/api/campaigns/ironlands/quests").json()
+    assert len(threads) == 1
+    assert threads[0]["title"].startswith("Tangent:")
+    assert len(quests) == 1
+    assert quests[0]["title"].startswith("Tangent:")
+
+    # Continued off-script play updates the existing tangent Plot Thread and Quest
+    s3 = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 3",
+            "session_number": 3,
+            "play_log": "They raided a merchant fleet in the Corsair Isles.",
+            "recap": "Captured the Governor's brigantine.",
+        },
+    ).json()
+    r2 = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": s3["slug"]},
+    )
+    assert r2.status_code == 201
+    threads_after = client.get("/api/campaigns/ironlands/plot-threads").json()
+    quests_after = client.get("/api/campaigns/ironlands/quests").json()
+    assert len(threads_after) == 1
+    assert len(quests_after) == 1
+    thread_detail = client.get(
+        f"/api/campaigns/ironlands/plot-threads/{threads_after[0]['slug']}"
+    ).json()
+    assert "Corsair Isles" in thread_detail["what_happened"]
+    assert "Governor's brigantine" in thread_detail["what_happened"]
+    quest_detail = client.get(f"/api/campaigns/ironlands/quests/{quests_after[0]['slug']}").json()
+    assert "Governor's brigantine" in quest_detail["objective"]
