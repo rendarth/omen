@@ -52,6 +52,7 @@ def build_session_synthesis_messages(
     effective_tone: str | None = None,
     sourcebook_chunks: list[dict[str, object]] | None = None,
     adventure_rail: AdventureRailDetail | None = None,
+    tangent_mode: str | None = None,
 ) -> list[LLMMessage]:
     """Assemble DM-facing synthesis prompt for Session prep or recap."""
     system_prompt = _format_system_prompt(
@@ -70,6 +71,15 @@ def build_session_synthesis_messages(
         f"DM-Only Notes:\n{session.dm_only_notes or '(none)'}",
     ]
     _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
+    if tangent_mode == "confirm_tangent":
+        user_parts.append(
+            "DM Decision: Tangent confirmed. Follow the party's off-script direction while "
+            "keeping the saved Adventure Rail intact."
+        )
+    elif tangent_mode == "override_on_rail":
+        user_parts.append(
+            "DM Decision: Stay on-rail. Ground the next session in the active Adventure Rail beats."
+        )
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},
@@ -144,6 +154,7 @@ def build_next_session_messages(
     effective_tone: str | None = None,
     sourcebook_chunks: list[dict[str, object]] | None = None,
     adventure_rail: AdventureRailDetail | None = None,
+    tangent_mode: str | None = None,
 ) -> list[LLMMessage]:
     """Build a DM-facing prompt to draft the next Session's Prep section.
 
@@ -171,6 +182,15 @@ def build_next_session_messages(
         f"Active Plot Threads:\n{thread_lines}",
     ]
     _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
+    if tangent_mode == "confirm_tangent":
+        user_parts.append(
+            "DM Decision: Tangent confirmed. Follow the party's off-script direction while "
+            "keeping the saved Adventure Rail intact."
+        )
+    elif tangent_mode == "override_on_rail":
+        user_parts.append(
+            "DM Decision: Stay on-rail. Ground the next session in the active Adventure Rail beats."
+        )
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},

@@ -144,6 +144,7 @@ export interface GenerateNextSessionInput {
   instructions: string;
   agent_id?: string | null;
   tone_override?: ToneConfig | null;
+  tangent_mode?: "auto" | "confirm_tangent" | "override_on_rail";
 }
 
 export interface RulebookSummary {

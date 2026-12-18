@@ -99,6 +99,17 @@ export interface QuestThreadBuilderResponse {
   agent_id: string;
 }
 
+export async function checkSessionOffScript(
+  campaignSlug: string,
+  sessionSlug: string
+): Promise<OffScriptDetection> {
+  const res = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/${encodeURIComponent(sessionSlug)}/off-script-check`,
+    { method: "POST" }
+  );
+  return handleResponse<OffScriptDetection>(res);
+}
+
 export async function generateNextSession(
   campaignSlug: string,
   input: GenerateNextSessionInput
@@ -113,6 +124,9 @@ export async function generateNextSession(
   }
   if (input.tone_override !== undefined) {
     body.tone_override = input.tone_override;
+  }
+  if (input.tangent_mode !== undefined) {
+    body.tangent_mode = input.tangent_mode;
   }
   const res = await fetch(
     `/api/campaigns/${encodeURIComponent(campaignSlug)}/sessions/generate-next-session`,

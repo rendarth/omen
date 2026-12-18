@@ -6,12 +6,12 @@ building the synthesis prompt, calling the LLM provider, and persisting the
 new draft Session.
 """
 
-from omen.adventure_rail import AdventureRailDetail
+from omen.adventure_rail import AdventureRailDetail, AdventureRailStore, AdventureRailWrite
 from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, is_local_model
 from omen.models import GenerateNextSessionRequest, SessionDetail, SessionWrite
-from omen.off_script import detect_off_script
+from omen.off_script import OffScriptDetection, detect_off_script
 from omen.synthesis_prompts import build_next_session_messages
 from omen.system_profiles import (
     SystemProfileRegistry,
@@ -29,6 +29,7 @@ def generate_next_session(
     llm: LLMProvider,
     sourcebook_chunks: list[dict[str, object]],
     adventure_rail: AdventureRailDetail | None,
+    adventure_rail_store: AdventureRailStore | None = None,
     campaign_slug: str,
     request: GenerateNextSessionRequest,
 ) -> SessionDetail:
@@ -48,6 +49,29 @@ def generate_next_session(
         session_tone=request.tone_override,
     )
 
+    detection = detect_off_script(previous, adventure_rail)
+    if request.tangent_mode == "confirm_tangent":
+        if (
+            adventure_rail is not None
+            and adventure_rail_store is not None
+            and adventure_rail.rail_state == "on-rail"
+        ):
+            adventure_rail = adventure_rail_store.update(
+                campaign_slug,
+                AdventureRailWrite(
+                    title=adventure_rail.title,
+                    rail_state="tangent",
+                    beats=adventure_rail.beats,
+                    section_references=adventure_rail.section_references,
+                ),
+            )
+    elif request.tangent_mode == "override_on_rail" and detection is not None:
+        detection = OffScriptDetection(
+            off_script=False,
+            reason="DM overrode off-script detection to stay on-rail.",
+            diverged_beats=[],
+        )
+
     threads = entities.list_plot_threads(campaign_slug)
     messages = build_next_session_messages(
         campaign=campaign,
@@ -59,6 +83,7 @@ def generate_next_session(
         effective_tone=effective_tone,
         sourcebook_chunks=sourcebook_chunks,
         adventure_rail=adventure_rail,
+        tangent_mode=request.tangent_mode,
     )
 
     effective = llm_config.resolve(campaign.system_profile)
@@ -82,5 +107,5 @@ def generate_next_session(
             prep=content,
         ),
     )
-    created.off_script_detection = detect_off_script(previous, adventure_rail)
+    created.off_script_detection = detection
     return created

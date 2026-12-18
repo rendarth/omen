@@ -99,3 +99,42 @@ def test_next_session_generation_detects_on_rail_vs_off_script(tmp_path: Path) -
     )
     assert gen_off.status_code == 201
     assert gen_off.json()["off_script_detection"]["off_script"] is True
+
+
+def test_off_script_check_confirm_tangent_and_override_on_rail(tmp_path: Path) -> None:
+    client, _fake_llm = _setup_campaign_with_rail(tmp_path)
+    session = client.post(
+        "/api/campaigns/ironlands/sessions",
+        json={
+            "title": "Session 1",
+            "session_number": 1,
+            "play_log": "The party abandoned the quest and sailed to a pirate island.",
+            "recap": "They opened a smuggling tavern.",
+        },
+    ).json()
+
+    # Pre-check endpoint flags off-script without mutating rail state
+    check = client.post(f"/api/campaigns/ironlands/sessions/{session['slug']}/off-script-check")
+    assert check.status_code == 200
+    assert check.json()["off_script"] is True
+    assert client.get("/api/campaigns/ironlands/adventure-rail").json()["rail_state"] == "on-rail"
+
+    # Override to stay on-rail keeps rail state on-rail and clears off_script flag
+    overridden = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": session["slug"], "tangent_mode": "override_on_rail"},
+    )
+    assert overridden.status_code == 201
+    assert overridden.json()["off_script_detection"]["off_script"] is False
+    assert client.get("/api/campaigns/ironlands/adventure-rail").json()["rail_state"] == "on-rail"
+
+    # Confirm tangent switches rail state to tangent and preserves pre-tangent snapshot
+    confirmed = client.post(
+        "/api/campaigns/ironlands/sessions/generate-next-session",
+        json={"previous_session_slug": session["slug"], "tangent_mode": "confirm_tangent"},
+    )
+    assert confirmed.status_code == 201
+    rail_after = client.get("/api/campaigns/ironlands/adventure-rail").json()
+    assert rail_after["rail_state"] == "tangent"
+    assert rail_after["pre_tangent_snapshot"] is not None
+    assert rail_after["pre_tangent_snapshot"]["title"] == "Sunless Citadel Rail"

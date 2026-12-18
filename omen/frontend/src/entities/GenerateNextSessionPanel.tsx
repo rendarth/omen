@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
+  checkSessionOffScript,
   generateNextSession,
   getCampaign,
   getCredentials,
   getEffectiveLlmConfig,
   listOllamaModels,
+  type OffScriptDetection,
   type SessionDetail,
 } from "../api";
 import { useTerms } from "../terminology";
@@ -38,6 +40,8 @@ export function GenerateNextSessionPanel({
   const [instructions, setInstructions] = useState("");
   const [defaultModel, setDefaultModel] = useState<string | null>(null);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [pendingOffScript, setPendingOffScript] =
+    useState<OffScriptDetection | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,34 +83,58 @@ export function GenerateNextSessionPanel({
     return defaultModel ? [defaultModel] : [];
   }, [availableModels, defaultModel]);
 
+  const runGenerate = useCallback(
+    async (tangentMode?: "confirm_tangent" | "override_on_rail") => {
+      setLoading(true);
+      setError(null);
+      setPendingOffScript(null);
+      try {
+        const created = await generateNextSession(campaignSlug, {
+          previous_session_slug: previousSessionSlug,
+          model: model || defaultModel || undefined,
+          instructions,
+          ...(tangentMode ? { tangent_mode: tangentMode } : {}),
+        });
+        onGenerated(created);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : `Failed to generate next ${terms.session}.`
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [
+      campaignSlug,
+      previousSessionSlug,
+      model,
+      defaultModel,
+      instructions,
+      terms.session,
+      onGenerated,
+    ]
+  );
+
   const handleGenerate = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const created = await generateNextSession(campaignSlug, {
-        previous_session_slug: previousSessionSlug,
-        model: model || defaultModel || undefined,
-        instructions,
-      });
-      onGenerated(created);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : `Failed to generate next ${terms.session}.`
-      );
-    } finally {
-      setLoading(false);
+      const detection = await checkSessionOffScript(
+        campaignSlug,
+        previousSessionSlug
+      ).catch(() => null);
+      if (detection?.off_script) {
+        setPendingOffScript(detection);
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // Fall through to generation if check fails
     }
-  }, [
-    campaignSlug,
-    previousSessionSlug,
-    model,
-    defaultModel,
-    instructions,
-    terms.session,
-    onGenerated,
-  ]);
+    await runGenerate();
+  }, [campaignSlug, previousSessionSlug, runGenerate]);
 
   return (
     <div
@@ -153,6 +181,68 @@ export function GenerateNextSessionPanel({
             }}
           />
         </div>
+
+        {pendingOffScript && (
+          <div
+            data-testid="off-script-confirm-dialog"
+            role="alertdialog"
+            aria-label="Confirm off-script divergence"
+            className="border p-3 text-xs space-y-2"
+            style={{
+              borderColor: "var(--accent-primary)",
+              backgroundColor: "var(--bg-surface)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            <p className="font-semibold">Off-script divergence detected</p>
+            {pendingOffScript.reason && (
+              <p style={{ color: "var(--text-secondary)" }}>
+                {pendingOffScript.reason}
+              </p>
+            )}
+            {pendingOffScript.diverged_beats.length > 0 && (
+              <p style={{ color: "var(--text-muted)" }}>
+                Unvisited beats: {pendingOffScript.diverged_beats.join(", ")}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingOffScript(null)}
+                className="border px-2.5 py-1 text-xs"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void runGenerate("override_on_rail")}
+                disabled={loading}
+                className="border px-2.5 py-1 text-xs font-medium"
+                style={{
+                  borderColor: "var(--border-strong)",
+                  color: "var(--text-primary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                Override (Stay On-Rail)
+              </button>
+              <button
+                type="button"
+                onClick={() => void runGenerate("confirm_tangent")}
+                disabled={loading}
+                className="px-3 py-1 text-xs font-medium"
+                style={PRIMARY_BTN_STYLE}
+              >
+                Confirm Tangent
+              </button>
+            </div>
+          </div>
+        )}
 
         {error && (
           <p className="text-xs" style={{ color: "var(--danger)" }}>

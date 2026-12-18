@@ -453,6 +453,7 @@ class GenerateNextSessionRequest(BaseModel):
     instructions: str = Field(default="", max_length=2000)
     agent_id: str | None = None
     tone_override: ToneConfig | None = None
+    tangent_mode: Literal["auto", "confirm_tangent", "override_on_rail"] | None = None
 
 
 class SessionZeroHooksRequest(BaseModel):

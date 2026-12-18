@@ -18,6 +18,7 @@ vi.mock("../api", async () => {
     getEffectiveLlmConfig: vi.fn(),
     getCredentials: vi.fn(),
     listOllamaModels: vi.fn(),
+    checkSessionOffScript: vi.fn(),
     generateNextSession: vi.fn(),
   };
 });
@@ -82,6 +83,11 @@ describe("Generate Next Session in Sessions list header", () => {
     vi.mocked(api.listOllamaModels).mockResolvedValue([
       { name: "qwen2.5:14b", size: 1000, digest: null },
     ]);
+    vi.mocked(api.checkSessionOffScript).mockResolvedValue({
+      off_script: false,
+      reason: "",
+      diverged_beats: [],
+    });
     vi.mocked(api.generateNextSession).mockResolvedValue(SESSION_2);
   });
 
@@ -192,5 +198,34 @@ describe("Generate Next Session in Sessions list header", () => {
     expect(
       screen.getByRole("button", { name: /generate next session/i })
     ).toBeDisabled();
+  });
+
+  it("shows off-script confirmation dialog and supports confirming tangent or overriding to stay on-rail", async () => {
+    vi.mocked(api.checkSessionOffScript).mockResolvedValue({
+      off_script: true,
+      reason: "Party sailed away from the Citadel.",
+      diverged_beats: ["Enter the Citadel"],
+    });
+    const user = userEvent.setup();
+    render(
+      <CampaignEntitiesPanel campaignSlug="ironlands" controlledTab="sessions" />
+    );
+    await screen.findByRole("heading", { name: "Winter Watch" });
+
+    await user.click(screen.getByRole("button", { name: /generate next session/i }));
+    await user.click(screen.getByRole("button", { name: /^generate$/i }));
+
+    const dialog = await screen.findByTestId("off-script-confirm-dialog");
+    expect(dialog).toHaveTextContent(/off-script divergence detected/i);
+    expect(api.generateNextSession).not.toHaveBeenCalled();
+
+    // Override to stay on-rail
+    await user.click(screen.getByRole("button", { name: /override \(stay on-rail\)/i }));
+    await waitFor(() =>
+      expect(api.generateNextSession).toHaveBeenCalledWith(
+        "ironlands",
+        expect.objectContaining({ tangent_mode: "override_on_rail" })
+      )
+    );
   });
 });
