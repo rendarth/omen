@@ -4,7 +4,7 @@ Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI
 
 ### Worktrees
 
-Always `git fetch origin main` and branch new work from `origin/main` (never from a stale local `main` or a prior feature branch, since GitHub squash-merges cause false conflicts). Parallel and Sandcastle runs implement each issue in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. Interactive runs may commit directly to `main`. Always remove a worktree and delete its local branch immediately after it is merged and no longer needed. See `omen/docs/agents/worktrees.md`.
+Always `git fetch origin main` and branch new work from `origin/main` (never from a stale local `main` or a prior feature branch, since GitHub squash-merges cause false conflicts). Parallel and Sandcastle runs implement each issue in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. Interactive runs may commit directly to `main`. Always remove a worktree and delete its local branch immediately after it is merged and no longer needed. Bootstrap a worktree with `omen/scripts/new-worktree.sh <branch> <slug>` (symlinks `.venv` and `node_modules`). See `omen/docs/agents/worktrees.md`.
 
 ### Triage labels
 
@@ -16,7 +16,7 @@ Single-context layout (`omen/GLOSSARY.md` and `omen/docs/adr/`). See `omen/docs/
 
 ### UI design system
 
-All frontend work must follow `omen/docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language).
+All frontend work must follow `omen/docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language). Declared CSS tokens live in `omen/frontend/src/index.css`.
 
 ### Checks and standards
 
