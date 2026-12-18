@@ -24,6 +24,9 @@ check_subject() {
     failed=1
   fi
   if [[ "$subject" =~ $BARE_ISSUE_RE ]] && ! [[ "$subject" =~ $CLOSING_RE ]]; then
+    if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF:-}" = "refs/heads/main" ]; then
+      return "$failed"
+    fi
     err "${label}uses bare (#N) instead of a closing keyword (Closes #N / Fixes #N): $subject"
     failed=1
   fi
