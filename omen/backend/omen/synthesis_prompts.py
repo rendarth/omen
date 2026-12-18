@@ -137,7 +137,10 @@ def _append_tangent_guidance(
             "DM Decision: Tangent confirmed. Follow the party's off-script direction while "
             "keeping the saved Adventure Rail intact. Include a dedicated '## Tie-Back Hooks' "
             "section with 1-3 optional, non-railroading Tie-Back Hooks that gently connect back "
-            "to the saved Adventure Rail without forcing the players." + paused_beats
+            "to the saved Adventure Rail without forcing the players, AND a dedicated "
+            "'## Tangent Prep' section with concrete forward-looking scenes, NPCs, locations, "
+            "and complications so the DM is ready if players ignore the hooks and continue "
+            "off-script." + paused_beats
         )
     elif tangent_mode == "override_on_rail":
         user_parts.append(

@@ -161,3 +161,5 @@ def test_confirmed_tangent_prompt_requests_tie_back_hooks_for_paused_beats(tmp_p
     assert "Tie-Back Hooks" in prompt_text
     assert "1-3 optional" in prompt_text
     assert "Enter the Citadel" in prompt_text
+    assert "Tangent Prep" in prompt_text
+    assert "forward-looking" in prompt_text
