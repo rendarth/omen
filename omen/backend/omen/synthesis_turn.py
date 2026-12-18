@@ -6,8 +6,11 @@ synthesis prompt, resolves the effective synthesis model, and returns a
 ``SynthesisResponse``.
 """
 
+from __future__ import annotations
+
 import json
 import re
+from typing import TYPE_CHECKING
 
 from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
@@ -28,6 +31,9 @@ from omen.system_profiles import (
     resolve_effective_tone,
     resolve_synthesis_agent,
 )
+
+if TYPE_CHECKING:
+    from omen.adventure_rail import AdventureRailDetail
 
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.DOTALL | re.IGNORECASE)
 
@@ -118,6 +124,8 @@ def run_session_synthesis(
     profiles: SystemProfileRegistry,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
+    sourcebook_chunks: list[dict[str, object]],
+    adventure_rail: AdventureRailDetail | None,
     campaign_slug: str,
     session_slug: str,
     request: SynthesisRequest,
@@ -144,6 +152,8 @@ def run_session_synthesis(
         instructions=request.instructions,
         agent=agent,
         effective_tone=effective_tone,
+        sourcebook_chunks=sourcebook_chunks,
+        adventure_rail=adventure_rail,
     )
     return _complete_synthesis(
         llm_config=llm_config,

@@ -72,6 +72,7 @@ class CampaignCreate(BaseModel):
     system_profile: str | None = Field(default=None, max_length=80)
     default_tone: ToneConfig = Field(default_factory=ToneConfig)
     synthesis_agents: dict[SynthesisRole, str] | None = None
+    rulebook_ids: list[str] = Field(default_factory=list)
 
 
 class CampaignUpdate(BaseModel):
@@ -79,6 +80,7 @@ class CampaignUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     default_tone: ToneConfig | None = None
     synthesis_agents: dict[SynthesisRole, str] | None = None
+    rulebook_ids: list[str] | None = None
 
 
 class CampaignSummary(BaseModel):
@@ -88,6 +90,7 @@ class CampaignSummary(BaseModel):
     system_profile: str
     default_tone: ToneConfig = Field(default_factory=ToneConfig)
     synthesis_agents: dict[SynthesisRole, str] = Field(default_factory=dict)
+    rulebook_ids: list[str] = Field(default_factory=list)
     created_at: str
 
 

@@ -6,6 +6,7 @@ building the synthesis prompt, calling the LLM provider, and persisting the
 new draft Session.
 """
 
+from omen.adventure_rail import AdventureRailDetail
 from omen.campaigns import CampaignStore
 from omen.entities import EntityStore
 from omen.llm import LLMConfigStore, LLMProvider, is_local_model
@@ -25,6 +26,8 @@ def generate_next_session(
     profiles: SystemProfileRegistry,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
+    sourcebook_chunks: list[dict[str, object]],
+    adventure_rail: AdventureRailDetail | None,
     campaign_slug: str,
     request: GenerateNextSessionRequest,
 ) -> SessionDetail:
@@ -53,6 +56,8 @@ def generate_next_session(
         instructions=request.instructions,
         agent=agent,
         effective_tone=effective_tone,
+        sourcebook_chunks=sourcebook_chunks,
+        adventure_rail=adventure_rail,
     )
 
     effective = llm_config.resolve(campaign.system_profile)

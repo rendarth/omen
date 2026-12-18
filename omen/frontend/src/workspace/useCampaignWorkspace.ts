@@ -33,6 +33,7 @@ export type WorkspaceSection =
   | "adhoc"
   | "bestiary"
   | "encounters"
+  | "rail"
   | "profile"
   | "settings"
   | "ollama";

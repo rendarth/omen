@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from omen.adhoc import register_adhoc_routes
+from omen.adventure_rail import AdventureRailStore, gather_synthesis_context
 from omen.bestiary import build_bestiary_router
 from omen.campaign_routes import build_campaign_router
 from omen.campaigns import CampaignNotFoundError, CampaignStore
@@ -194,6 +195,7 @@ def create_app(
     )
     store = CampaignStore(resolved_workspace)
     entities = EntityStore(store)
+    adventure_rail = AdventureRailStore(store)
     profiles = profile_registry if profile_registry is not None else SystemProfileRegistry()
     llm_config = LLMConfigStore(resolved_workspace)
     tts_config = TTSConfigStore(resolved_workspace)
@@ -334,7 +336,17 @@ def create_app(
         _require_profile(profile_id)
         return rulebooks.search(profile_id, q, limit=limit)
 
-    app.include_router(build_campaign_router(store=store, entities=entities, profiles=profiles))
+    app.include_router(
+        build_campaign_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            rulebooks=rulebooks,
+            adventure_rail=adventure_rail,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
 
     @app.exception_handler(CampaignNotFoundError)
     @app.exception_handler(EntityNotFoundError)
@@ -463,10 +475,15 @@ def create_app(
         session_slug: str,
         payload: SynthesisRequest,
     ) -> SynthesisResponse:
+        sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
+            campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+        )
         return run_session_synthesis(
             store=store,
             entities=entities,
             profiles=profiles,
+            sourcebook_chunks=sourcebook_chunks,
+            adventure_rail=adventure_rail_ctx,
             llm_config=llm_config,
             llm=resolved_llm,
             campaign_slug=slug,
@@ -523,10 +540,15 @@ def create_app(
     ) -> SessionDetail:
         """Generate a draft next Session from the previous Session and active Plot Threads."""
         try:
+            sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
+                campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+            )
             return run_generate_next_session(
                 store=store,
                 entities=entities,
                 profiles=profiles,
+                sourcebook_chunks=sourcebook_chunks,
+                adventure_rail=adventure_rail_ctx,
                 llm_config=llm_config,
                 llm=resolved_llm,
                 campaign_slug=slug,
@@ -563,7 +585,6 @@ def create_app(
             dice_rng=dice_rng,
         )
     )
-
     register_session_zero_routes(
         app,
         store=store,

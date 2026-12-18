@@ -1,4 +1,12 @@
-"""DM-facing synthesis prompts. Not gated: the DM may see everything, including DM-only notes."""
+"""DM-facing synthesis prompts. Not gated: the DM may see everything, including DM-only notes.
+
+Sourcebook chunks and the Adventure Rail are ``dm-only`` context: they belong to the DM's
+notebook and must never reach an NPC-facing prompt (US 20 / ADR-0002).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from omen.llm import LLMMessage
 from omen.models import (
@@ -9,6 +17,9 @@ from omen.models import (
     SynthesisAgent,
     SystemProfile,
 )
+
+if TYPE_CHECKING:
+    from omen.adventure_rail import AdventureRailDetail
 
 
 def _format_system_prompt(
@@ -39,6 +50,8 @@ def build_session_synthesis_messages(
     instructions: str = "",
     agent: SynthesisAgent | None = None,
     effective_tone: str | None = None,
+    sourcebook_chunks: list[dict[str, object]] | None = None,
+    adventure_rail: AdventureRailDetail | None = None,
 ) -> list[LLMMessage]:
     """Assemble DM-facing synthesis prompt for Session prep or recap."""
     system_prompt = _format_system_prompt(
@@ -56,12 +69,64 @@ def build_session_synthesis_messages(
         f"Current Recap:\n{session.recap or '(none)'}",
         f"DM-Only Notes:\n{session.dm_only_notes or '(none)'}",
     ]
-    if instructions.strip():
-        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
+    _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},
     ]
+
+
+def format_chunks_context(chunks: list[dict[str, object]]) -> str:
+    """Render Sourcebook chunks as the shared ``dm-only`` prompt context block.
+
+    The one formatter for every DM-facing prompt that embeds chunks (Session
+    synthesis, Next-Session Generation, and Adventure Rail extraction), so the
+    chunk wire shape (``filename``/``page``/``chunk_index``/``content``) is
+    serialized identically everywhere.
+    """
+    if not chunks:
+        return "(no attached sourcebook chunks)"
+    blocks: list[str] = []
+    for chunk in chunks:
+        location = (
+            f"{chunk.get('filename', 'source')}"
+            + (f" p. {chunk.get('page')}" if chunk.get("page") is not None else "")
+            + f" (chunk {chunk.get('chunk_index')})"
+        )
+        blocks.append(f"### Source: {location}\n{chunk.get('content', '')}")
+    return "Attached Sourcebook Context:\n" + "\n\n".join(blocks)
+
+
+def _format_rail_context(rail: AdventureRailDetail) -> str:
+    beats = (
+        "\n".join(
+            f"- {beat.title} [{beat.status}]"
+            + (f" — {beat.section_reference}" if beat.section_reference else "")
+            for beat in rail.beats
+        )
+        or "(no beats)"
+    )
+    refs = ", ".join(rail.section_references) or "(none)"
+    return (
+        f"Adventure Rail: {rail.title} (state: {rail.rail_state})\n"
+        f"Section references: {refs}\n"
+        f"Beats:\n{beats}"
+    )
+
+
+def _append_synthesis_context(
+    user_parts: list[str],
+    sourcebook_chunks: list[dict[str, object]] | None,
+    adventure_rail: AdventureRailDetail | None,
+    instructions: str,
+) -> None:
+    """Append sourcebook, Adventure Rail, and steering-instruction context to the prompt parts."""
+    if sourcebook_chunks:
+        user_parts.append(format_chunks_context(sourcebook_chunks))
+    if adventure_rail is not None:
+        user_parts.append(_format_rail_context(adventure_rail))
+    if instructions.strip():
+        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
 
 
 def build_next_session_messages(
@@ -73,6 +138,8 @@ def build_next_session_messages(
     instructions: str = "",
     agent: SynthesisAgent | None = None,
     effective_tone: str | None = None,
+    sourcebook_chunks: list[dict[str, object]] | None = None,
+    adventure_rail: AdventureRailDetail | None = None,
 ) -> list[LLMMessage]:
     """Build a DM-facing prompt to draft the next Session's Prep section.
 
@@ -99,8 +166,7 @@ def build_next_session_messages(
         f"Previous Session Play Log:\n{previous.play_log or '(none)'}",
         f"Active Plot Threads:\n{thread_lines}",
     ]
-    if instructions.strip():
-        user_parts.append(f"Additional DM Instructions:\n{instructions.strip()}")
+    _append_synthesis_context(user_parts, sourcebook_chunks, adventure_rail, instructions)
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n\n".join(user_parts)},

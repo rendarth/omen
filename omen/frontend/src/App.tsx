@@ -1,4 +1,5 @@
 import { AdHocPanel } from "./adhoc/AdHocPanel";
+import { AdventureRailPanel } from "./AdventureRailPanel";
 import { BestiaryPanel } from "./bestiary/BestiaryPanel";
 import { EncounterPanel } from "./encounters/EncounterPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
@@ -59,6 +60,9 @@ export function App() {
     }
     if (section === "encounters") {
       return <EncounterPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+    }
+    if (section === "rail") {
+      return <AdventureRailPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (
       section === "sessions" ||

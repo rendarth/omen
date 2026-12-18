@@ -21,6 +21,12 @@ _VALID_SYNTHESIS_ROLES: frozenset[str] = frozenset(
 )
 
 
+def _parse_rulebook_ids(raw: object) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    return [str(item).strip() for item in raw if str(item).strip()]
+
+
 def parse_tone_config(raw: object) -> ToneConfig | None:
     """Parse a ToneConfig from YAML frontmatter, returning None if absent/invalid."""
     if not isinstance(raw, dict):
@@ -74,6 +80,7 @@ def _render_campaign_markdown(
     system_profile: str,
     default_tone: ToneConfig,
     synthesis_agents: dict[SynthesisRole, str],
+    rulebook_ids: list[str],
     created_at: str,
 ) -> str:
     meta: dict[str, object] = {
@@ -82,6 +89,7 @@ def _render_campaign_markdown(
         "system_profile": system_profile,
         "default_tone": dump_tone_config(default_tone),
         "synthesis_agents": dict(synthesis_agents),
+        "rulebook_ids": rulebook_ids,
         "created_at": created_at,
     }
     frontmatter = yaml.safe_dump(meta, sort_keys=False).strip()
@@ -112,6 +120,7 @@ def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
     system_profile = str(meta.get("system_profile") or DEFAULT_SYSTEM_PROFILE)
     default_tone = parse_tone_config(meta.get("default_tone")) or ToneConfig()
     synthesis_agents = _parse_synthesis_agents(meta.get("synthesis_agents"))
+    rulebook_ids = _parse_rulebook_ids(meta.get("rulebook_ids"))
     created_at = str(meta.get("created_at") or "")
 
     # Extract description from body lines after the H1 heading
@@ -126,6 +135,7 @@ def _parse_campaign_markdown(raw: str, fallback_slug: str) -> CampaignDetail:
         system_profile=system_profile,
         default_tone=default_tone,
         synthesis_agents=synthesis_agents,
+        rulebook_ids=rulebook_ids,
         created_at=created_at,
         markdown=raw,
     )
@@ -141,6 +151,7 @@ class CampaignStore:
         *,
         system_profile: str | None = None,
         synthesis_agents: dict[SynthesisRole, str] | None = None,
+        rulebook_ids: list[str] | None = None,
     ) -> CampaignDetail:
         cleaned_name = payload.name.strip()
         if not cleaned_name:
@@ -153,6 +164,7 @@ class CampaignStore:
 
         resolved_profile = system_profile or payload.system_profile or DEFAULT_SYSTEM_PROFILE
         resolved_agents = dict(synthesis_agents or payload.synthesis_agents or {})
+        resolved_rulebook_ids = list(rulebook_ids or payload.rulebook_ids or [])
         created_at = datetime.now(UTC).isoformat()
         campaign_dir.mkdir(parents=True, exist_ok=False)
         for subdir in CAMPAIGN_SUBDIRS:
@@ -165,6 +177,7 @@ class CampaignStore:
             system_profile=resolved_profile,
             default_tone=payload.default_tone,
             synthesis_agents=resolved_agents,
+            rulebook_ids=resolved_rulebook_ids,
             created_at=created_at,
         )
         (campaign_dir / "campaign.md").write_text(content, encoding="utf-8")
@@ -189,6 +202,7 @@ class CampaignStore:
                         system_profile=detail.system_profile,
                         default_tone=detail.default_tone,
                         synthesis_agents=detail.synthesis_agents,
+                        rulebook_ids=detail.rulebook_ids,
                         created_at=detail.created_at,
                     )
                 )
@@ -246,6 +260,11 @@ class CampaignStore:
             merged_agents = _parse_synthesis_agents(meta.get("synthesis_agents"))
             merged_agents.update(payload.synthesis_agents)
             meta["synthesis_agents"] = dict(merged_agents)
+
+        if payload.rulebook_ids is not None:
+            meta["rulebook_ids"] = list(
+                dict.fromkeys(str(rid).strip() for rid in payload.rulebook_ids if str(rid).strip())
+            )
 
         frontmatter = yaml.safe_dump(meta, sort_keys=False).strip()
         updated_raw = f"---\n{frontmatter}\n---\n\n{body}"
