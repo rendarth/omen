@@ -2,9 +2,9 @@
 
 Issues and specs are tracked in GitHub Issues (`rendarth/omen`) via the `gh` CLI. See `omen/docs/agents/issue-tracker.md`.
 
-### Worktrees
+### Branching & Worktrees
 
-Always `git fetch origin main` and branch new work from `origin/main` (never from a stale local `main` or a prior feature branch, since GitHub squash-merges cause false conflicts). Parallel and Sandcastle runs implement each issue in its own git worktree at `.worktrees/issue-<number>-<slug>` on branch `<type>/issue-<number>-<slug>` (`fix`, `feat`, `refactor`, `docs`, `chore`) using Conventional Commits. Interactive runs may commit directly to `main`. Always remove a worktree and delete its local branch immediately after it is merged and no longer needed. See `omen/docs/agents/worktrees.md`.
+Work **sequentially on one branch at a time** (or directly on `main` for interactive sessions) unless the user explicitly asks for parallel worktrees. Always `git fetch origin main` and branch new work from `origin/main` (never from a stale local `main` or a prior feature branch), and rebase onto `origin/main` before pushing a PR (enforced by `.githooks/pre-push`). Only create git worktrees (`.worktrees/issue-<number>-<slug>`) when parallel work is explicitly requested, and remove them immediately after merge. See `omen/docs/agents/worktrees.md`.
 
 ### Triage labels
 
