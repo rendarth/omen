@@ -27,7 +27,7 @@ def build_encounter_router(
     store: CampaignStore,
     entities: EntityStore,
     profiles: SystemProfileRegistry,
-    rulebooks: SourcebookStore,
+    sourcebooks: SourcebookStore,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
     dice_rng: DiceRng | None = None,
@@ -49,7 +49,7 @@ def build_encounter_router(
                 slug,
                 payload,
                 rng=dice_rng,
-                rulebooks=rulebooks,
+                sourcebooks=sourcebooks,
                 llm_config=llm_config,
                 llm=llm,
             )

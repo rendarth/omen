@@ -261,7 +261,6 @@ beforeEach(() => {
       "<!-- /dm-only -->",
     ].join("\n"),
   });
-  vi.mocked(api.listRulebooks).mockResolvedValue([]);
   vi.mocked(api.listTTSProviders).mockResolvedValue([]);
 });
 

@@ -48,22 +48,26 @@ def test_upload_and_search_markdown_rulebook(tmp_path: Path) -> None:
     )
 
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("srd-rules.md", md_content, "text/markdown")},
     )
     assert upload.status_code == 201
-    rulebook = upload.json()
-    assert rulebook["filename"] == "srd-rules.md"
-    assert rulebook["chunk_count"] >= 1
+    sourcebook = upload.json()
+    assert sourcebook["filename"] == "srd-rules.md"
+    assert sourcebook["chunk_count"] >= 1
+    assert (
+        client.post(f"/api/system-profiles/generic/sourcebooks/{sourcebook['id']}").status_code
+        == 200
+    )
 
-    listed = client.get("/api/system-profiles/generic/rulebooks")
+    listed = client.get("/api/system-profiles/generic/sourcebooks")
     assert listed.status_code == 200
     assert len(listed.json()) == 1
-    assert listed.json()[0]["id"] == rulebook["id"]
+    assert listed.json()[0]["id"] == sourcebook["id"]
 
     # Hybrid search: "wrestle" matches semantically via FakeEmbeddingProvider even without exact keyword
     search = client.get(
-        "/api/system-profiles/generic/rulebooks/search",
+        "/api/system-profiles/generic/sourcebooks/search",
         params={"q": "wrestle"},
     )
     assert search.status_code == 200
@@ -93,15 +97,19 @@ def test_upload_and_search_pdf_with_page_attribution_and_reading_order(tmp_path:
     pdf_bytes = _build_test_pdf()
 
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("core-rules.pdf", pdf_bytes, "application/pdf")},
     )
     assert upload.status_code == 201
     assert upload.json()["chunk_count"] >= 2
+    assert (
+        client.post(f"/api/system-profiles/generic/sourcebooks/{upload.json()['id']}").status_code
+        == 200
+    )
 
     # Verify page 1 reading order (top block appears before bottom block)
     page1_search = client.get(
-        "/api/system-profiles/generic/rulebooks/search",
+        "/api/system-profiles/generic/sourcebooks/search",
         params={"q": "initiative"},
     )
     assert page1_search.status_code == 200
@@ -114,7 +122,7 @@ def test_upload_and_search_pdf_with_page_attribution_and_reading_order(tmp_path:
 
     # Verify page 2 attribution
     page2_search = client.get(
-        "/api/system-profiles/generic/rulebooks/search",
+        "/api/system-profiles/generic/sourcebooks/search",
         params={"q": "venom"},
     )
     assert page2_search.status_code == 200
@@ -129,14 +137,18 @@ def test_upload_text_rulebook_and_profile_isolation(tmp_path: Path) -> None:
     txt_bytes = b"A short rest allows a character to spend Hit Dice and heal wounds."
 
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("house-rules.txt", txt_bytes, "text/plain")},
     )
     assert upload.status_code == 201
+    assert (
+        client.post(f"/api/system-profiles/generic/sourcebooks/{upload.json()['id']}").status_code
+        == 200
+    )
 
     # Search in generic finds it
     found = client.get(
-        "/api/system-profiles/generic/rulebooks/search",
+        "/api/system-profiles/generic/sourcebooks/search",
         params={"q": "Hit Dice"},
     )
     assert found.status_code == 200
@@ -147,52 +159,55 @@ def test_upload_text_rulebook_and_profile_isolation(tmp_path: Path) -> None:
     other_profiles = client.get("/api/system-profiles").json()
     other_id = next(p["id"] for p in other_profiles if p["id"] != "generic")
     isolated = client.get(
-        f"/api/system-profiles/{other_id}/rulebooks/search",
+        f"/api/system-profiles/{other_id}/sourcebooks/search",
         params={"q": "Hit Dice"},
     )
     assert isolated.status_code == 200
     assert isolated.json() == []
 
 
-def test_delete_rulebook_removes_from_list_and_search(tmp_path: Path) -> None:
+def test_delete_sourcebook_removes_from_list_and_search(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("armor.txt", b"Plate armor grants AC 18.", "text/plain")},
     )
     assert upload.status_code == 201
-    rulebook_id = upload.json()["id"]
+    sourcebook_id = upload.json()["id"]
+    assert (
+        client.post(f"/api/system-profiles/generic/sourcebooks/{sourcebook_id}").status_code == 200
+    )
 
-    deleted = client.delete(f"/api/system-profiles/generic/rulebooks/{rulebook_id}")
+    deleted = client.delete(f"/api/system-profiles/generic/sourcebooks/{sourcebook_id}")
     assert deleted.status_code == 204
 
-    assert client.get("/api/system-profiles/generic/rulebooks").json() == []
+    assert client.get("/api/system-profiles/generic/sourcebooks").json() == []
     assert (
         client.get(
-            "/api/system-profiles/generic/rulebooks/search",
+            "/api/system-profiles/generic/sourcebooks/search",
             params={"q": "plate armor"},
         ).json()
         == []
     )
 
 
-def test_rulebook_validation_errors(tmp_path: Path) -> None:
+def test_sourcebook_validation_errors(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
 
     # Unknown profile
-    resp = client.get("/api/system-profiles/nonexistent/rulebooks")
+    resp = client.get("/api/system-profiles/nonexistent/sourcebooks")
     assert resp.status_code == 404
 
     # Unsupported extension
     bad_ext = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("image.png", b"\x89PNG", "image/png")},
     )
     assert bad_ext.status_code == 400
 
     # Empty file
     empty = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("empty.txt", b"", "text/plain")},
     )
     assert empty.status_code == 400
@@ -213,7 +228,7 @@ def test_global_library_upload_without_profile_with_tags(tmp_path: Path) -> None
 
     assert [b["id"] for b in client.get("/api/sourcebooks").json()] == [book["id"]]
     # Unattached books are not part of any System Profile
-    assert client.get("/api/system-profiles/generic/rulebooks").json() == []
+    assert client.get("/api/system-profiles/generic/sourcebooks").json() == []
 
     hits = client.get("/api/sourcebooks/search", params={"q": "venom"}).json()
     assert hits and hits[0]["sourcebook_id"] == book["id"]
@@ -247,11 +262,14 @@ def test_update_tags_and_reject_unknown_tag(tmp_path: Path) -> None:
 def test_profile_detach_keeps_sourcebook_but_global_delete_removes_it(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     book = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={"file": ("armor.txt", b"Plate armor grants AC 18.", "text/plain")},
     ).json()
+    assert client.post(f"/api/system-profiles/generic/sourcebooks/{book['id']}").status_code == 200
 
-    assert client.delete(f"/api/system-profiles/generic/rulebooks/{book['id']}").status_code == 204
+    assert (
+        client.delete(f"/api/system-profiles/generic/sourcebooks/{book['id']}").status_code == 204
+    )
     assert [b["id"] for b in client.get("/api/sourcebooks").json()] == [book["id"]]
 
     assert client.delete(f"/api/sourcebooks/{book['id']}").status_code == 204
@@ -296,11 +314,13 @@ def test_legacy_rulebooks_db_migrates_into_global_library(tmp_path: Path) -> Non
     client = TestClient(
         create_app(workspace_dir=workspace, embedding_provider=FakeEmbeddingProvider())
     )
-    assert [b["id"] for b in client.get("/api/system-profiles/generic/rulebooks").json()] == [
+    assert [b["id"] for b in client.get("/api/system-profiles/generic/sourcebooks").json()] == [
         "old1"
     ]
     assert [b["id"] for b in client.get("/api/sourcebooks").json()] == ["old1"]
-    hits = client.get("/api/system-profiles/generic/rulebooks/search", params={"q": "sneak"}).json()
+    hits = client.get(
+        "/api/system-profiles/generic/sourcebooks/search", params={"q": "sneak"}
+    ).json()
     assert hits and hits[0]["sourcebook_id"] == "old1"
 
 

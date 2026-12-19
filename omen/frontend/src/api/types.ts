@@ -181,9 +181,6 @@ export interface SourcebookSearchResult {
   visibility?: string;
 }
 
-export type RulebookSummary = SourcebookSummary;
-export type RulebookSearchResult = SourcebookSearchResult;
-
 export interface SessionWriteInput {
   title: string;
   session_number: number | null;

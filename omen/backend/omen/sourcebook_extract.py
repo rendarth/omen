@@ -17,7 +17,7 @@ RRF_K = 60
 
 
 class UnsupportedSourcebookError(ValueError):
-    """Raised when an uploaded Rulebook has an unsupported format or cannot be parsed."""
+    """Raised when an uploaded Sourcebook has an unsupported format or cannot be parsed."""
 
 
 class InvalidSourcebookTagError(ValueError):
@@ -25,7 +25,7 @@ class InvalidSourcebookTagError(ValueError):
 
 
 class SourcebookNotFoundError(KeyError):
-    """Raised when a Rulebook does not exist."""
+    """Raised when a Sourcebook does not exist."""
 
 
 class EmbeddingProvider(Protocol):
@@ -141,7 +141,7 @@ def _extract_text_chunks(data: bytes) -> list[ExtractedChunk]:
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise UnsupportedSourcebookError("Rulebook text file must be valid UTF-8.") from exc
+        raise UnsupportedSourcebookError("Sourcebook text file must be valid UTF-8.") from exc
     return _chunk_text(text, page=None, start_index=0)
 
 
@@ -149,10 +149,10 @@ def extract_sourcebook_chunks(filename: str, data: bytes) -> list[ExtractedChunk
     ext = Path(filename).suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise UnsupportedSourcebookError(
-            f"Unsupported Rulebook format '{ext or 'none'}'. Supported: .pdf, .md, .markdown, .txt"
+            f"Unsupported Sourcebook format '{ext or 'none'}'. Supported: .pdf, .md, .markdown, .txt"
         )
     if not data:
-        raise UnsupportedSourcebookError("Rulebook file is empty.")
+        raise UnsupportedSourcebookError("Sourcebook file is empty.")
 
     if ext == ".pdf":
         chunks = _extract_pdf_chunks(data)
@@ -160,7 +160,7 @@ def extract_sourcebook_chunks(filename: str, data: bytes) -> list[ExtractedChunk
         chunks = _extract_text_chunks(data)
 
     if not chunks:
-        raise UnsupportedSourcebookError("Rulebook contains no extractable text.")
+        raise UnsupportedSourcebookError("Sourcebook contains no extractable text.")
     return chunks
 
 

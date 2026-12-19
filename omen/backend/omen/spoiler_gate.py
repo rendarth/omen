@@ -11,8 +11,6 @@ import re
 
 PUBLIC = "public"
 DM_ONLY = "dm-only"
-SOURCEBOOK_DEFAULT_VISIBILITY = DM_ONLY
-ADVENTURE_RAIL_DEFAULT_VISIBILITY = DM_ONLY
 
 _VISIBILITY_TAG_RE = re.compile(r"^(?:public|dm-only|npc:[a-z0-9_-]+)$")
 

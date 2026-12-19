@@ -208,7 +208,7 @@ def create_app(
         resolved_tts = TTSProviderRegistry(providers={"local": tts_provider})
     else:
         resolved_tts = TTSProviderRegistry(tts_config=tts_config)
-    rulebooks = SourcebookStore(
+    sourcebooks = SourcebookStore(
         db_path=resolved_workspace / "rulebooks.db",
         embedding_provider=embedding_provider,
     )
@@ -275,7 +275,7 @@ def create_app(
 
     app.include_router(
         build_sourcebook_router(
-            sourcebooks=rulebooks,
+            sourcebooks=sourcebooks,
             require_profile=_require_profile,
             campaigns=store,
         )
@@ -514,7 +514,7 @@ def create_app(
         build_bestiary_router(
             store=store,
             profiles=profiles,
-            rulebooks=rulebooks,
+            sourcebooks=sourcebooks,
             llm_config=llm_config,
             llm=resolved_llm,
         )
@@ -524,7 +524,7 @@ def create_app(
             store=store,
             entities=entities,
             profiles=profiles,
-            rulebooks=rulebooks,
+            sourcebooks=sourcebooks,
             llm_config=llm_config,
             llm=resolved_llm,
             dice_rng=dice_rng,

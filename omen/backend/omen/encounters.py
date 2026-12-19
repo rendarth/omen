@@ -318,7 +318,7 @@ class EncounterStore:
         request: EncounterGenerateRequest,
         *,
         rng: DiceRng | None = None,
-        rulebooks: SourcebookStore | None = None,
+        sourcebooks: SourcebookStore | None = None,
         llm_config: LLMConfigStore | None = None,
         llm: LLMProvider | None = None,
     ) -> EncounterGenerateResponse:
@@ -351,7 +351,7 @@ class EncounterStore:
                 theme=request.theme or ", ".join(request.tags) or "monster",
                 budget_target=budget_target,
                 threat_metric=threat_metric,
-                rulebooks=rulebooks,
+                sourcebooks=sourcebooks,
                 llm_config=llm_config,
                 llm=llm,
             )
@@ -507,14 +507,14 @@ def _synthesize_fallback_creature(
     theme: str,
     budget_target: float,
     threat_metric: str,
-    rulebooks: SourcebookStore | None,
+    sourcebooks: SourcebookStore | None,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
 ) -> BestiaryEntryDetail | None:
     excerpts = ""
-    if rulebooks is not None:
+    if sourcebooks is not None:
         try:
-            hits = rulebooks.search(theme, limit=3, system_profile=profile_id)
+            hits = sourcebooks.search(theme, limit=3, system_profile=profile_id)
             if hits:
                 excerpts = "\n\n".join(h.content for h in hits)
         except Exception:

@@ -23,8 +23,6 @@ import type {
   PlotThreadDetail,
   PlotThreadSummary,
   PlotThreadWriteInput,
-  RulebookSearchResult,
-  RulebookSummary,
   SessionDetail,
   SessionSummary,
   SessionWriteInput,
@@ -162,54 +160,6 @@ export {
   updateSourcebookTags,
   uploadSourcebook,
 } from "./api/sourcebooks";
-
-export async function listRulebooks(
-  profileId: string
-): Promise<RulebookSummary[]> {
-  const res = await fetch(
-    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks`
-  );
-  return handleResponse<RulebookSummary[]>(res);
-}
-
-export async function uploadRulebook(
-  profileId: string,
-  file: File
-): Promise<RulebookSummary> {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await fetch(
-    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks`,
-    {
-      method: "POST",
-      body: form,
-    }
-  );
-  return handleResponse<RulebookSummary>(res);
-}
-
-export async function deleteRulebook(
-  profileId: string,
-  rulebookId: string
-): Promise<void> {
-  const res = await fetch(
-    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/${encodeURIComponent(rulebookId)}`,
-    { method: "DELETE" }
-  );
-  await handleResponse<void>(res);
-}
-
-export async function searchRulebooks(
-  profileId: string,
-  query: string,
-  limit = 8
-): Promise<RulebookSearchResult[]> {
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
-  const res = await fetch(
-    `/api/system-profiles/${encodeURIComponent(profileId)}/rulebooks/search?${params.toString()}`
-  );
-  return handleResponse<RulebookSearchResult[]>(res);
-}
 
 // --- Campaign Entities Generic Client ---
 

@@ -352,9 +352,6 @@ class SourcebookStore:
         if source_path.exists():
             source_path.unlink()
 
-    def detach_system_profile(self, system_profile: str, sourcebook_id: str) -> None:
-        self.detach(sourcebook_id, "system_profile", system_profile)
-
     def search(
         self,
         query: str,
