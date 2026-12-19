@@ -69,9 +69,12 @@ describe("SourcebookLibraryPanel", () => {
     renderPanel();
 
     expect(await screen.findByText("sunken-crypt.pdf")).toBeInTheDocument();
+    expect(screen.getAllByText("DM Only").length).toBeGreaterThanOrEqual(1);
 
-    // Attach to Profile
-    fireEvent.click(screen.getByRole("button", { name: "Attach to Profile" }));
+    // Attach to System Profile
+    fireEvent.click(
+      screen.getByRole("button", { name: "Attach to System Profile" })
+    );
     await waitFor(() =>
       expect(api.attachSourcebookToProfile).toHaveBeenCalledWith(
         "generic",
@@ -135,6 +138,8 @@ describe("SourcebookLibraryPanel", () => {
     expect(
       await screen.findByText("The sunken crypt lies beneath the marsh.")
     ).toBeInTheDocument();
+    // Both library items and search results carry the DM Only Spoiler Gate pill
+    expect(screen.getAllByText("DM Only").length).toBeGreaterThanOrEqual(3);
     expect(api.searchCampaignSourcebooks).toHaveBeenCalledWith(
       "crypt-delve",
       "marsh",

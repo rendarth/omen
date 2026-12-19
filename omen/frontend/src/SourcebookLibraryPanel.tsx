@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import {
   attachSourcebookToCampaign,
   attachSourcebookToProfile,
@@ -18,7 +18,18 @@ import {
   type SourcebookSearchResult,
   type SourcebookSummary,
 } from "./api/types";
+import { DMOnlyPill } from "./entities/ui";
 import { useTerms } from "./terminology";
+
+function toggleButtonStyle(
+  active: boolean,
+  inactiveColor = "var(--text-secondary)"
+): CSSProperties {
+  return {
+    borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
+    color: active ? "var(--accent-primary)" : inactiveColor,
+  };
+}
 
 interface SourcebookLibraryPanelProps {
   profileId: string;
@@ -119,36 +130,21 @@ export function SourcebookLibraryPanel({
     }
   };
 
-  const handleToggleProfileAttach = async (
+  const handleToggleAttachment = async (
     book: SourcebookSummary,
+    scope: "profile" | "campaign",
     attached: boolean
   ) => {
     setBusyId(book.id);
     setError(null);
     try {
-      if (attached) {
-        await detachSourcebookFromProfile(profileId, book.id);
-      } else {
-        await attachSourcebookToProfile(profileId, book.id);
-      }
-      setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update attachment."
-      );
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleToggleCampaignAttach = async (
-    book: SourcebookSummary,
-    attached: boolean
-  ) => {
-    setBusyId(book.id);
-    setError(null);
-    try {
-      if (attached) {
+      if (scope === "profile") {
+        if (attached) {
+          await detachSourcebookFromProfile(profileId, book.id);
+        } else {
+          await attachSourcebookToProfile(profileId, book.id);
+        }
+      } else if (attached) {
         await detachSourcebookFromCampaign(campaignSlug, book.id);
       } else {
         await attachSourcebookToCampaign(campaignSlug, book.id);
@@ -260,12 +256,7 @@ export function SourcebookLibraryPanel({
                 aria-pressed={active}
                 onClick={() => toggleUploadTag(tag)}
                 className="border px-2 py-0.5 text-xs"
-                style={{
-                  borderColor: active
-                    ? "var(--accent-primary)"
-                    : "var(--border-subtle)",
-                  color: active ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
+                style={toggleButtonStyle(active)}
               >
                 {tag}
               </button>
@@ -282,7 +273,7 @@ export function SourcebookLibraryPanel({
             No Sourcebooks uploaded yet.
           </p>
         ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+          <ul className="space-y-2">
             {library.map((book) => {
               const scoped = campaignBookMap.get(book.id);
               const onProfile = scoped?.inherited_from_profile ?? false;
@@ -292,20 +283,26 @@ export function SourcebookLibraryPanel({
               return (
                 <li
                   key={book.id}
-                  className="py-3 flex flex-wrap items-center justify-between gap-3"
+                  className="border border-l-2 px-3 py-3 flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    borderLeftColor: "var(--spoiler-dm-border)",
+                    backgroundColor: "var(--spoiler-dm-bg)",
+                  }}
                 >
                   <div className="space-y-1">
                     <div
-                      className="text-sm font-medium"
+                      className="flex flex-wrap items-center gap-2 text-sm font-medium"
                       style={{ color: "var(--text-primary)" }}
                     >
-                      {book.filename}
+                      <span>{book.filename}</span>
                       <span
-                        className="ml-2 text-xs font-normal"
+                        className="text-xs font-normal"
                         style={{ color: "var(--text-muted)" }}
                       >
                         ({book.chunk_count} chunks)
                       </span>
+                      <DMOnlyPill />
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {SOURCEBOOK_TAGS.map((tag) => {
@@ -318,14 +315,7 @@ export function SourcebookLibraryPanel({
                             aria-pressed={hasTag}
                             onClick={() => void handleToggleBookTag(book, tag)}
                             className="border px-1.5 py-0.5 text-[11px]"
-                            style={{
-                              borderColor: hasTag
-                                ? "var(--accent-primary)"
-                                : "var(--border-subtle)",
-                              color: hasTag
-                                ? "var(--accent-primary)"
-                                : "var(--text-muted)",
-                            }}
+                            style={toggleButtonStyle(hasTag, "var(--text-muted)")}
                           >
                             {tag}
                           </button>
@@ -339,35 +329,27 @@ export function SourcebookLibraryPanel({
                       type="button"
                       disabled={disabled}
                       onClick={() =>
-                        void handleToggleProfileAttach(book, onProfile)
+                        void handleToggleAttachment(book, "profile", onProfile)
                       }
                       className="border px-2 py-1"
-                      style={{
-                        borderColor: onProfile
-                          ? "var(--accent-primary)"
-                          : "var(--border-subtle)",
-                        color: onProfile
-                          ? "var(--accent-primary)"
-                          : "var(--text-secondary)",
-                      }}
+                      style={toggleButtonStyle(onProfile)}
                     >
-                      {onProfile ? `Detach Profile` : `Attach to Profile`}
+                      {onProfile
+                        ? "Detach System Profile"
+                        : "Attach to System Profile"}
                     </button>
                     <button
                       type="button"
                       disabled={disabled}
                       onClick={() =>
-                        void handleToggleCampaignAttach(book, onCampaign)
+                        void handleToggleAttachment(
+                          book,
+                          "campaign",
+                          onCampaign
+                        )
                       }
                       className="border px-2 py-1"
-                      style={{
-                        borderColor: onCampaign
-                          ? "var(--accent-primary)"
-                          : "var(--border-subtle)",
-                        color: onCampaign
-                          ? "var(--accent-primary)"
-                          : "var(--text-secondary)",
-                      }}
+                      style={toggleButtonStyle(onCampaign)}
                     >
                       {onCampaign
                         ? `Detach ${terms.campaign}`
@@ -413,16 +395,7 @@ export function SourcebookLibraryPanel({
               aria-pressed={searchScope === "campaign"}
               onClick={() => setSearchScope("campaign")}
               className="border px-2 py-0.5"
-              style={{
-                borderColor:
-                  searchScope === "campaign"
-                    ? "var(--accent-primary)"
-                    : "var(--border-subtle)",
-                color:
-                  searchScope === "campaign"
-                    ? "var(--accent-primary)"
-                    : "var(--text-secondary)",
-              }}
+              style={toggleButtonStyle(searchScope === "campaign")}
             >
               Active {terms.campaign}
             </button>
@@ -431,16 +404,7 @@ export function SourcebookLibraryPanel({
               aria-pressed={searchScope === "library"}
               onClick={() => setSearchScope("library")}
               className="border px-2 py-0.5"
-              style={{
-                borderColor:
-                  searchScope === "library"
-                    ? "var(--accent-primary)"
-                    : "var(--border-subtle)",
-                color:
-                  searchScope === "library"
-                    ? "var(--accent-primary)"
-                    : "var(--text-secondary)",
-              }}
+              style={toggleButtonStyle(searchScope === "library")}
             >
               All Library
             </button>
@@ -484,18 +448,22 @@ export function SourcebookLibraryPanel({
               results.map((hit) => (
                 <article
                   key={`${hit.sourcebook_id}-${hit.chunk_index}`}
-                  className="border p-3 text-xs space-y-1"
+                  className="border border-l-2 p-3 text-xs space-y-1"
                   style={{
                     borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-surface)",
+                    borderLeftColor: "var(--spoiler-dm-border)",
+                    backgroundColor: "var(--spoiler-dm-bg)",
                   }}
                 >
                   <div
-                    className="font-medium"
+                    className="flex flex-wrap items-center justify-between gap-2 font-medium"
                     style={{ color: "var(--text-secondary)" }}
                   >
-                    {hit.filename}
-                    {hit.page !== null ? ` · p.${hit.page}` : ""}
+                    <span>
+                      {hit.filename}
+                      {hit.page !== null ? ` · p.${hit.page}` : ""}
+                    </span>
+                    <DMOnlyPill />
                   </div>
                   <p style={{ color: "var(--text-primary)" }}>{hit.content}</p>
                 </article>
