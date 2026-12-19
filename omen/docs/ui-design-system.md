@@ -98,3 +98,17 @@ Because the **Spoiler Gate** (see [ADR-0002](./adr/0002-backend-enforced-spoiler
   - Left two-level sidebar (`240px`): Campaign switcher popover at the top + active Campaign section navigation below.
   - Fluid full-width main workspace (no `max-w-3xl` cap) with masthead, `Prose | Source` segmented toggle, and a side-by-side ~60/40 **Player Card** + sticky **`DMOnlyCard`** split on desktop (`lg+`) so player-safe content and restricted DM notes/synthesis stay visible together.
   - Quiet right margin rail (`256px`, `xl+`) for active **System Profile** switching and quick-reference ledger (active Plot Threads, key NPCs).
+
+### Editorial `Card` Primitive (`frontend/src/components/Card.tsx`)
+
+All core workspace sections wrap content in the shared `Card` primitive so borders, surfaces, corner radii, and overflow containment stay uniform across every **System Profile** (`generic`, `dnd5e`, `mork-borg`, `cy-borg`):
+
+- **Variants**:
+  - `default` — primary editorial surface (`--bg-surface`, hairline `--border-subtle`, `--radius-md`).
+  - `elevated` — nested or secondary surface (`--bg-elevated`, `--border-subtle`, `--radius-md`), used for player-safe content cards inside a `default` workspace shell.
+  - `dm-only` — **Spoiler Gate** restricted block (`--spoiler-dm-bg`, `border-l-2` with `--spoiler-dm-border`, `--radius-md`). `DMOnlyCard` wraps this variant directly so DM-only blocks and regular cards stay visually aligned.
+  - `npc-scoped` — NPC-visible scoped block (`--spoiler-npc-bg`, `border-l-2` with `--spoiler-npc-border`, `--radius-md`).
+- **Slots**: `title`, `subtitle`, custom `header`, right-aligned `actions`, and `children` body (`bodyClassName`), with polymorphic `as` (`section`, `article`, `aside`, `div`) and `padding` (`none`, `sm`, `md`, `lg`).
+- **Overflow & radius rules**:
+  - Every `Card` enforces `min-w-0 max-w-full` and wraps header/body slots in `min-w-0` containers so long tokens, Markdown tables, and code blocks never blow out flex/grid tracks (pair with `minmax(0, 1fr)` on parent grids and `min-w-0` on `<main>`).
+  - Never hardcode Tailwind `rounded-md` / `rounded-lg` on cards or controls; always use `--radius-md` / `--radius-sm` so `0px` profiles (`mork-borg`, `cy-borg`) render sharp corners everywhere.

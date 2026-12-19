@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Card } from "./components/Card";
 import { Eye, EyeOff, RefreshCw, Save, ShieldAlert, Sparkles } from "lucide-react";
 import {
   CREDENTIAL_PROVIDERS,
@@ -71,14 +72,7 @@ function ProviderCard({
   }, [draft, configured]);
 
   return (
-    <article
-      className="border p-4"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        borderRadius: "var(--radius-md)",
-      }}
-    >
+    <Card as="article" padding="sm">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <ShieldAlert
@@ -292,7 +286,7 @@ function ProviderCard({
           {testOk ? "Connection OK." : `Test failed: ${testDetail ?? ""}`}
         </p>
       )}
-    </article>
+    </Card>
   );
 }
 

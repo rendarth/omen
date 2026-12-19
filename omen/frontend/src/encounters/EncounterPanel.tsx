@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Card } from "../components/Card";
 import {
   ArrowDownUp,
   Plus,
@@ -317,7 +318,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       )}
 
       {/* Generator Controls */}
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
+      <Card bodyClassName="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">Difficulty</span>
@@ -361,17 +362,17 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               type="button"
               onClick={() => void handleGenerate()}
               disabled={generating}
-              className="inline-flex items-center gap-2 rounded bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" strokeWidth={1.75} />
               {generating ? "Generating..." : `Generate ${terms.encounter}`}
             </button>
           </div>
         </div>
-      </section>
+      </Card>
 
       {/* Active Combatant Tracker */}
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
+      <Card bodyClassName="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
             aria-label={`${terms.encounter} Name`}
@@ -462,13 +463,10 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             ))}
           </div>
         )}
-      </section>
+      </Card>
 
       {/* Saved Encounters */}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          Saved {terms.encounters}
-        </h2>
+      <Card title={`Saved ${terms.encounters}`} bodyClassName="space-y-2">
         {loading ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading...</p>
         ) : savedEncounters.length === 0 ? (
@@ -480,7 +478,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             {savedEncounters.map((enc) => (
               <div
                 key={enc.slug}
-                className="flex items-center justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
+                className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
               >
                 <button
                   type="button"
@@ -505,7 +503,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             ))}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

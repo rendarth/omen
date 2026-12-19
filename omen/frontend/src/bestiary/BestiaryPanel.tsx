@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { Card } from "../components/Card";
 import {
   BestiaryEntryDetail,
   BestiaryEntryWrite,
@@ -241,9 +242,9 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Left: Search, Filter & List */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <div
             className="flex items-center gap-2 border px-2.5 py-1.5"
             style={{
@@ -337,14 +338,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
         </div>
 
         {/* Right: Detail or Form */}
-        <div
-          className="border p-5"
-          style={{
-            borderColor: "var(--border-subtle)",
-            backgroundColor: "var(--bg-surface)",
-            borderRadius: "var(--radius-sm)",
-          }}
-        >
+        <Card>
           {mode === "form" ? (
             <BestiaryForm
               form={form}
@@ -502,7 +496,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
               Select a creature to inspect its stat block, or create a new entry.
             </p>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

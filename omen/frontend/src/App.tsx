@@ -125,8 +125,8 @@ export function App() {
       >
         <Sidebar ws={ws} />
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="w-full px-8 py-8">
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="min-w-0 w-full px-4 py-6 sm:px-8 sm:py-8">
             {ws.error && (
               <div
                 role="alert"

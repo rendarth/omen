@@ -1,3 +1,4 @@
+import { Card } from "./components/Card";
 import { useTerms } from "./terminology";
 import {
   ChangeEvent,
@@ -209,17 +210,13 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
   );
 
   return (
-    <section
-      className="mt-6 border p-5"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        borderRadius: "var(--radius-md)",
-      }}
+    <div
+      className="mt-6"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold">
@@ -500,6 +497,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
           )}
         </div>
       )}
-    </section>
+      </Card>
+    </div>
   );
 }

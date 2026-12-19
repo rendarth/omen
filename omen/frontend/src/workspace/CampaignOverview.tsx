@@ -6,6 +6,7 @@ import type {
   SynthesisRole,
   ToneConfig,
 } from "../api";
+import { Card } from "../components/Card";
 import { DocumentViewToggle } from "../DocumentViewToggle";
 import { MarkdownProse } from "../MarkdownProse";
 import {
@@ -98,48 +99,41 @@ export function CampaignOverview({
       <DocumentViewToggle showSource={showSource} onChange={setShowSource} />
     </header>
 
-    {showSource ? (
-      <pre
-        className="overflow-x-auto border p-4 text-xs leading-relaxed"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-          borderRadius: "var(--radius-sm)",
-          fontFamily: "var(--font-mono)",
-          color: "var(--text-secondary)",
-        }}
-      >
-        {campaign.markdown}
-      </pre>
-    ) : (
-      <MarkdownProse content={campaign.markdown} stripLeadingHeading />
-    )}
+    <Card>
+      {showSource ? (
+        <pre
+          className="overflow-x-auto border p-4 text-xs leading-relaxed"
+          style={{
+            backgroundColor: "var(--bg-elevated)",
+            borderColor: "var(--border-subtle)",
+            borderRadius: "var(--radius-sm)",
+            fontFamily: "var(--font-mono)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          {campaign.markdown}
+        </pre>
+      ) : (
+        <MarkdownProse content={campaign.markdown} stripLeadingHeading />
+      )}
+    </Card>
 
     {onUpdateCampaign && (
-      <section
-        className="mt-8 border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-          borderRadius: "var(--radius-md)",
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            className="text-lg font-medium"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Tone &amp; Synthesis Agents
-          </h2>
-          {savedNotice && (
+      <Card
+        className="mt-6"
+        title="Tone & Synthesis Agents"
+        actions={
+          savedNotice ? (
             <span
               className="text-xs"
               style={{ color: "var(--accent-primary)" }}
             >
               Saved
             </span>
-          )}
-        </div>
+          ) : undefined
+        }
+        bodyClassName="space-y-4"
+      >
 
         <div>
           <div
@@ -206,7 +200,7 @@ export function CampaignOverview({
             {saving ? "Saving..." : "Save Tone & Agents"}
           </button>
         </div>
-      </section>
+      </Card>
     )}
   </article>
   );

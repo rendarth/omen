@@ -1,18 +1,8 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import {
-  type PCDetail,
-  type PCWriteInput,
-  type StatFieldSchema,
-  type StatValue,
-  updatePC,
-} from "../api";
-import {
-  DMOnlyCard,
-  DMOnlyField,
-  EditorialSection,
-  TextAreaField,
-} from "./ui";
+import { Card } from "../components/Card";
+import { type PCDetail, type PCWriteInput, type StatFieldSchema, type StatValue, updatePC } from "../api";
+import { DMOnlyCard, DMOnlyField, EditorialSection, TextAreaField } from "./ui";
 import { RollTriggerButton } from "../dice/RollTriggerButton";
 import type { DetailProps, FormProps } from "./types";
 
@@ -400,9 +390,10 @@ export function PCView({ detail, ctx, onDetailUpdated }: DetailProps<PCDetail>) 
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top vitals bar: Active toggle, Level, Mutable HP */}
-      <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-rule bg-surface p-3.5">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+      <Card variant="elevated" bodyClassName="space-y-6">
+        {/* Top vitals bar: Active toggle, Level, Mutable HP */}
+        <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-sm)] border border-rule bg-surface p-3.5">
         <button
           type="button"
           disabled={saving}
@@ -594,7 +585,8 @@ export function PCView({ detail, ctx, onDetailUpdated }: DetailProps<PCDetail>) 
         content={detail.notes}
         emptyLabel="No notes recorded."
       />
-      {detail.dm_only_notes.trim() && <DMOnlyCard notes={detail.dm_only_notes} />}
+      </Card>
+      <DMOnlyCard notes={detail.dm_only_notes} />
     </div>
   );
 }

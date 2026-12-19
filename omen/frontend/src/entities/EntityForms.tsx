@@ -257,7 +257,7 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
       </div>
 
       <div
-        className="space-y-3 rounded-lg border p-3"
+        className="space-y-3 rounded-[var(--radius-md)] border p-3"
         style={{
           borderColor: "var(--border-subtle)",
           backgroundColor: "var(--bg-elevated)",
@@ -294,7 +294,7 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
               id="npc-disposition"
               value={form.disposition}
               onChange={(e) => handleDispositionChange(e.target.value)}
-              className="w-full rounded-md border px-2.5 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
               style={{
                 borderColor: "var(--border-subtle)",
                 backgroundColor: "var(--bg-surface)",
@@ -320,7 +320,7 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
               id="npc-resistance"
               value={form.resistance}
               onChange={(e) => handleResistanceChange(e.target.value)}
-              className="w-full rounded-md border px-2.5 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
               style={{
                 borderColor: "var(--border-subtle)",
                 backgroundColor: "var(--bg-surface)",
@@ -362,7 +362,7 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
                     type="number"
                     value={val}
                     onChange={(e) => handleStatOverride(key, e.target.value)}
-                    className="w-full rounded-md border px-2 py-1 font-mono text-sm"
+                    className="w-full rounded-[var(--radius-sm)] border px-2 py-1 font-mono text-sm"
                     style={{
                       borderColor: "var(--border-subtle)",
                       backgroundColor: "var(--bg-surface)",

@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Card } from "../components/Card";
 import { DocumentViewToggle } from "../DocumentViewToggle";
 import { useOptionalDiceRoller } from "../dice/DiceRollerContext";
 import type { EntityKind } from "./entityKinds";
@@ -234,14 +235,7 @@ export function EntityWorkspace<
     kind.tab === "sessions" ? (selected?.slug ?? items[0]?.slug ?? null) : null;
 
   return (
-    <section
-      className="border"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        borderRadius: "var(--radius-md)",
-      }}
-    >
+    <Card padding="none">
       <div
         className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
         style={{ borderColor: "var(--border-subtle)" }}
@@ -312,9 +306,9 @@ export function EntityWorkspace<
         </div>
       )}
 
-      <div className="grid min-h-[360px] md:grid-cols-[240px_1fr]">
+      <div className="grid min-h-[360px] md:grid-cols-[240px_minmax(0,1fr)]">
         <aside
-          className="border-b p-3 md:border-r md:border-b-0"
+          className="min-w-0 border-b p-3 md:border-r md:border-b-0"
           style={{ borderColor: "var(--border-subtle)" }}
         >
           <div
@@ -347,7 +341,7 @@ export function EntityWorkspace<
           )}
         </aside>
 
-        <div className="p-5">
+        <div className="min-w-0 p-5">
           {mode !== "view" && form !== null ? (
             <form
               onSubmit={(e) => void handleSave(e)}
@@ -477,6 +471,6 @@ export function EntityWorkspace<
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
