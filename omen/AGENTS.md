@@ -16,7 +16,7 @@ Single-context layout (`omen/GLOSSARY.md` and `omen/docs/adr/`). See `omen/docs/
 
 ### UI design system
 
-All frontend work must follow `omen/docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language).
+All frontend work must follow `omen/docs/ui-design-system.md` (editorial tabletop-notebook aesthetic, anti-AI-slop rules, System Profile theming, and Spoiler Gate visual language). Declared CSS tokens live in `omen/frontend/src/index.css`.
 
 ### Checks and standards
 

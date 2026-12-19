@@ -203,9 +203,9 @@ def test_draft_bestiary_entry_uses_rulebooks_and_llm(tmp_path: Path) -> None:
     client = TestClient(app)
     slug = _create_campaign(client, profile="dnd5e")
 
-    # Upload a small rulebook excerpt for dnd5e
+    # Upload a small sourcebook excerpt and attach it to dnd5e
     upload = client.post(
-        "/api/system-profiles/dnd5e/rulebooks",
+        "/api/sourcebooks",
         files={
             "file": (
                 "swamp-monsters.txt",
@@ -215,6 +215,9 @@ def test_draft_bestiary_entry_uses_rulebooks_and_llm(tmp_path: Path) -> None:
         },
     )
     assert upload.status_code == 201
+    book_id = upload.json()["id"]
+    attach = client.post(f"/api/system-profiles/dnd5e/sourcebooks/{book_id}")
+    assert attach.status_code == 200
 
     resp = client.post(
         f"/api/campaigns/{slug}/bestiary/draft",

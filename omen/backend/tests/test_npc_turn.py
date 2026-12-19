@@ -256,3 +256,47 @@ def test_dialogue_endpoint_returns_403_for_hidden_speaking_npc(
     assert "Spoiler Gate" in body["detail"]
     assert llm.messages == []
     assert tts.texts == []
+
+
+def test_attached_sourcebooks_are_dm_only_and_excluded_from_npc_dialogue(tmp_path: Path) -> None:
+    """Spoiler Gate (ADR-0002): Sourcebooks and Adventure Rails never leak into NPC dialogue."""
+    fake_llm = FakeLLM(["Hello, traveler."])
+    app = create_app(workspace_dir=tmp_path / "workspace", llm_provider=fake_llm)
+    client = TestClient(app)
+
+    secret_phrase = "LORD_MALAKOR_IS_THE_SECRET_LICH_IN_CHAPTER_4"
+    book = client.post(
+        "/api/sourcebooks",
+        files={"file": ("adventure.txt", f"Secret twist: {secret_phrase}".encode(), "text/plain")},
+        data={"tags": ["Adventure"]},
+    ).json()
+    assert book["visibility"] == "dm-only"
+
+    camp = client.post(
+        "/api/campaigns",
+        json={"name": "Spoiler Gate Test", "system_profile": "generic"},
+    ).json()
+    slug = camp["slug"]
+
+    # Attach to both System Profile and Campaign
+    assert client.post(f"/api/system-profiles/generic/sourcebooks/{book['id']}").status_code == 200
+    assert client.post(f"/api/campaigns/{slug}/sourcebooks/{book['id']}").status_code == 200
+
+    # Verify search results also carry dm-only visibility
+    hits = client.get(f"/api/campaigns/{slug}/sourcebooks/search", params={"q": "MALAKOR"}).json()
+    assert hits and hits[0]["visibility"] == "dm-only"
+
+    # Create a public NPC and run a live NPC dialogue turn
+    npc = client.post(
+        f"/api/campaigns/{slug}/npcs",
+        json={"name": "Innkeeper Mara", "role": "Innkeeper", "visibility": "public"},
+    ).json()
+    resp = client.post(
+        f"/api/campaigns/{slug}/npcs/{npc['slug']}/dialogue",
+        json={"prompt": "Who is the real villain?"},
+    )
+    assert resp.status_code == 200
+
+    sent_text = "\n".join(msg["content"] for msg in fake_llm.messages)
+    assert secret_phrase not in sent_text
+    assert "adventure.txt" not in sent_text

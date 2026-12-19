@@ -4,6 +4,18 @@ from urllib.parse import urlparse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from omen.off_script import OffScriptDetection
+from omen.sourcebook_models import (
+    CampaignSourcebookSummary as CampaignSourcebookSummary,
+)
+from omen.sourcebook_models import (
+    SourcebookSearchResult as SourcebookSearchResult,
+)
+from omen.sourcebook_models import (
+    SourcebookSummary as SourcebookSummary,
+)
+from omen.sourcebook_models import (
+    SourcebookTagsUpdate as SourcebookTagsUpdate,
+)
 from omen.spoiler_gate import validate_visibility
 
 VisibilityTag = Annotated[str, AfterValidator(validate_visibility)]
@@ -197,24 +209,6 @@ class SystemProfile(BaseModel):
 class SystemProfileSwitchRequest(BaseModel):
     system_profile: NonBlankStr = Field(..., min_length=1)
     confirmed: bool = False
-
-
-class RulebookSummary(BaseModel):
-    id: str
-    system_profile: str
-    filename: str
-    content_type: str
-    chunk_count: int
-    created_at: str
-
-
-class RulebookSearchResult(BaseModel):
-    rulebook_id: str
-    filename: str
-    page: int | None
-    chunk_index: int
-    content: str
-    score: float
 
 
 class SessionWrite(BaseModel):

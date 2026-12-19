@@ -20,11 +20,6 @@ vi.mock("../api", async (importOriginal) => {
     createPC: vi.fn(),
     rollAdHocCharacter: vi.fn(),
     promoteAdHocCharacter: vi.fn(),
-    listLLMModels: vi.fn().mockResolvedValue({
-      default_provider: "openai",
-      default_model: "gpt-4o-mini",
-      providers: [],
-    }),
   };
 });
 

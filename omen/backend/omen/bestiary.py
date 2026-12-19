@@ -30,7 +30,7 @@ from omen.models import (
     BestiaryEntryWrite,
     BestiarySource,
 )
-from omen.rulebooks import RulebookStore
+from omen.sourcebooks import SourcebookStore
 from omen.system_profiles import SystemProfileNotFoundError, SystemProfileRegistry
 
 BESTIARY_SUBDIR = "bestiary"
@@ -340,20 +340,20 @@ def draft_bestiary_entry(
     *,
     store: CampaignStore,
     profiles: SystemProfileRegistry,
-    rulebooks: RulebookStore,
+    sourcebooks: SourcebookStore,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
     campaign_slug: str,
     request: BestiaryDraftRequest,
 ) -> BestiaryDraftResponse:
-    """Draft a structured Bestiary entry using optional Rulebook excerpts and the LLM."""
+    """Draft a structured Bestiary entry using optional Sourcebook excerpts and the LLM."""
     campaign = store.get(campaign_slug)
     profile = profiles.get(campaign.system_profile)
 
     citations: list[str] = []
     excerpt_blocks: list[str] = []
     if request.use_rulebooks:
-        results = rulebooks.search(profile.id, request.prompt, limit=4)
+        results = sourcebooks.search(request.prompt, limit=4, system_profile=profile.id)
         for hit in results:
             if hit.filename not in citations:
                 citations.append(hit.filename)
@@ -401,7 +401,7 @@ def build_bestiary_router(
     *,
     store: CampaignStore,
     profiles: SystemProfileRegistry,
-    rulebooks: RulebookStore,
+    sourcebooks: SourcebookStore,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
 ) -> APIRouter:
@@ -441,7 +441,7 @@ def build_bestiary_router(
             return draft_bestiary_entry(
                 store=store,
                 profiles=profiles,
-                rulebooks=rulebooks,
+                sourcebooks=sourcebooks,
                 llm_config=llm_config,
                 llm=llm,
                 campaign_slug=slug,

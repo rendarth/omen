@@ -14,6 +14,7 @@
                 use design-system CSS tokens (`docs/ui-design-system.md`). Opt out with `// color-ok: <reason>`.
 - css tokens:   every `var(--...)` in `frontend/src/**/*.{ts,tsx,css}` must be declared in `frontend/src/index.css`.
 - env vars:     `frontend/src/` must not mention unprefixed `OLLAMA_BASE_URL`, `LOCAL_TTS_URL`, or `PIPER_MODEL` (must be `OMEN_`-prefixed).
+- api mocks:    every `key: vi.fn()` inside `vi.mock("../api", ...)` must exist as an export of `frontend/src/api.ts`.
 - file length:  no non-test source file may exceed MAX_LINES.
 """
 
@@ -426,6 +427,64 @@ def check_hardcoded_canonical_terms(errors: list[str]) -> None:
             )
 
 
+def _api_exports() -> set[str]:
+    api_file = ROOT / "frontend" / "src" / "api.ts"
+    if not api_file.exists():
+        return set()
+    text = api_file.read_text()
+    exports: set[str] = set()
+    exports.update(
+        re.findall(r"\bexport\s+(?:async\s+)?(?:function|const|let|var|class)\s+(\w+)", text)
+    )
+    for block in re.findall(r"\bexport\s*\{([^}]+)\}", text):
+        for item in block.split(","):
+            item = item.strip()
+            if not item or item.startswith("type "):
+                continue
+            parts = item.split(" as ")
+            exports.add(parts[-1].strip())
+    for rel_mod in re.findall(r'\bexport\s+\*\s+from\s+["\'](\.[^"\']+)["\']', text):
+        mod_path = (api_file.parent / f"{rel_mod}.ts").resolve()
+        if mod_path.exists():
+            mod_text = mod_path.read_text()
+            exports.update(
+                re.findall(
+                    r"\bexport\s+(?:async\s+)?(?:function|const|let|var|class)\s+(\w+)",
+                    mod_text,
+                )
+            )
+    return exports
+
+
+def check_api_mock_keys(errors: list[str]) -> None:
+    exports = _api_exports()
+    if not exports:
+        return
+    tests_dir = ROOT / "frontend" / "src" / "__tests__"
+    if not tests_dir.exists():
+        return
+    mock_start_re = re.compile(r'vi\.mock\(\s*["\']\.\./api["\']')
+    mock_key_re = re.compile(r"^\s*(\w+)\s*:\s*vi\.fn\(")
+    for path in sorted(tests_dir.glob("*.ts*")):
+        rel = path.relative_to(ROOT).as_posix()
+        in_mock = False
+        depth = 0
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            if not in_mock:
+                if mock_start_re.search(line):
+                    in_mock = True
+                    depth = line.count("(") - line.count(")")
+                continue
+            m = mock_key_re.match(line)
+            if m and m.group(1) not in exports:
+                errors.append(
+                    f"{rel}:{n}: stale API mock `{m.group(1)}` is not exported by frontend/src/api.ts"
+                )
+            depth += line.count("(") - line.count(")")
+            if depth <= 0:
+                in_mock = False
+
+
 def main() -> int:
     errors: list[str] = []
     check_noqa(errors)
@@ -437,6 +496,7 @@ def main() -> int:
     check_hardcoded_hex_colors(errors)
     check_css_tokens(errors)
     check_unprefixed_env_vars(errors)
+    check_api_mock_keys(errors)
     check_lucide_stroke_width(errors)
     check_compose(errors)
     check_file_length(errors)

@@ -7,6 +7,7 @@ import { DiceRollerProvider } from "./dice/DiceRollerContext";
 import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
 import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
+import { SourcebookLibraryPanel } from "./SourcebookLibraryPanel";
 import { TerminologyContext } from "./terminology";
 import { CampaignLedger } from "./workspace/CampaignLedger";
 import { CampaignOverview } from "./workspace/CampaignOverview";
@@ -32,6 +33,17 @@ export function App() {
           onError={ws.reportError}
           agents={defaultProfile?.synthesis_agents ?? []}
           profileDefaults={defaultProfile?.default_synthesis_agents}
+        />
+      );
+    }
+    if (section === "sourcebooks") {
+      return (
+        <SourcebookLibraryPanel
+          key={`sourcebooks-${activeCampaign?.slug ?? "global"}-${activeCampaign?.system_profile ?? "none"}`}
+          profileId={activeCampaign?.system_profile}
+          profileName={activeProfile?.name}
+          campaignSlug={activeCampaign?.slug}
+          campaignName={activeCampaign?.name}
         />
       );
     }

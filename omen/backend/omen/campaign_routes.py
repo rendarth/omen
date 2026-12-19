@@ -27,7 +27,7 @@ from omen.models import (
     SystemProfileSwitchRequest,
 )
 from omen.off_script import OffScriptDetection, detect_off_script
-from omen.rulebooks import RulebookStore
+from omen.sourcebooks import SourcebookStore
 from omen.system_profiles import (
     SystemProfileNotFoundError,
     SystemProfileRegistry,
@@ -40,7 +40,7 @@ def build_campaign_router(
     store: CampaignStore,
     entities: EntityStore,
     profiles: SystemProfileRegistry,
-    rulebooks: RulebookStore,
+    rulebooks: SourcebookStore,
     adventure_rail: AdventureRailStore,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
