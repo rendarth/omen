@@ -476,16 +476,17 @@ class SourcebookStore:
             return []
         if limit is not None and limit <= 0:
             return []
+        _ = system_profile
         sql = """
             SELECT filename, content, page, chunk_index
-            FROM rulebook_chunks
-            WHERE rulebook_id = ? AND system_profile = ?
+            FROM sourcebook_chunks
+            WHERE sourcebook_id = ?
             ORDER BY chunk_index
         """
-        params: tuple[object, ...] = (rulebook_id, system_profile)
+        params: tuple[object, ...] = (rulebook_id,)
         if limit is not None:
             sql += " LIMIT ?"
-            params = (rulebook_id, system_profile, limit)
+            params = (rulebook_id, limit)
         with self._connection() as conn:
             rows = conn.execute(sql, params).fetchall()
             return [

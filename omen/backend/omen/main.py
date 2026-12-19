@@ -286,7 +286,7 @@ def create_app(
             store=store,
             entities=entities,
             profiles=profiles,
-            rulebooks=rulebooks,
+            rulebooks=sourcebooks,
             adventure_rail=adventure_rail,
             llm_config=llm_config,
             llm=resolved_llm,
@@ -421,7 +421,7 @@ def create_app(
         payload: SynthesisRequest,
     ) -> SynthesisResponse:
         sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
-            campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+            campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
         )
         return run_session_synthesis(
             store=store,
@@ -485,7 +485,7 @@ def create_app(
     ) -> SessionDetail:
         try:
             sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
-                campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+                campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
             )
             return run_generate_next_session(
                 store=store,

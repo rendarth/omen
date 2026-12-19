@@ -25,7 +25,7 @@ from omen.entity_markdown import (
 )
 from omen.llm import LLMConfigStore, LLMMessage, LLMProvider, LLMProviderError
 from omen.models import CampaignDetail, NonBlankStr, SystemProfile
-from omen.rulebooks import RulebookStore
+from omen.sourcebooks import SourcebookStore
 from omen.spoiler_gate import normalize_visibility
 from omen.synthesis_prompts import format_chunks_context
 from omen.synthesis_turn import extract_json_object, resolve_synthesis_model
@@ -198,7 +198,7 @@ DEFAULT_SYNTHESIS_CHUNK_CAP = 12
 
 
 def _chunks_for_rulebooks(
-    rulebooks: RulebookStore,
+    rulebooks: SourcebookStore,
     system_profile: str,
     ordered_ids: list[str],
     *,
@@ -223,7 +223,7 @@ def _chunks_for_rulebooks(
 def gather_synthesis_context(
     *,
     campaign: CampaignDetail,
-    rulebooks: RulebookStore,
+    rulebooks: SourcebookStore,
     adventure_rail: AdventureRailStore,
     max_chunks: int = DEFAULT_SYNTHESIS_CHUNK_CAP,
 ) -> tuple[list[dict[str, object]], AdventureRailDetail | None]:
@@ -256,7 +256,7 @@ def gather_synthesis_context(
 def gather_extract_chunks(
     *,
     campaign: CampaignDetail,
-    rulebooks: RulebookStore,
+    rulebooks: SourcebookStore,
     rulebook_ids: list[str],
 ) -> list[dict[str, object]]:
     """Gather chunks for the Sourcebooks explicitly requested for Rail extraction.
