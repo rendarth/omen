@@ -21,6 +21,12 @@ import {
 import { DMOnlyPill } from "./entities/ui";
 import { useTerms } from "./terminology";
 
+const DM_ONLY_SURFACE_STYLE: CSSProperties = {
+  borderColor: "var(--border-subtle)",
+  borderLeftColor: "var(--spoiler-dm-border)",
+  backgroundColor: "var(--spoiler-dm-bg)",
+};
+
 function toggleButtonStyle(
   active: boolean,
   inactiveColor = "var(--text-secondary)"
@@ -292,11 +298,7 @@ export function SourcebookLibraryPanel({
                 <li
                   key={book.id}
                   className="border border-l-2 px-3 py-3 flex flex-wrap items-center justify-between gap-3"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    borderLeftColor: "var(--spoiler-dm-border)",
-                    backgroundColor: "var(--spoiler-dm-bg)",
-                  }}
+                  style={DM_ONLY_SURFACE_STYLE}
                 >
                   <div className="space-y-1">
                     <div
@@ -467,11 +469,7 @@ export function SourcebookLibraryPanel({
                 <article
                   key={`${hit.sourcebook_id}-${hit.chunk_index}`}
                   className="border border-l-2 p-3 text-xs space-y-1"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    borderLeftColor: "var(--spoiler-dm-border)",
-                    backgroundColor: "var(--spoiler-dm-bg)",
-                  }}
+                  style={DM_ONLY_SURFACE_STYLE}
                 >
                   <div
                     className="flex flex-wrap items-center justify-between gap-2 font-medium"

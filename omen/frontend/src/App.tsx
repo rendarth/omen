@@ -39,7 +39,7 @@ export function App() {
     if (section === "sourcebooks") {
       return (
         <SourcebookLibraryPanel
-          key="sourcebooks"
+          key={`sourcebooks-${activeCampaign?.slug ?? "global"}-${activeCampaign?.system_profile ?? "none"}`}
           profileId={activeCampaign?.system_profile}
           profileName={activeProfile?.name}
           campaignSlug={activeCampaign?.slug}

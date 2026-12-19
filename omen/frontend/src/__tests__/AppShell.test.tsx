@@ -19,7 +19,6 @@ vi.mock("../api", async () => {
     getNPC: vi.fn(),
     listPlotThreads: vi.fn(),
     getPlotThread: vi.fn(),
-    listRulebooks: vi.fn(),
     listTTSProviders: vi.fn(),
   };
 });
