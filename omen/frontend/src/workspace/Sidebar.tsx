@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Calendar,
   Compass,
   Database,
@@ -71,6 +72,7 @@ function SidebarNavButton({
 }
 
 const GLOBAL_NAV_ITEMS: NavItem[] = [
+  { id: "sourcebooks", label: "Sourcebook Library", icon: BookOpen },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "ollama", label: "Local Models", icon: Database },
 ];

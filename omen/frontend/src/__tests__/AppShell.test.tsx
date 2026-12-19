@@ -661,4 +661,20 @@ describe("Rendered App Shell Seam", () => {
     expect(localModelsBtn).toBeInTheDocument();
     expect(settingsBtn).not.toBe(localModelsBtn);
   });
+
+  it("opens the global Sourcebook Library from the sidebar even with no campaigns", async () => {
+    vi.mocked(api.listCampaigns).mockResolvedValue([]);
+    vi.spyOn(api, "listSourcebooks").mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const libraryBtn = await screen.findByRole("button", {
+      name: /^sourcebook library$/i,
+    });
+    await user.click(libraryBtn);
+
+    expect(
+      await screen.findByRole("heading", { name: /sourcebook library/i })
+    ).toBeInTheDocument();
+  });
 });

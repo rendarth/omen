@@ -32,10 +32,10 @@ function toggleButtonStyle(
 }
 
 interface SourcebookLibraryPanelProps {
-  profileId: string;
-  profileName: string;
-  campaignSlug: string;
-  campaignName: string;
+  profileId?: string;
+  profileName?: string;
+  campaignSlug?: string;
+  campaignName?: string;
 }
 
 export function SourcebookLibraryPanel({
@@ -57,16 +57,22 @@ export function SourcebookLibraryPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const hasCampaignContext = Boolean(campaignSlug && profileId);
   const [query, setQuery] = useState("");
   const [searchScope, setSearchScope] = useState<"campaign" | "library">(
-    "campaign"
+    hasCampaignContext ? "campaign" : "library"
   );
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SourcebookSearchResult[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([listSourcebooks(), listCampaignSourcebooks(campaignSlug)])
+    const load = campaignSlug
+      ? Promise.all([listSourcebooks(), listCampaignSourcebooks(campaignSlug)])
+      : listSourcebooks().then(
+          (allBooks) => [allBooks, [] as CampaignSourcebookSummary[]] as const
+        );
+    load
       .then(([allBooks, scopedBooks]) => {
         if (cancelled) return;
         setLibrary(allBooks);
@@ -135,6 +141,7 @@ export function SourcebookLibraryPanel({
     scope: "profile" | "campaign",
     attached: boolean
   ) => {
+    if (!profileId || !campaignSlug) return;
     setBusyId(book.id);
     setError(null);
     try {
@@ -186,7 +193,7 @@ export function SourcebookLibraryPanel({
     setError(null);
     try {
       const hits =
-        searchScope === "campaign"
+        searchScope === "campaign" && campaignSlug
           ? await searchCampaignSourcebooks(campaignSlug, trimmed, 8)
           : await searchSourcebooks(trimmed, 8);
       setResults(hits);
@@ -228,8 +235,9 @@ export function SourcebookLibraryPanel({
               Sourcebook Library ({terms.rulebooks})
             </h2>
             <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-              Upload PDF, Markdown, or text once, tag roles, and attach to{" "}
-              {profileName} or {campaignName}. All Sourcebooks are DM-only.
+              {hasCampaignContext
+                ? `Upload PDF, Markdown, or text once, tag roles, and attach to ${profileName ?? profileId} or ${campaignName ?? campaignSlug}. All Sourcebooks are DM-only.`
+                : "Upload PDF, Markdown, or text once, tag roles, and organize your global library. All Sourcebooks are DM-only."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -325,36 +333,44 @@ export function SourcebookLibraryPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() =>
-                        void handleToggleAttachment(book, "profile", onProfile)
-                      }
-                      className="border px-2 py-1"
-                      style={toggleButtonStyle(onProfile)}
-                    >
-                      {onProfile
-                        ? "Detach System Profile"
-                        : "Attach to System Profile"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() =>
-                        void handleToggleAttachment(
-                          book,
-                          "campaign",
-                          onCampaign
-                        )
-                      }
-                      className="border px-2 py-1"
-                      style={toggleButtonStyle(onCampaign)}
-                    >
-                      {onCampaign
-                        ? `Detach ${terms.campaign}`
-                        : `Attach to ${terms.campaign}`}
-                    </button>
+                    {hasCampaignContext && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() =>
+                            void handleToggleAttachment(
+                              book,
+                              "profile",
+                              onProfile
+                            )
+                          }
+                          className="border px-2 py-1"
+                          style={toggleButtonStyle(onProfile)}
+                        >
+                          {onProfile
+                            ? "Detach System Profile"
+                            : "Attach to System Profile"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() =>
+                            void handleToggleAttachment(
+                              book,
+                              "campaign",
+                              onCampaign
+                            )
+                          }
+                          className="border px-2 py-1"
+                          style={toggleButtonStyle(onCampaign)}
+                        >
+                          {onCampaign
+                            ? `Detach ${terms.campaign}`
+                            : `Attach to ${terms.campaign}`}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       disabled={disabled}
@@ -389,26 +405,28 @@ export function SourcebookLibraryPanel({
           >
             Search Sourcebooks
           </h3>
-          <div className="flex gap-2 text-xs">
-            <button
-              type="button"
-              aria-pressed={searchScope === "campaign"}
-              onClick={() => setSearchScope("campaign")}
-              className="border px-2 py-0.5"
-              style={toggleButtonStyle(searchScope === "campaign")}
-            >
-              Active {terms.campaign}
-            </button>
-            <button
-              type="button"
-              aria-pressed={searchScope === "library"}
-              onClick={() => setSearchScope("library")}
-              className="border px-2 py-0.5"
-              style={toggleButtonStyle(searchScope === "library")}
-            >
-              All Library
-            </button>
-          </div>
+          {hasCampaignContext && (
+            <div className="flex gap-2 text-xs">
+              <button
+                type="button"
+                aria-pressed={searchScope === "campaign"}
+                onClick={() => setSearchScope("campaign")}
+                className="border px-2 py-0.5"
+                style={toggleButtonStyle(searchScope === "campaign")}
+              >
+                Active {terms.campaign}
+              </button>
+              <button
+                type="button"
+                aria-pressed={searchScope === "library"}
+                onClick={() => setSearchScope("library")}
+                className="border px-2 py-0.5"
+                style={toggleButtonStyle(searchScope === "library")}
+              >
+                All Library
+              </button>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSearch} className="flex gap-2">
