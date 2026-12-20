@@ -164,6 +164,8 @@ export interface SourcebookSummary {
   tags: string[];
   visibility?: string;
   created_at: string;
+  bestiary_entries_synced?: number;
+  parse_warning?: string | null;
 }
 
 export interface CampaignSourcebookSummary extends SourcebookSummary {

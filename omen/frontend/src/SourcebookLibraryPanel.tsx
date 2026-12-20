@@ -62,6 +62,7 @@ export function SourcebookLibraryPanel({
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const hasCampaignContext = Boolean(campaignSlug && profileId);
   const [query, setQuery] = useState("");
@@ -106,9 +107,22 @@ export function SourcebookLibraryPanel({
     if (!file) return;
     setUploading(true);
     setError(null);
+    setStatusMessage(null);
     try {
-      const created = await uploadSourcebook(file, uploadTags);
+      const created = campaignSlug
+        ? await uploadSourcebook(file, uploadTags, campaignSlug)
+        : await uploadSourcebook(file, uploadTags);
       setLibrary((prev) => [created, ...prev]);
+      if (campaignSlug) {
+        setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
+      }
+      if (created.parse_warning) {
+        setError(created.parse_warning);
+      } else if (created.bestiary_entries_synced && created.bestiary_entries_synced > 0) {
+        setStatusMessage(
+          `Indexed ${created.filename} and populated ${created.bestiary_entries_synced} ${terms.bestiary} ${created.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
+        );
+      }
       setUploadTags([]);
     } catch (err) {
       setError(
@@ -160,7 +174,14 @@ export function SourcebookLibraryPanel({
       } else if (attached) {
         await detachSourcebookFromCampaign(campaignSlug, book.id);
       } else {
-        await attachSourcebookToCampaign(campaignSlug, book.id);
+        const synced = await attachSourcebookToCampaign(campaignSlug, book.id);
+        if (synced.parse_warning) {
+          setError(synced.parse_warning);
+        } else if (synced.bestiary_entries_synced && synced.bestiary_entries_synced > 0) {
+          setStatusMessage(
+            `Attached ${book.filename} and populated ${synced.bestiary_entries_synced} ${terms.bestiary} ${synced.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
+          );
+        }
       }
       setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
     } catch (err) {
@@ -222,6 +243,20 @@ export function SourcebookLibraryPanel({
           }}
         >
           {error}
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="border px-3 py-2 text-sm"
+          style={{
+            borderColor: "var(--accent-primary)",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--text-primary)",
+          }}
+        >
+          {statusMessage}
         </div>
       )}
 

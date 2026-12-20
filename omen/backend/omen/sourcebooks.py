@@ -498,3 +498,22 @@ class SourcebookStore:
                 }
                 for row in rows
             ]
+
+    def get_full_text(self, sourcebook_id: str) -> tuple[str, str]:
+        """Return ``(filename, full_text)`` for a sourcebook, joined from its chunks."""
+        if not self._db_path.exists():
+            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT filename FROM sourcebooks WHERE id = ?",
+                (sourcebook_id,),
+            ).fetchone()
+            if row is None:
+                raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+            filename = str(row["filename"])
+            chunk_rows = conn.execute(
+                "SELECT content FROM sourcebook_chunks WHERE sourcebook_id = ? ORDER BY chunk_index",
+                (sourcebook_id,),
+            ).fetchall()
+        full_text = "\n\n".join(str(r["content"]) for r in chunk_rows)
+        return filename, full_text

@@ -318,6 +318,24 @@ class BestiaryStore:
             )
         md_path.unlink()
 
+    def sync_entries(self, campaign_slug: str, entries: list[BestiaryEntryWrite]) -> int:
+        """Upsert parsed sourcebook entries into the campaign's local bestiary directory."""
+        self._store.get(campaign_slug)
+        if not entries:
+            return 0
+        bestiary_dir = self._bestiary_dir(campaign_slug)
+        bestiary_dir.mkdir(parents=True, exist_ok=True)
+        synced = 0
+        for payload in entries:
+            entry_slug = slugify(payload.name)
+            if not entry_slug:
+                continue
+            md_path = bestiary_dir / f"{entry_slug}.md"
+            raw = render_bestiary_markdown(entry_slug, payload)
+            md_path.write_text(raw, encoding="utf-8")
+            synced += 1
+        return synced
+
 
 def _extract_json_object(raw: str) -> dict[str, Any]:
     """Extract a JSON object from an LLM response (handling optional code fences)."""

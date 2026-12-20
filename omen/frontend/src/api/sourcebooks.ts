@@ -12,12 +12,16 @@ export async function listSourcebooks(): Promise<SourcebookSummary[]> {
 
 export async function uploadSourcebook(
   file: File,
-  tags: string[] = []
+  tags: string[] = [],
+  campaignSlug?: string
 ): Promise<SourcebookSummary> {
   const form = new FormData();
   form.append("file", file);
   for (const tag of tags) {
     form.append("tags", tag);
+  }
+  if (campaignSlug) {
+    form.append("campaign_slug", campaignSlug);
   }
   const res = await fetch("/api/sourcebooks", {
     method: "POST",

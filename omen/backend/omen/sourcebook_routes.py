@@ -2,6 +2,8 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 
+from omen.bestiary import BestiaryStore
+from omen.bestiary_parser import extract_bestiary_entries_from_text
 from omen.campaigns import CampaignStore
 from omen.models import (
     CampaignSourcebookSummary,
@@ -22,8 +24,30 @@ def build_sourcebook_router(
     sourcebooks: SourcebookStore,
     require_profile: Callable[[str], SystemProfile],
     campaigns: CampaignStore,
+    bestiary: BestiaryStore | None = None,
 ) -> APIRouter:
     router = APIRouter(tags=["sourcebooks"])
+
+    def _sync_bestiary_for_campaign(
+        summary: SourcebookSummary, campaign_slug: str
+    ) -> SourcebookSummary:
+        if bestiary is None:
+            return summary
+        try:
+            filename, full_text = sourcebooks.get_full_text(summary.id)
+            entries = extract_bestiary_entries_from_text(full_text, filename)
+            synced = bestiary.sync_entries(campaign_slug, entries)
+        except Exception as exc:
+            return summary.model_copy(update={"parse_warning": f"Bestiary parsing failed: {exc}"})
+        warning: str | None = None
+        if synced == 0 and "Bestiary" in summary.tags:
+            warning = (
+                "No monster stat blocks were detected in this sourcebook. "
+                "Ensure entries include Armor Class (AC) and Hit Points (HP)."
+            )
+        return summary.model_copy(
+            update={"bestiary_entries_synced": synced, "parse_warning": warning}
+        )
 
     @router.get("/api/sourcebooks", response_model=list[SourcebookSummary])
     def list_sourcebooks() -> list[SourcebookSummary]:
@@ -37,10 +61,11 @@ def build_sourcebook_router(
     async def upload_sourcebook(
         file: UploadFile = File(...),
         tags: list[str] = Form(default_factory=list),
+        campaign_slug: str | None = Form(default=None),
     ) -> SourcebookSummary:
         data = await file.read()
         try:
-            return sourcebooks.ingest(
+            summary = sourcebooks.ingest(
                 filename=file.filename or "",
                 content_type=file.content_type or "application/octet-stream",
                 data=data,
@@ -48,6 +73,11 @@ def build_sourcebook_router(
             )
         except (UnsupportedSourcebookError, InvalidSourcebookTagError) as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if campaign_slug:
+            campaigns.get(campaign_slug)
+            sourcebooks.attach(summary.id, "campaign", campaign_slug)
+            summary = _sync_bestiary_for_campaign(summary, campaign_slug)
+        return summary
 
     @router.put("/api/sourcebooks/{sourcebook_id}/tags", response_model=SourcebookSummary)
     def update_sourcebook_tags(sourcebook_id: str, body: SourcebookTagsUpdate) -> SourcebookSummary:
@@ -129,9 +159,10 @@ def build_sourcebook_router(
     def attach_sourcebook_to_campaign(slug: str, sourcebook_id: str) -> SourcebookSummary:
         campaigns.get(slug)
         try:
-            return sourcebooks.attach(sourcebook_id, "campaign", slug)
+            summary = sourcebooks.attach(sourcebook_id, "campaign", slug)
         except SourcebookNotFoundError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        return _sync_bestiary_for_campaign(summary, slug)
 
     @router.delete(
         "/api/campaigns/{slug}/sourcebooks/{sourcebook_id}",

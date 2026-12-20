@@ -125,7 +125,7 @@ describe("SourcebookLibraryPanel", () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() =>
-      expect(api.uploadSourcebook).toHaveBeenCalledWith(file, ["Rules"])
+      expect(api.uploadSourcebook).toHaveBeenCalledWith(file, ["Rules"], "crypt-delve")
     );
     expect(await screen.findByText("core-rules.md")).toBeInTheDocument();
 
