@@ -68,4 +68,26 @@ describe("NPC dialogue reset on NPC switch", () => {
       screen.queryByRole("button", { name: /synthesize/i })
     ).not.toBeInTheDocument();
   });
+
+  it("renders only a single DM-Only block when social_stats are present", () => {
+    const npcWithSocialStats: api.NPCDetail = {
+      ...MIRA,
+      dm_only_notes: "Secretly works for the Obsidian Syndicate.",
+      social_stats: {
+        "Persuasion DC": 15,
+        "Insight DC": 13,
+      },
+    };
+    render(<NpcView detail={npcWithSocialStats} ctx={ctx} />);
+
+    // Only one DM-Only badge/block should appear on the NPC view
+    expect(screen.getAllByText(/^dm[- ]only$/i)).toHaveLength(1);
+
+    const dmAside = screen.getByRole("complementary", {
+      name: /dm-only notes/i,
+    });
+    expect(dmAside).toHaveTextContent("Secretly works for the Obsidian Syndicate.");
+    expect(dmAside).toHaveTextContent("Social Stats & DCs");
+    expect(dmAside).toHaveTextContent("Persuasion DC");
+  });
 });

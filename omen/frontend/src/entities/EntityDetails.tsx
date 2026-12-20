@@ -184,26 +184,6 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
             )}
           </div>
         )}
-        {detail.social_stats && Object.keys(detail.social_stats).length > 0 && (
-          <SpoilerGateCallout
-            pillLabel="DM-Only"
-            headerText={`Social Stats & DCs (Hidden from AI ${terms.npc})`}
-          >
-            <div className="flex flex-wrap gap-3 font-mono text-xs">
-              {Object.entries(detail.social_stats).map(([key, val]) => (
-                <RollTriggerButton
-                  key={key}
-                  value={val}
-                  rollLabel={`${detail.name} — ${key}`}
-                  className="rounded-[var(--radius-sm)] border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
-                >
-                  <span style={{ color: "var(--text-muted)" }}>{key}: </span>
-                  <strong style={{ color: "var(--text-primary)" }}>{val}</strong>
-                </RollTriggerButton>
-              ))}
-            </div>
-          </SpoilerGateCallout>
-        )}
         {detail.visibility === "public" || detail.visibility === `npc:${detail.slug}` ? (
           <NPCDialogueBox
             key={`${ctx.campaignSlug}:${detail.slug}`}
@@ -228,7 +208,34 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
         )}
       </Card>
 
-      <DMOnlyCard notes={detail.dm_only_notes} />
+      <DMOnlyCard notes={detail.dm_only_notes}>
+        {detail.social_stats && Object.keys(detail.social_stats).length > 0 && (
+          <div
+            className="space-y-2 border-t pt-3"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <h4
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Social Stats &amp; DCs
+            </h4>
+            <div className="flex flex-wrap gap-3 font-mono text-xs">
+              {Object.entries(detail.social_stats).map(([key, val]) => (
+                <RollTriggerButton
+                  key={key}
+                  value={val}
+                  rollLabel={`${detail.name} — ${key}`}
+                  className="rounded-[var(--radius-sm)] border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                >
+                  <span style={{ color: "var(--text-muted)" }}>{key}: </span>
+                  <strong style={{ color: "var(--text-primary)" }}>{val}</strong>
+                </RollTriggerButton>
+              ))}
+            </div>
+          </div>
+        )}
+      </DMOnlyCard>
     </div>
   );
 }
