@@ -100,7 +100,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
     { id: "encounters", label: terms.encounters, icon: Swords },
     {
       id: "profile",
-      label: `System Profile & ${terms.rulebooks}`,
+      label: "System Profile",
       icon: SlidersHorizontal,
     },
   ];

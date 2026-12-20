@@ -281,7 +281,7 @@ describe("Rendered App Shell Seam", () => {
     expect(within(nav).getByRole("button", { name: /npcs/i })).toHaveTextContent("1");
     expect(within(nav).getByRole("button", { name: /plot threads/i })).toHaveTextContent("1");
     expect(
-      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+      within(nav).getByRole("button", { name: /^system profile$/i })
     ).toBeInTheDocument();
 
     // Right margin rail shows active System Profile and quick-reference ledger
@@ -359,7 +359,7 @@ describe("Rendered App Shell Seam", () => {
 
     const nav = screen.getByRole("navigation", { name: /campaign sections/i });
     await user.click(
-      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+      within(nav).getByRole("button", { name: /^system profile$/i })
     );
 
     const select = await screen.findByRole("combobox", {
@@ -449,7 +449,7 @@ describe("Rendered App Shell Seam", () => {
       within(nav).getByRole("button", { name: /plot threads/i })
     ).toBeInTheDocument();
     expect(
-      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+      within(nav).getByRole("button", { name: /^system profile$/i })
     ).toBeInTheDocument();
 
     const marginRail = screen.getByRole("complementary", {
@@ -497,7 +497,7 @@ describe("Rendered App Shell Seam", () => {
     await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
 
     await user.click(
-      screen.getByRole("button", { name: /system profile & rulebooks/i })
+      screen.getByRole("button", { name: /^system profile$/i })
     );
     const select = await screen.findByRole("combobox", {
       name: /system profile/i,
@@ -569,13 +569,16 @@ describe("Rendered App Shell Seam", () => {
       await within(main).findByRole("heading", { level: 3, name: "The Hollow Crown" })
     ).toBeInTheDocument();
 
-    // System Profile & Rulebooks
+    // System Profile (separate from Sourcebook Library)
     await user.click(
-      within(nav).getByRole("button", { name: /system profile & rulebooks/i })
+      within(nav).getByRole("button", { name: /^system profile$/i })
     );
     expect(
       await within(main).findByRole("combobox", { name: /system profile/i })
     ).toBeInTheDocument();
+    expect(
+      within(main).queryByRole("heading", { name: /sourcebook library/i })
+    ).not.toBeInTheDocument();
 
     // Back to Overview
     await user.click(within(nav).getByRole("button", { name: /overview/i }));
