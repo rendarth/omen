@@ -1,10 +1,12 @@
-import { FormEvent, useState } from "react";
-import { Check, Dices, ScrollText, Trash2, X } from "lucide-react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronRight, Dices, ScrollText, Trash2, X } from "lucide-react";
 import type { DieRoll } from "../api";
 import { useTerms } from "../terminology";
 import { useDiceRoller } from "./DiceRollerContext";
 
 const QUICK_DICE = ["1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "1d100"] as const;
+export const HISTORY_FADE_MS = 4000;
+export const HISTORY_COLLAPSE_MS = 4500;
 
 function dieBadgeStyle(die: DieRoll): React.CSSProperties {
   if (die.dropped) {
@@ -57,6 +59,61 @@ export function DiceRollerDrawer() {
   } = useDiceRoller();
 
   const [expression, setExpression] = useState("1d20");
+  const [fadingRollId, setFadingRollId] = useState<string | null>(null);
+  const [collapsedRollId, setCollapsedRollId] = useState<string | null>(null);
+  const [manualToggle, setManualToggle] = useState<{
+    rollId: string | null;
+    expanded: boolean;
+  } | null>(null);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const latestRollId = history[0]?.id ?? null;
+  const isManualForCurrentRoll =
+    manualToggle !== null && manualToggle.rollId === latestRollId;
+  const historyExpanded = isManualForCurrentRoll
+    ? manualToggle.expanded
+    : latestRollId === null || collapsedRollId !== latestRollId;
+  const historyFading =
+    !isManualForCurrentRoll &&
+    latestRollId !== null &&
+    fadingRollId === latestRollId &&
+    collapsedRollId !== latestRollId;
+
+  function clearAutoCollapseTimers() {
+    if (fadeTimerRef.current !== null) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    if (collapseTimerRef.current !== null) {
+      clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    clearAutoCollapseTimers();
+    if (!latestRollId) {
+      return;
+    }
+
+    fadeTimerRef.current = setTimeout(() => {
+      setFadingRollId(latestRollId);
+    }, HISTORY_FADE_MS);
+
+    collapseTimerRef.current = setTimeout(() => {
+      setCollapsedRollId(latestRollId);
+    }, HISTORY_COLLAPSE_MS);
+
+    return () => {
+      clearAutoCollapseTimers();
+    };
+  }, [latestRollId]);
+
+  function handleToggleHistory() {
+    clearAutoCollapseTimers();
+    setManualToggle({ rollId: latestRollId, expanded: !historyExpanded });
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -244,8 +301,41 @@ export function DiceRollerDrawer() {
             </div>
           )}
 
+          {/* Roll history header toggle */}
+          {history.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleHistory}
+              aria-expanded={historyExpanded}
+              className="flex w-full items-center justify-between border-b px-4 py-2 text-xs font-medium transition-colors hover:opacity-90"
+              style={{
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <span className="flex items-center gap-1.5">
+                {historyExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>Roll History ({history.length})</span>
+              </span>
+              <span style={{ color: "var(--text-muted)" }}>
+                {historyExpanded ? "Hide" : "Show"}
+              </span>
+            </button>
+          )}
+
           {/* Roll history */}
-          <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
+          {(history.length === 0 || historyExpanded) && (
+            <div
+              data-testid="roll-history-list"
+              data-fading={historyFading ? "true" : undefined}
+              className={`flex-1 space-y-2 overflow-y-auto px-4 py-3 transition-opacity duration-500 ${
+                historyFading ? "opacity-0" : "opacity-100"
+              }`}
+            >
             {history.length === 0 ? (
               <p className="text-center text-xs" style={{ color: "var(--text-muted)" }}>
                 {`Rolls stay private in your ${terms.dm} scratchpad unless logged to a ${terms.session}.`}
@@ -344,6 +434,7 @@ export function DiceRollerDrawer() {
               })
             )}
           </div>
+          )}
         </aside>
       )}
     </>

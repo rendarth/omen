@@ -1,12 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as api from "../api";
 import {
   DiceRollerProvider,
   useDiceRoller,
 } from "../dice/DiceRollerContext";
-import { DiceRollerDrawer } from "../dice/DiceRollerDrawer";
+import {
+  DiceRollerDrawer,
+  HISTORY_COLLAPSE_MS,
+  HISTORY_FADE_MS,
+} from "../dice/DiceRollerDrawer";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -221,5 +225,64 @@ describe("DiceRollerDrawer", () => {
       expect(screen.getByText("Stealth")).toBeInTheDocument();
       expect(screen.getByTestId("roll-total")).toHaveTextContent("20");
     });
+  });
+
+  it("auto-fades and collapses roll history after a new roll, and lets users re-expand it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      mockRollDice.mockResolvedValueOnce({
+        expression: "1d20",
+        label: null,
+        terms: [],
+        rolls: [
+          {
+            sides: 20,
+            value: 15,
+            kept: true,
+            dropped: false,
+            exploded: false,
+            is_crit: false,
+            is_fumble: false,
+          },
+        ],
+        modifier: 0,
+        total: 15,
+        appended_to_session: false,
+      });
+
+      render(
+        <DiceRollerProvider>
+          <DiceRollerDrawer />
+        </DiceRollerProvider>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Open Dice Roller" }));
+      await user.click(screen.getByRole("button", { name: "Roll" }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("roll-total")).toHaveTextContent("15");
+      });
+      expect(screen.getByTestId("roll-history-list")).not.toHaveAttribute("data-fading");
+
+      act(() => {
+        vi.advanceTimersByTime(HISTORY_FADE_MS);
+      });
+      expect(screen.getByTestId("roll-history-list")).toHaveAttribute("data-fading", "true");
+
+      act(() => {
+        vi.advanceTimersByTime(HISTORY_COLLAPSE_MS - HISTORY_FADE_MS);
+      });
+      expect(screen.queryByTestId("roll-history-list")).not.toBeInTheDocument();
+
+      // User can expand roll history again to inspect past rolls
+      const toggleBtn = screen.getByRole("button", { name: /roll history \(1\)/i });
+      expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+      await user.click(toggleBtn);
+      expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("roll-total")).toHaveTextContent("15");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
