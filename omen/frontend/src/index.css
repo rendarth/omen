@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@theme {
+  --color-paper: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-elevated);
+  --color-rule: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+  --color-ink-faint: var(--text-muted);
+  --color-accent: var(--accent-primary);
+  --color-accent-soft: var(--accent-subtle);
+}
+
 :root {
   /* Editorial tabletop-notebook dark-mode-first defaults (generic profile) */
   --bg-canvas: #111110;

@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode } from "react";
 import { Lock } from "lucide-react";
+import { Card } from "../components/Card";
 import { MarkdownProse } from "../MarkdownProse";
 import { useTerms } from "../terminology";
 
@@ -79,15 +80,12 @@ export function DMOnlyCard({
 }) {
   const terms = useTerms();
   return (
-    <aside
+    <Card
+      as="aside"
+      variant="dm-only"
       aria-label="DM-Only Notes and Synthesis"
-      className="space-y-4 border border-l-2 p-5 lg:sticky lg:top-6"
-      style={{
-        backgroundColor: "var(--spoiler-dm-bg)",
-        borderColor: "var(--border-subtle)",
-        borderLeftColor: "var(--spoiler-dm-border)",
-        borderRadius: "var(--radius-md)",
-      }}
+      className="lg:sticky lg:top-6"
+      bodyClassName="space-y-4"
     >
       <div className="flex flex-wrap items-center gap-2">
         <DMOnlyPill />
@@ -111,7 +109,7 @@ export function DMOnlyCard({
         )}
       </div>
       {children}
-    </aside>
+    </Card>
   );
 }
 

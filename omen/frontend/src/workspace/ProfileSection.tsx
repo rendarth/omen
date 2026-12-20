@@ -1,4 +1,5 @@
 import type { CampaignDetail, SystemProfile } from "../api";
+import { Card } from "../components/Card";
 import { SourcebookLibraryPanel } from "../SourcebookLibraryPanel";
 import { useTerms } from "../terminology";
 
@@ -76,14 +77,7 @@ export function ProfileSection({
       </h1>
     </header>
 
-    <section
-      className="border p-5"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        borderRadius: "var(--radius-md)",
-      }}
-    >
+    <Card>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-medium">
@@ -105,7 +99,7 @@ export function ProfileSection({
           className="border px-3 py-1.5 text-sm outline-none"
         />
       </div>
-    </section>
+    </Card>
 
     <SourcebookLibraryPanel
       key={`${campaign.slug}-${campaign.system_profile}`}

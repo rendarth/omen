@@ -1,5 +1,6 @@
 import { CSSProperties, useCallback, useEffect, useState } from "react";
 import { Minus, Plus, Sparkles } from "lucide-react";
+import { Card } from "./components/Card";
 import {
   createAdventureRail,
   extractAdventureRail,
@@ -228,15 +229,8 @@ export function AdventureRailPanel({
   const hasRail = rail !== null;
 
   return (
-    <section
-      className="mt-6 border p-5"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        borderRadius: "var(--radius-md)",
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+    <Card className="mt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3" style={{ borderColor: "var(--border-subtle)" }}>
         <div>
           <h3 className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
             {terms.adventure_rail}
@@ -543,6 +537,6 @@ export function AdventureRailPanel({
           </p>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

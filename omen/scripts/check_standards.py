@@ -13,6 +13,11 @@
 - hex colors:   no hard-coded `#RGB`/`#RRGGBB` hex colors in `frontend/src/**/*.tsx`;
                 use design-system CSS tokens (`docs/ui-design-system.md`). Opt out with `// color-ok: <reason>`.
 - css tokens:   every `var(--...)` in `frontend/src/**/*.{ts,tsx,css}` must be declared in `frontend/src/index.css`.
+- radius:       no bare Tailwind `rounded`, `rounded-sm|md|lg|xl|2xl|3xl` in `frontend/src/**/*.tsx`;
+                use `rounded-[var(--radius-sm)]` / `rounded-[var(--radius-md)]` (or `rounded-full` / `// radius-ok: <reason>`).
+- grid 1fr:     no `grid-cols-[..._1fr]` without `minmax(0,1fr)` in `frontend/src/**/*.tsx`.
+- theme colors: every custom semantic utility (`bg-surface`, `text-ink`, `border-rule`, etc.) used in `frontend/src/**/*.tsx`
+                must have a matching `--color-*` declaration in `frontend/src/index.css`.
 - env vars:     `frontend/src/` must not mention unprefixed `OLLAMA_BASE_URL`, `LOCAL_TTS_URL`, or `PIPER_MODEL` (must be `OMEN_`-prefixed).
 - api mocks:    every `key: vi.fn()` inside `vi.mock("../api", ...)` must exist as an export of `frontend/src/api.ts`.
 - file length:  no non-test source file may exceed MAX_LINES.
@@ -408,6 +413,64 @@ def check_unprefixed_env_vars(errors: list[str]) -> None:
 _HEADING_TERM_RE = re.compile(
     r"<h[1-6][^>]*>\s*(Adventure Rail|Bestiary|Encounters|Plot Threads|Quests|Rulebooks|Sessions)\s*</h[1-6]>"
 )
+_BARE_RADIUS_RE = re.compile(
+    r'(?:(?<=[\s"\'`])|^)rounded(?:-(?:sm|md|lg|xl|2xl|3xl))?(?=(?:[\s"\'`]|$))'
+)
+_GRID_1FR_RE = re.compile(r"grid-cols-\[[^\]]*_1fr\]")
+_SEMANTIC_THEME_UTIL_RE = re.compile(
+    r"(?<![a-zA-Z0-9-])(?:bg|text|border)-(paper|surface-hover|surface|rule|ink-muted|ink-faint|ink|accent-soft|accent)(?![a-zA-Z0-9-])"
+)
+
+
+def check_hardcoded_radius(errors: list[str]) -> None:
+    """Flag bare Tailwind rounded* classes that bypass --radius-sm / --radius-md."""
+    for path in sorted(tsx_files()):
+        if path.suffix != ".tsx":
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if "radius-ok:" in line or "className" not in line:
+                continue
+            m = _BARE_RADIUS_RE.search(line)
+            if m:
+                errors.append(
+                    f"{rel}:{n}: hardcoded `{m.group(0)}`; use `rounded-[var(--radius-sm)]`"
+                    " or `rounded-[var(--radius-md)]` (or `// radius-ok: <reason>`)"
+                )
+
+
+def check_grid_1fr_overflow(errors: list[str]) -> None:
+    """Flag arbitrary grid-cols-[..._1fr] tracks that can blow out horizontally."""
+    for path in sorted(tsx_files()):
+        if path.suffix != ".tsx":
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = _GRID_1FR_RE.search(line)
+            if m:
+                errors.append(
+                    f"{rel}:{n}: `{m.group(0)}` risks horizontal overflow; use `minmax(0,1fr)`"
+                )
+
+
+def check_theme_color_utilities(errors: list[str]) -> None:
+    """Ensure custom semantic Tailwind color utilities are declared in index.css @theme."""
+    index_css = ROOT / "frontend" / "src" / "index.css"
+    if not index_css.exists():
+        return
+    declared = set(CSS_TOKEN_DECL_RE.findall(index_css.read_text(encoding="utf-8")))
+    for path in sorted(tsx_files()):
+        if path.suffix != ".tsx":
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for name in _SEMANTIC_THEME_UTIL_RE.findall(line):
+                token = f"--color-{name}"
+                if token not in declared:
+                    errors.append(
+                        f"{rel}:{n}: semantic Tailwind utility uses undeclared `{token}`;"
+                        " declare it in frontend/src/index.css @theme"
+                    )
 
 
 def check_hardcoded_canonical_terms(errors: list[str]) -> None:
@@ -495,6 +558,9 @@ def main() -> int:
     check_route_imports(errors)
     check_hardcoded_hex_colors(errors)
     check_css_tokens(errors)
+    check_hardcoded_radius(errors)
+    check_grid_1fr_overflow(errors)
+    check_theme_color_utilities(errors)
     check_unprefixed_env_vars(errors)
     check_api_mock_keys(errors)
     check_lucide_stroke_width(errors)

@@ -188,7 +188,7 @@ export function SessionZeroPanel({
   return (
     <section
       aria-label={`${terms.session} 0 Guided Workflow`}
-      className="space-y-6 rounded border p-4"
+      className="space-y-6 rounded-[var(--radius-sm)] border p-4"
       style={{
         backgroundColor: "var(--bg-elevated)",
         borderColor: "var(--border-subtle)",
@@ -213,7 +213,7 @@ export function SessionZeroPanel({
               aria-label="Synthesis Agent"
               value={selectedAgentId}
               onChange={(e) => setSelectedAgentId(e.target.value)}
-              className="w-full rounded border px-2.5 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -239,7 +239,7 @@ export function SessionZeroPanel({
               value={hookPrompt}
               onChange={(e) => setHookPrompt(e.target.value)}
               placeholder="e.g., Focus on maritime mystery"
-              className="w-full rounded border px-2.5 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -253,7 +253,7 @@ export function SessionZeroPanel({
             type="button"
             onClick={() => void handleSynthesizeHooks()}
             disabled={synthesizingHooks}
-            className="rounded px-3 py-1.5 text-xs font-medium"
+            className="rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium"
             style={ACCENT_BTN_STYLE}
           >
             {synthesizingHooks ? "Synthesizing..." : "Synthesize Hooks"}
@@ -263,7 +263,7 @@ export function SessionZeroPanel({
               type="button"
               onClick={() => void handleAppendToPrep()}
               disabled={appendingPrep}
-              className="rounded border px-3 py-1.5 text-xs font-medium"
+              className="rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium"
               style={{
                 borderColor: "var(--border-subtle)",
                 backgroundColor: "var(--bg-surface)",
@@ -293,7 +293,7 @@ export function SessionZeroPanel({
               rows={5}
               value={hookDraft}
               onChange={(e) => setHookDraft(e.target.value)}
-              className="w-full rounded border p-2 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border p-2 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -320,7 +320,7 @@ export function SessionZeroPanel({
             type="button"
             onClick={() => void handleRollPc()}
             disabled={rollingPc}
-            className="rounded border px-3 py-1.5 text-xs font-medium"
+            className="rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium"
             style={{
               borderColor: "var(--border-subtle)",
               backgroundColor: "var(--bg-surface)",
@@ -339,7 +339,7 @@ export function SessionZeroPanel({
               value={pcName}
               onChange={(e) => setPcName(e.target.value)}
               placeholder="Character name"
-              className="w-full rounded border px-2.5 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -353,7 +353,7 @@ export function SessionZeroPanel({
               aria-label="Level"
               value={pcLevel}
               onChange={(e) => setPcLevel(e.target.value)}
-              className="w-full rounded border px-2 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2 py-1.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -367,7 +367,7 @@ export function SessionZeroPanel({
               aria-label="Max HP"
               value={pcHpMax}
               onChange={(e) => setPcHpMax(e.target.value)}
-              className="w-full rounded border px-2 py-1.5 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border px-2 py-1.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -377,7 +377,7 @@ export function SessionZeroPanel({
           <button
             type="submit"
             disabled={creatingPc || !pcName.trim()}
-            className="rounded px-3 py-1.5 text-xs font-medium"
+            className="rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium"
             style={ACCENT_BTN_STYLE}
           >
             {creatingPc ? "Adding..." : `Add ${terms.pc}`}
@@ -392,7 +392,7 @@ export function SessionZeroPanel({
 
         {rolledPc && (
           <div
-            className="space-y-2 rounded border p-3 text-xs"
+            className="space-y-2 rounded-[var(--radius-sm)] border p-3 text-xs"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
@@ -420,7 +420,7 @@ export function SessionZeroPanel({
                 type="button"
                 disabled={savingRolledPc}
                 onClick={() => void handleSaveRolledPc()}
-                className="rounded px-2.5 py-1 text-xs font-medium"
+                className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium"
                 style={ACCENT_BTN_STYLE}
               >
                 {savingRolledPc ? "Saving..." : `Save Rolled ${terms.pc}`}
@@ -428,7 +428,7 @@ export function SessionZeroPanel({
               <button
                 type="button"
                 onClick={() => setRolledPc(null)}
-                className="rounded border px-2.5 py-1 text-xs"
+                className="rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs"
                 style={{ borderColor: "var(--border-subtle)" }}
               >
                 Discard Roll
@@ -442,7 +442,7 @@ export function SessionZeroPanel({
             {pcs.map((pc) => (
               <li
                 key={pc.slug}
-                className="flex items-center justify-between rounded border px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-[var(--radius-sm)] border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",

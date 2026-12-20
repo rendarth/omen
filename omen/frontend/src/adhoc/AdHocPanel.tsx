@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Card } from "../components/Card";
 import {
   ArrowUpRight,
   Check,
@@ -231,13 +232,7 @@ export function AdHocPanel({
       )}
 
       {/* Mid-session Roll Tables */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>
-            Quick Roll Tables
-          </h2>
-        </div>
-
+      <Card title="Quick Roll Tables" titleAs="h2" bodyClassName="space-y-3">
         {rollTables.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             No roll tables declared on the active System Profile.
@@ -306,7 +301,7 @@ export function AdHocPanel({
             ))}
           </div>
         )}
-      </section>
+      </Card>
 
       {/* Ephemeral Scratch Cards */}
       <section className="space-y-3">
@@ -333,14 +328,11 @@ export function AdHocPanel({
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {cards.map((card) => (
-              <article
+              <Card
                 key={card.scratch_id}
-                className="flex flex-col gap-4 border p-4"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-subtle)",
-                  borderRadius: "var(--radius-sm)",
-                }}
+                as="article"
+                padding="sm"
+                bodyClassName="flex flex-col gap-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -576,7 +568,7 @@ export function AdHocPanel({
                     </button>
                   )}
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
         )}

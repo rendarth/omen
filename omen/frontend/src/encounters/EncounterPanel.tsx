@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Card } from "../components/Card";
 import {
   ArrowDownUp,
   Plus,
@@ -306,18 +307,18 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-500/40 bg-red-500/10 text-sm text-red-200">
+        <div className="p-3 rounded-[var(--radius-sm)] border border-red-500/40 bg-red-500/10 text-sm text-red-200">
           {error}
         </div>
       )}
       {statusMsg && (
-        <div className="p-3 rounded border border-emerald-500/40 bg-emerald-500/10 text-sm text-emerald-200">
+        <div className="p-3 rounded-[var(--radius-sm)] border border-emerald-500/40 bg-emerald-500/10 text-sm text-emerald-200">
           {statusMsg}
         </div>
       )}
 
       {/* Generator Controls */}
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
+      <Card bodyClassName="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">Difficulty</span>
@@ -325,7 +326,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               aria-label="Difficulty"
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
             >
               {DEFAULT_DIFFICULTIES.map((d) => (
                 <option key={d.value} value={d.value}>
@@ -343,7 +344,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               value={theme}
               onChange={(e) => setTheme(e.target.value)}
               placeholder="e.g. goblin, undead, cultist"
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
             />
           </label>
 
@@ -361,17 +362,17 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               type="button"
               onClick={() => void handleGenerate()}
               disabled={generating}
-              className="inline-flex items-center gap-2 rounded bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" strokeWidth={1.75} />
               {generating ? "Generating..." : `Generate ${terms.encounter}`}
             </button>
           </div>
         </div>
-      </section>
+      </Card>
 
       {/* Active Combatant Tracker */}
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
+      <Card bodyClassName="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
             aria-label={`${terms.encounter} Name`}
@@ -388,7 +389,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
                 aria-label={`Attach to ${terms.session}`}
                 value={sessionSlug}
                 onChange={(e) => setSessionSlug(e.target.value)}
-                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-sm"
+                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-sm"
               >
                 <option value="">Unassigned</option>
                 {sessions.map((s) => (
@@ -402,7 +403,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             <button
               type="button"
               onClick={() => setSortByInit((v) => !v)}
-              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
             >
               <ArrowDownUp className="w-3.5 h-3.5" strokeWidth={1.75} />
               {sortByInit ? "Sorted by Init" : "Sort by Init"}
@@ -411,7 +412,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             <button
               type="button"
               onClick={addBlankCombatant}
-              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               Add Combatant
@@ -421,7 +422,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               type="button"
               onClick={() => void handleSave()}
               disabled={saving}
-              className="inline-flex items-center gap-1 rounded bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
               {saving ? "Saving..." : `Save ${terms.encounter}`}
@@ -462,13 +463,10 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             ))}
           </div>
         )}
-      </section>
+      </Card>
 
       {/* Saved Encounters */}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          Saved {terms.encounters}
-        </h2>
+      <Card title={`Saved ${terms.encounters}`} titleAs="h2" bodyClassName="space-y-2">
         {loading ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading...</p>
         ) : savedEncounters.length === 0 ? (
@@ -480,7 +478,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             {savedEncounters.map((enc) => (
               <div
                 key={enc.slug}
-                className="flex items-center justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
+                className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
               >
                 <button
                   type="button"
@@ -505,7 +503,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             ))}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

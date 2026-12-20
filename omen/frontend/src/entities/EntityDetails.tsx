@@ -1,3 +1,4 @@
+import { Card } from "../components/Card";
 import { NPCDialogueBox } from "../NPCDialogueBox";
 import { SynthesisBox } from "../SynthesisBox";
 import {
@@ -42,7 +43,7 @@ export function SessionView({
         />
       )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <div className="space-y-5">
+      <Card variant="elevated" bodyClassName="space-y-5">
         <EditorialSection
           heading={`Pre-${label} Prep`}
           content={detail.prep}
@@ -58,7 +59,7 @@ export function SessionView({
           content={detail.recap}
           emptyLabel="No recap written yet."
         />
-      </div>
+      </Card>
 
       <DMOnlyCard notes={detail.dm_only_notes}>
         <SynthesisBox
@@ -92,11 +93,11 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
   const terms = useTerms();
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <div className="space-y-5">
+      <Card variant="elevated" bodyClassName="space-y-5">
         <div
           className="flex flex-wrap gap-x-6 gap-y-2 border px-3.5 py-2.5 text-xs"
           style={{
-            backgroundColor: "var(--bg-elevated)",
+            backgroundColor: "var(--bg-surface)",
             borderColor: "var(--border-subtle)",
             borderRadius: "var(--radius-sm)",
           }}
@@ -150,10 +151,12 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
               <div className="flex flex-wrap gap-2 text-xs">
                 {detail.disposition && (
                   <span
-                    className="rounded px-2 py-0.5 font-medium capitalize"
+                    className="border px-2 py-0.5 font-medium capitalize"
                     style={{
-                      backgroundColor: "var(--bg-elevated)",
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-subtle)",
                       color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
                     }}
                   >
                     Disposition: {detail.disposition}
@@ -161,10 +164,12 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
                 )}
                 {detail.resistance && (
                   <span
-                    className="rounded px-2 py-0.5 font-medium capitalize"
+                    className="border px-2 py-0.5 font-medium capitalize"
                     style={{
-                      backgroundColor: "var(--bg-elevated)",
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-subtle)",
                       color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
                     }}
                   >
                     Resistance: {detail.resistance}
@@ -190,7 +195,7 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
                   key={key}
                   value={val}
                   rollLabel={`${detail.name} — ${key}`}
-                  className="rounded border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                  className="rounded-[var(--radius-sm)] border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                 >
                   <span style={{ color: "var(--text-muted)" }}>{key}: </span>
                   <strong style={{ color: "var(--text-primary)" }}>{val}</strong>
@@ -221,7 +226,7 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
             </p>
           </SpoilerGateCallout>
         )}
-      </div>
+      </Card>
 
       <DMOnlyCard notes={detail.dm_only_notes} />
     </div>
@@ -235,14 +240,14 @@ export function ThreadView({
 }: DetailProps<PlotThreadDetail>) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <div className="space-y-5">
+      <Card variant="elevated" bodyClassName="space-y-5">
         <div className="text-xs">
           <span style={{ color: "var(--text-muted)" }}>Status: </span>
           <span
             className="border px-2 py-0.5 font-mono uppercase"
             style={{
               borderColor: "var(--border-subtle)",
-              backgroundColor: "var(--bg-elevated)",
+              backgroundColor: "var(--bg-surface)",
               borderRadius: "var(--radius-sm)",
             }}
           >
@@ -264,7 +269,7 @@ export function ThreadView({
           content={detail.what_might_happen}
           emptyLabel="No future developments drafted."
         />
-      </div>
+      </Card>
 
       <DMOnlyCard notes={detail.dm_only_notes}>
         <SynthesisBox
@@ -297,7 +302,7 @@ export function QuestView({ detail }: DetailProps<QuestDetail>) {
   const terms = useTerms();
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <div className="space-y-5">
+      <Card variant="elevated" bodyClassName="space-y-5">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div>
             <span style={{ color: "var(--text-muted)" }}>Status: </span>
@@ -305,7 +310,7 @@ export function QuestView({ detail }: DetailProps<QuestDetail>) {
               className="border px-2 py-0.5 font-mono uppercase"
               style={{
                 borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-elevated)",
+                backgroundColor: "var(--bg-surface)",
                 borderRadius: "var(--radius-sm)",
               }}
             >
@@ -329,7 +334,7 @@ export function QuestView({ detail }: DetailProps<QuestDetail>) {
           content={detail.stakes_rewards}
           emptyLabel="No stakes or rewards recorded."
         />
-      </div>
+      </Card>
 
       <DMOnlyCard notes={detail.dm_only_notes} />
     </div>
