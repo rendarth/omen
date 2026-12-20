@@ -149,6 +149,7 @@ export async function switchCampaignSystemProfile(
 export {
   attachSourcebookToCampaign,
   attachSourcebookToProfile,
+  resyncSourcebook,
   deleteSourcebook,
   detachSourcebookFromCampaign,
   detachSourcebookFromProfile,

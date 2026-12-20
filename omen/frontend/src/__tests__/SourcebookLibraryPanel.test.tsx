@@ -12,6 +12,7 @@ vi.mock("../api", async (importOriginal) => {
     listCampaignSourcebooks: vi.fn(),
     uploadSourcebook: vi.fn(),
     updateSourcebookTags: vi.fn(),
+    resyncSourcebook: vi.fn(),
     deleteSourcebook: vi.fn(),
     attachSourcebookToProfile: vi.fn(),
     detachSourcebookFromProfile: vi.fn(),
@@ -183,5 +184,36 @@ describe("SourcebookLibraryPanel", () => {
       await screen.findByText("Global library lore excerpt.")
     ).toBeInTheDocument();
     expect(api.searchSourcebooks).toHaveBeenCalledWith("lore", 8);
+  });
+
+  it("re-triggers indexing and shows confirmation when Force Resync is clicked", async () => {
+    vi.mocked(api.resyncSourcebook).mockResolvedValue({
+      ...MOCK_BOOK,
+      chunk_count: 6,
+      bestiary_entries_synced: 3,
+      parse_warning: null,
+    });
+
+    render(
+      <TerminologyContext.Provider value={resolveTerms(null)}>
+        <SourcebookLibraryPanel
+          profileId="generic"
+          profileName="Generic Fantasy"
+          campaignSlug="crypt-delve"
+          campaignName="Crypt Delve"
+        />
+      </TerminologyContext.Provider>
+    );
+
+    expect(await screen.findByText("sunken-crypt.pdf")).toBeInTheDocument();
+    const resyncBtn = screen.getByRole("button", { name: "Force Resync" });
+    fireEvent.click(resyncBtn);
+
+    await waitFor(() =>
+      expect(api.resyncSourcebook).toHaveBeenCalledWith("sb-1", "crypt-delve")
+    );
+    expect(
+      await screen.findByRole("status")
+    ).toHaveTextContent(/Resynced sunken-crypt\.pdf \(6 chunks, 3 Bestiary entries\)/i);
   });
 });

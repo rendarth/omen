@@ -7,6 +7,7 @@ import {
   detachSourcebookFromProfile,
   listCampaignSourcebooks,
   listSourcebooks,
+  resyncSourcebook,
   searchCampaignSourcebooks,
   searchSourcebooks,
   updateSourcebookTags,
@@ -61,6 +62,7 @@ export function SourcebookLibraryPanel({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resyncingId, setResyncingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -190,6 +192,35 @@ export function SourcebookLibraryPanel({
       );
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleResync = async (book: SourcebookSummary) => {
+    setBusyId(book.id);
+    setResyncingId(book.id);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await resyncSourcebook(book.id, campaignSlug);
+      setLibrary((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
+      if (updated.parse_warning) {
+        setError(updated.parse_warning);
+      } else {
+        const bestiaryNote =
+          updated.bestiary_entries_synced && updated.bestiary_entries_synced > 0
+            ? `, ${updated.bestiary_entries_synced} ${terms.bestiary} ${updated.bestiary_entries_synced === 1 ? "entry" : "entries"}`
+            : "";
+        setStatusMessage(
+          `Resynced ${updated.filename} (${updated.chunk_count} ${updated.chunk_count === 1 ? "chunk" : "chunks"}${bestiaryNote}).`
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to resync Sourcebook."
+      );
+    } finally {
+      setBusyId(null);
+      setResyncingId(null);
     }
   };
 
@@ -408,6 +439,18 @@ export function SourcebookLibraryPanel({
                         </button>
                       </>
                     )}
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void handleResync(book)}
+                      className="border px-2 py-1 disabled:opacity-50"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      {resyncingId === book.id ? "Resyncing..." : "Force Resync"}
+                    </button>
                     <button
                       type="button"
                       disabled={disabled}

@@ -45,6 +45,20 @@ export async function updateSourcebookTags(
   return handleResponse<SourcebookSummary>(res);
 }
 
+export async function resyncSourcebook(
+  sourcebookId: string,
+  campaignSlug?: string
+): Promise<SourcebookSummary> {
+  const params = campaignSlug
+    ? `?campaign_slug=${encodeURIComponent(campaignSlug)}`
+    : "";
+  const res = await fetch(
+    `/api/sourcebooks/${encodeURIComponent(sourcebookId)}/resync${params}`,
+    { method: "POST" }
+  );
+  return handleResponse<SourcebookSummary>(res);
+}
+
 export async function deleteSourcebook(sourcebookId: string): Promise<void> {
   const res = await fetch(
     `/api/sourcebooks/${encodeURIComponent(sourcebookId)}`,

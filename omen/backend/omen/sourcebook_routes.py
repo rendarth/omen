@@ -88,6 +88,22 @@ def build_sourcebook_router(
         except InvalidSourcebookTagError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    @router.post("/api/sourcebooks/{sourcebook_id}/resync", response_model=SourcebookSummary)
+    def resync_sourcebook(
+        sourcebook_id: str,
+        campaign_slug: str | None = Query(default=None),
+    ) -> SourcebookSummary:
+        try:
+            summary = sourcebooks.resync(sourcebook_id)
+        except SourcebookNotFoundError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except UnsupportedSourcebookError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if campaign_slug:
+            campaigns.get(campaign_slug)
+            summary = _sync_bestiary_for_campaign(summary, campaign_slug)
+        return summary
+
     @router.delete("/api/sourcebooks/{sourcebook_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_sourcebook(sourcebook_id: str) -> None:
         try:

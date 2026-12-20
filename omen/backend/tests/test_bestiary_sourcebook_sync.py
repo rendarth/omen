@@ -73,3 +73,38 @@ def test_upload_bestiary_sourcebook_with_no_stat_blocks_returns_parse_warning(
     assert summary["bestiary_entries_synced"] == 0
     assert summary["parse_warning"] is not None
     assert "No monster stat blocks" in summary["parse_warning"]
+
+
+def test_force_resync_reindexes_sourcebook_and_updates_bestiary(tmp_path: Path) -> None:
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+
+    create_resp = client.post("/api/campaigns", json={"name": "Ashen Vale"})
+    slug = create_resp.json()["slug"]
+
+    md_content = b"# Iron Golem\nLarge construct\nArmor Class: 20\nHit Points: 210\nChallenge: 16\n"
+    # Upload globally without campaign_slug first
+    upload_resp = client.post(
+        "/api/sourcebooks",
+        files={"file": ("constructs.md", md_content, "text/markdown")},
+        data={"tags": ["Bestiary"]},
+    )
+    assert upload_resp.status_code == 201
+    book_id = upload_resp.json()["id"]
+
+    # Force resync against the campaign
+    resync_resp = client.post(
+        f"/api/sourcebooks/{book_id}/resync",
+        params={"campaign_slug": slug},
+    )
+    assert resync_resp.status_code == 200
+    resynced = resync_resp.json()
+    assert resynced["chunk_count"] >= 1
+    assert resynced["bestiary_entries_synced"] == 1
+    assert resynced["parse_warning"] is None
+
+    bestiary_resp = client.get(f"/api/campaigns/{slug}/bestiary")
+    entries = {e["name"]: e for e in bestiary_resp.json()}
+    assert "Iron Golem" in entries
+    assert entries["Iron Golem"]["defense"] == 20
+    assert entries["Iron Golem"]["max_hp"] == 210
