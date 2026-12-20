@@ -455,7 +455,7 @@ export function BestiaryPanel({ campaignSlug }: BestiaryPanelProps) {
                         <RollTriggerButton
                           value={atk}
                           rollLabel={`${selected.name} — ${atk}`}
-                          className="rounded border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                          className="rounded-[var(--radius-sm)] border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                         >
                           {atk}
                         </RollTriggerButton>

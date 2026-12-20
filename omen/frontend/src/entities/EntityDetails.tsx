@@ -195,7 +195,7 @@ export function NpcView({ detail, ctx }: DetailProps<NPCDetail>) {
                   key={key}
                   value={val}
                   rollLabel={`${detail.name} — ${key}`}
-                  className="rounded border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                  className="rounded-[var(--radius-sm)] border border-transparent px-1.5 py-0.5 text-left transition-colors hover:border-[var(--accent-primary)]"
                 >
                   <span style={{ color: "var(--text-muted)" }}>{key}: </span>
                   <strong style={{ color: "var(--text-primary)" }}>{val}</strong>

@@ -307,12 +307,12 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-500/40 bg-red-500/10 text-sm text-red-200">
+        <div className="p-3 rounded-[var(--radius-sm)] border border-red-500/40 bg-red-500/10 text-sm text-red-200">
           {error}
         </div>
       )}
       {statusMsg && (
-        <div className="p-3 rounded border border-emerald-500/40 bg-emerald-500/10 text-sm text-emerald-200">
+        <div className="p-3 rounded-[var(--radius-sm)] border border-emerald-500/40 bg-emerald-500/10 text-sm text-emerald-200">
           {statusMsg}
         </div>
       )}

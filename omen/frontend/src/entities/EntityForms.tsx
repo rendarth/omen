@@ -271,7 +271,7 @@ export function NpcFields({ form, setField, ctx }: FormProps<NpcForm>) {
             Social Difficulty Tuning
           </h4>
           <span
-            className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+            className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
             style={{
               backgroundColor: "var(--spoiler-dm-bg)",
               color: "var(--spoiler-dm-border)",

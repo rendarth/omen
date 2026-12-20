@@ -28,7 +28,7 @@ export function CombatantCard({
   const statEntries = Object.entries(c.stats ?? {});
 
   return (
-    <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2">
+    <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-medium">{c.label}</span>
@@ -52,14 +52,14 @@ export function CombatantCard({
               type="number"
               value={c.initiative ?? ""}
               onChange={(e) => onSetInitiative(e.target.value)}
-              className="w-14 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs"
+              className="w-14 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs"
             />
           </label>
 
           <RollTriggerButton
             expression="1d20"
             rollLabel={`${c.label} — Initiative`}
-            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-2 py-0.5 text-xs hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-0.5 text-xs hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
           >
             <Dices className="w-3.5 h-3.5" strokeWidth={1.75} />
             Roll Init
@@ -74,7 +74,7 @@ export function CombatantCard({
               key={delta}
               type="button"
               onClick={() => onAdjustHp(delta)}
-              className="rounded border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-mono hover:bg-[var(--bg-surface)]"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-mono hover:bg-[var(--bg-surface)]"
             >
               {delta > 0 ? `+${delta}` : `${delta}`}
             </button>
@@ -84,7 +84,7 @@ export function CombatantCard({
             type="button"
             aria-label={`Duplicate ${c.label}`}
             onClick={onDuplicate}
-            className="rounded border border-[var(--border-subtle)] p-1 text-xs hover:bg-[var(--bg-surface)]"
+            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-1 text-xs hover:bg-[var(--bg-surface)]"
           >
             <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
@@ -93,7 +93,7 @@ export function CombatantCard({
             type="button"
             aria-label={`Remove ${c.label}`}
             onClick={onRemove}
-            className="rounded border border-[var(--border-subtle)] p-1 text-xs text-red-400 hover:bg-[var(--bg-surface)]"
+            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-1 text-xs text-red-400 hover:bg-[var(--bg-surface)]"
           >
             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
@@ -108,7 +108,7 @@ export function CombatantCard({
               key={`atk-${idx}`}
               value={atk}
               rollLabel={`${c.label} — ${atk}`}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-mono hover:border-[var(--accent-primary)]"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-mono hover:border-[var(--accent-primary)]"
             >
               {atk}
             </RollTriggerButton>
@@ -118,7 +118,7 @@ export function CombatantCard({
               key={`stat-${key}`}
               value={val as string | number | boolean | null}
               rollLabel={`${c.label} — ${key}`}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-mono hover:border-[var(--accent-primary)]"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-mono hover:border-[var(--accent-primary)]"
             >
               {key}: {String(val)}
             </RollTriggerButton>
@@ -155,7 +155,7 @@ export function CombatantCard({
               onAddStatus();
             }
           }}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs w-32"
+          className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs w-32"
         />
       </div>
     </div>

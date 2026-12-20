@@ -114,7 +114,7 @@ export function DiceRollerDrawer() {
                 Dice Roller
               </h2>
               <span
-                className="rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wider"
+                className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] uppercase tracking-wider"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
                   color: "var(--text-muted)",

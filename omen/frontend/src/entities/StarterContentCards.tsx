@@ -68,7 +68,7 @@ function CardFooter({
           data-action="save"
           disabled={card.saved || card.saving || card.regenerating}
           onClick={onSave}
-          className="rounded px-2.5 py-1 text-xs font-medium"
+          className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium"
           style={ACCENT_BTN_STYLE}
         >
           {card.saved ? "Saved" : card.saving ? "Saving..." : "Save"}
@@ -78,7 +78,7 @@ function CardFooter({
           data-action="regenerate"
           disabled={card.saved || card.saving || card.regenerating}
           onClick={onRegenerate}
-          className="rounded border px-2.5 py-1 text-xs"
+          className="rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs"
           style={INPUT_STYLE}
         >
           {card.regenerating ? "Regenerating..." : "Regenerate"}
@@ -88,7 +88,7 @@ function CardFooter({
           data-action="discard"
           disabled={card.saved || card.saving}
           onClick={onDiscard}
-          className="rounded border px-2.5 py-1 text-xs"
+          className="rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs"
           style={INPUT_STYLE}
         >
           Discard
@@ -268,14 +268,14 @@ export function StarterContentCards({
           value={instructions}
           onChange={(e) => setInstructions(e.target.value)}
           placeholder="Optional guidance (e.g., coastal frontier town)"
-          className="min-w-[220px] flex-1 rounded border px-2.5 py-1.5 text-sm"
+          className="min-w-[220px] flex-1 rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
           style={inputStyle}
         />
         <button
           type="button"
           onClick={() => void handleGenerate()}
           disabled={generating}
-          className="rounded px-3 py-1.5 text-xs font-medium"
+          className="rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium"
           style={ACCENT_BTN_STYLE}
         >
           {generating ? "Generating..." : "Generate Starter Content"}
@@ -299,7 +299,7 @@ export function StarterContentCards({
               <div
                 key={card.id}
                 data-testid="starter-card-npc"
-                className="space-y-2 rounded border p-3"
+                className="space-y-2 rounded-[var(--radius-sm)] border p-3"
                 style={inputStyle}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -307,7 +307,7 @@ export function StarterContentCards({
                     {terms.npc} Draft
                   </span>
                   {card.saved && (
-                    <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
+                    <span className="rounded-[var(--radius-sm)] bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
                       Saved
                     </span>
                   )}
@@ -320,7 +320,7 @@ export function StarterContentCards({
                   onChange={(e) =>
                     updateCard(setNpcCards, card.id, { name: e.target.value })
                   }
-                  className="w-full rounded border px-2 py-1 text-sm font-medium"
+                  className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-sm font-medium"
                   style={inputStyle}
                 />
                 <input
@@ -332,7 +332,7 @@ export function StarterContentCards({
                     updateCard(setNpcCards, card.id, { role: e.target.value })
                   }
                   placeholder="Role"
-                  className="w-full rounded border px-2 py-1 text-xs"
+                  className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
                   style={inputStyle}
                 />
                 <textarea
@@ -345,7 +345,7 @@ export function StarterContentCards({
                       public_knowledge: e.target.value,
                     })
                   }
-                  className="w-full rounded border p-1.5 text-xs"
+                  className="w-full rounded-[var(--radius-sm)] border p-1.5 text-xs"
                   style={inputStyle}
                 />
                 <CardFooter
@@ -392,7 +392,7 @@ export function StarterContentCards({
               <div
                 key={card.id}
                 data-testid="starter-card-quest"
-                className="space-y-2 rounded border p-3"
+                className="space-y-2 rounded-[var(--radius-sm)] border p-3"
                 style={inputStyle}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -400,7 +400,7 @@ export function StarterContentCards({
                     {terms.quest} Draft
                   </span>
                   {card.saved && (
-                    <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
+                    <span className="rounded-[var(--radius-sm)] bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
                       Saved
                     </span>
                   )}
@@ -413,7 +413,7 @@ export function StarterContentCards({
                   onChange={(e) =>
                     updateCard(setQuestCards, card.id, { title: e.target.value })
                   }
-                  className="w-full rounded border px-2 py-1 text-sm font-medium"
+                  className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-sm font-medium"
                   style={inputStyle}
                 />
                 <input
@@ -427,7 +427,7 @@ export function StarterContentCards({
                     })
                   }
                   placeholder={`${terms.quest} Giver`}
-                  className="w-full rounded border px-2 py-1 text-xs"
+                  className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
                   style={inputStyle}
                 />
                 <textarea
@@ -440,7 +440,7 @@ export function StarterContentCards({
                       objective: e.target.value,
                     })
                   }
-                  className="w-full rounded border p-1.5 text-xs"
+                  className="w-full rounded-[var(--radius-sm)] border p-1.5 text-xs"
                   style={inputStyle}
                 />
                 <CardFooter
@@ -487,7 +487,7 @@ export function StarterContentCards({
               <div
                 key={card.id}
                 data-testid="starter-card-plot-thread"
-                className="space-y-2 rounded border p-3"
+                className="space-y-2 rounded-[var(--radius-sm)] border p-3"
                 style={inputStyle}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -495,7 +495,7 @@ export function StarterContentCards({
                     {terms.plot_thread} Draft
                   </span>
                   {card.saved && (
-                    <span className="rounded bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
+                    <span className="rounded-[var(--radius-sm)] bg-emerald-900/40 px-2 py-0.5 text-[11px] text-emerald-300">
                       Saved
                     </span>
                   )}
@@ -508,7 +508,7 @@ export function StarterContentCards({
                   onChange={(e) =>
                     updateCard(setThreadCards, card.id, { title: e.target.value })
                   }
-                  className="w-full rounded border px-2 py-1 text-sm font-medium"
+                  className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-sm font-medium"
                   style={inputStyle}
                 />
                 <textarea
@@ -521,7 +521,7 @@ export function StarterContentCards({
                       active_tensions: e.target.value,
                     })
                   }
-                  className="w-full rounded border p-1.5 text-xs"
+                  className="w-full rounded-[var(--radius-sm)] border p-1.5 text-xs"
                   style={inputStyle}
                 />
                 <CardFooter
