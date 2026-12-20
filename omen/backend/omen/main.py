@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TypeVar
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -46,8 +46,6 @@ from omen.models import (
     QuestThreadBuilderRequest,
     QuestThreadBuilderResponse,
     QuestWrite,
-    RulebookSearchResult,
-    RulebookSummary,
     SessionDetail,
     SessionSummary,
     SessionWrite,
@@ -69,14 +67,13 @@ from omen.npc_turn import (
 from omen.pc_routes import register_pc_routes
 from omen.quest_thread_builder import run_quest_thread_builder
 from omen.routes_settings import build_settings_router
-from omen.rulebooks import (
-    EmbeddingProvider,
-    RulebookNotFoundError,
-    RulebookStore,
-    UnsupportedRulebookError,
-)
 from omen.session_generation import generate_next_session as run_generate_next_session
 from omen.session_zero import register_session_zero_routes
+from omen.sourcebook_routes import build_sourcebook_router
+from omen.sourcebooks import (
+    EmbeddingProvider,
+    SourcebookStore,
+)
 from omen.synthesis_turn import (
     run_plot_thread_synthesis,
     run_session_synthesis,
@@ -211,7 +208,7 @@ def create_app(
         resolved_tts = TTSProviderRegistry(providers={"local": tts_provider})
     else:
         resolved_tts = TTSProviderRegistry(tts_config=tts_config)
-    rulebooks = RulebookStore(
+    sourcebooks = SourcebookStore(
         db_path=resolved_workspace / "rulebooks.db",
         embedding_provider=embedding_provider,
     )
@@ -276,72 +273,20 @@ def create_app(
     def get_system_profile(profile_id: str) -> SystemProfile:
         return _require_profile(profile_id)
 
-    @app.get(
-        "/api/system-profiles/{profile_id}/rulebooks",
-        response_model=list[RulebookSummary],
+    app.include_router(
+        build_sourcebook_router(
+            sourcebooks=sourcebooks,
+            require_profile=_require_profile,
+            campaigns=store,
+        )
     )
-    def list_rulebooks(profile_id: str) -> list[RulebookSummary]:
-        _require_profile(profile_id)
-        return rulebooks.list_by_profile(profile_id)
-
-    @app.post(
-        "/api/system-profiles/{profile_id}/rulebooks",
-        response_model=RulebookSummary,
-        status_code=status.HTTP_201_CREATED,
-    )
-    async def upload_rulebook(
-        profile_id: str,
-        file: UploadFile = File(...),
-    ) -> RulebookSummary:
-        _require_profile(profile_id)
-        filename = file.filename or ""
-        content_type = file.content_type or "application/octet-stream"
-        data = await file.read()
-        try:
-            return rulebooks.ingest(
-                system_profile=profile_id,
-                filename=filename,
-                content_type=content_type,
-                data=data,
-            )
-        except UnsupportedRulebookError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(exc),
-            ) from exc
-
-    @app.delete(
-        "/api/system-profiles/{profile_id}/rulebooks/{rulebook_id}",
-        status_code=status.HTTP_204_NO_CONTENT,
-    )
-    def delete_rulebook(profile_id: str, rulebook_id: str) -> None:
-        _require_profile(profile_id)
-        try:
-            rulebooks.delete(profile_id, rulebook_id)
-        except RulebookNotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=str(exc),
-            ) from exc
-
-    @app.get(
-        "/api/system-profiles/{profile_id}/rulebooks/search",
-        response_model=list[RulebookSearchResult],
-    )
-    def search_rulebooks(
-        profile_id: str,
-        q: str = Query(..., min_length=1),
-        limit: int = Query(default=10, ge=1, le=50),
-    ) -> list[RulebookSearchResult]:
-        _require_profile(profile_id)
-        return rulebooks.search(profile_id, q, limit=limit)
 
     app.include_router(
         build_campaign_router(
             store=store,
             entities=entities,
             profiles=profiles,
-            rulebooks=rulebooks,
+            rulebooks=sourcebooks,
             adventure_rail=adventure_rail,
             llm_config=llm_config,
             llm=resolved_llm,
@@ -476,7 +421,7 @@ def create_app(
         payload: SynthesisRequest,
     ) -> SynthesisResponse:
         sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
-            campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+            campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
         )
         return run_session_synthesis(
             store=store,
@@ -540,7 +485,7 @@ def create_app(
     ) -> SessionDetail:
         try:
             sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
-                campaign=store.get(slug), rulebooks=rulebooks, adventure_rail=adventure_rail
+                campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
             )
             return run_generate_next_session(
                 store=store,
@@ -569,7 +514,7 @@ def create_app(
         build_bestiary_router(
             store=store,
             profiles=profiles,
-            rulebooks=rulebooks,
+            sourcebooks=sourcebooks,
             llm_config=llm_config,
             llm=resolved_llm,
         )
@@ -579,7 +524,7 @@ def create_app(
             store=store,
             entities=entities,
             profiles=profiles,
-            rulebooks=rulebooks,
+            sourcebooks=sourcebooks,
             llm_config=llm_config,
             llm=resolved_llm,
             dice_rng=dice_rng,

@@ -227,7 +227,7 @@ def test_extract_adventure_rail(tmp_path: Path) -> None:
     _create_campaign(client)
     # Attach a rulebook so chunks exist.
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={
             "file": (
                 "adventure.md",
@@ -306,7 +306,7 @@ def test_extract_adventure_rail_rejects_unattached_rulebook(tmp_path: Path) -> N
     client, fake_llm = _make_app_with_fake_llm(tmp_path)
     _create_campaign(client)
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={
             "file": (
                 "unattached.md",
@@ -328,7 +328,7 @@ def test_extract_adventure_rail_rejects_unattached_rulebook(tmp_path: Path) -> N
 
 def _attach_rulebook(client: TestClient, profile_id: str = "generic") -> str:
     upload = client.post(
-        f"/api/system-profiles/{profile_id}/rulebooks",
+        "/api/sourcebooks",
         files={
             "file": (
                 "srd.md",
@@ -337,7 +337,10 @@ def _attach_rulebook(client: TestClient, profile_id: str = "generic") -> str:
         },
     )
     assert upload.status_code == 201, upload.text
-    return upload.json()["id"]
+    book_id: str = upload.json()["id"]
+    attach = client.post(f"/api/system-profiles/{profile_id}/sourcebooks/{book_id}")
+    assert attach.status_code == 200, attach.text
+    return book_id
 
 
 def test_session_synthesis_includes_sourcebook_and_rail_context(tmp_path: Path) -> None:
@@ -455,7 +458,7 @@ def test_session_synthesis_caps_sourcebook_chunks(tmp_path: Path) -> None:
     # Generate 20 distinct paragraphs large enough to produce >= 20 chunks.
     paragraphs = [f"# Section {i}\nMARKER_{i:02d} " + ("lore " * 150) for i in range(20)]
     upload = client.post(
-        "/api/system-profiles/generic/rulebooks",
+        "/api/sourcebooks",
         files={
             "file": (
                 "big-book.md",

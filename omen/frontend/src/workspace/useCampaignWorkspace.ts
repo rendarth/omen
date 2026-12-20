@@ -35,6 +35,7 @@ export type WorkspaceSection =
   | "encounters"
   | "rail"
   | "profile"
+  | "sourcebooks"
   | "settings"
   | "ollama";
 

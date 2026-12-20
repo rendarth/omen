@@ -19,7 +19,6 @@ vi.mock("../api", async () => {
     getNPC: vi.fn(),
     listPlotThreads: vi.fn(),
     getPlotThread: vi.fn(),
-    listRulebooks: vi.fn(),
     listTTSProviders: vi.fn(),
   };
 });
@@ -261,7 +260,6 @@ beforeEach(() => {
       "<!-- /dm-only -->",
     ].join("\n"),
   });
-  vi.mocked(api.listRulebooks).mockResolvedValue([]);
   vi.mocked(api.listTTSProviders).mockResolvedValue([]);
 });
 
@@ -661,5 +659,21 @@ describe("Rendered App Shell Seam", () => {
     expect(settingsBtn).toBeInTheDocument();
     expect(localModelsBtn).toBeInTheDocument();
     expect(settingsBtn).not.toBe(localModelsBtn);
+  });
+
+  it("opens the global Sourcebook Library from the sidebar even with no campaigns", async () => {
+    vi.mocked(api.listCampaigns).mockResolvedValue([]);
+    vi.spyOn(api, "listSourcebooks").mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const libraryBtn = await screen.findByRole("button", {
+      name: /^sourcebook library$/i,
+    });
+    await user.click(libraryBtn);
+
+    expect(
+      await screen.findByRole("heading", { name: /sourcebook library/i })
+    ).toBeInTheDocument();
   });
 });
