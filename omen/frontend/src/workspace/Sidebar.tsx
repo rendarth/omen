@@ -71,11 +71,16 @@ function SidebarNavButton({
   );
 }
 
-const GLOBAL_NAV_ITEMS: NavItem[] = [
+const SIDEBAR_GLOBAL_ITEMS: NavItem[] = [
   { id: "sourcebooks", label: "Sourcebook Library", icon: BookOpen },
-  { id: "settings", label: "Settings", icon: Settings },
   { id: "ollama", label: "Local Models", icon: Database },
 ];
+
+const SETTINGS_NAV_ITEM: NavItem = {
+  id: "settings",
+  label: "Settings",
+  icon: Settings,
+};
 
 export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
   const terms = useTerms();
@@ -116,7 +121,7 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
         onNew={() => ws.setCreating(true)}
       />
 
-      {/* Active Campaign Sections */}
+      {/* Active Campaign & Global Navigation Sections */}
       <nav
         aria-label={`${campaignLabel} sections`}
         className="flex-1 space-y-0.5 overflow-y-auto p-3"
@@ -137,19 +142,33 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
               : `No active ${campaignLabel.toLowerCase()}.`}
           </p>
         )}
+
+        <div
+          className="my-2 border-t pt-2 space-y-0.5"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          {SIDEBAR_GLOBAL_ITEMS.map((item) => (
+            <SidebarNavButton
+              key={item.id}
+              item={item}
+              isActive={!creating && section === item.id}
+              onSelect={ws.openSection}
+            />
+          ))}
+        </div>
       </nav>
 
-      {/* Global actions (provider credentials, local models) stay available
-        even when no campaign is active. */}
-      <nav aria-label="Global actions" className="space-y-0.5 p-3 pt-0">
-        {GLOBAL_NAV_ITEMS.map((item) => (
-          <SidebarNavButton
-            key={item.id}
-            item={item}
-            isActive={!creating && section === item.id}
-            onSelect={ws.openSection}
-          />
-        ))}
+      {/* Settings anchored at the very bottom of the sidebar */}
+      <nav
+        aria-label="Settings"
+        className="border-t p-3"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <SidebarNavButton
+          item={SETTINGS_NAV_ITEM}
+          isActive={!creating && section === SETTINGS_NAV_ITEM.id}
+          onSelect={ws.openSection}
+        />
       </nav>
 
       <div

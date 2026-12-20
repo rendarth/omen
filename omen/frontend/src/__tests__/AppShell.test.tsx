@@ -650,15 +650,18 @@ describe("Rendered App Shell Seam", () => {
     expect(container).not.toHaveClass("mx-auto");
   });
 
-  it("keeps Local Models as its own dedicated sidebar item separate from Settings", async () => {
+  it("keeps Local Models in the main sidebar nav and anchors Settings at the bottom", async () => {
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
 
-    const settingsBtn = screen.getByRole("button", { name: /^settings$/i });
+    const mainNav = screen.getByRole("navigation", { name: /campaign sections/i });
+    const settingsNav = screen.getByRole("navigation", { name: /^settings$/i });
     const localModelsBtn = screen.getByRole("button", { name: /^local models$/i });
-    expect(settingsBtn).toBeInTheDocument();
-    expect(localModelsBtn).toBeInTheDocument();
-    expect(settingsBtn).not.toBe(localModelsBtn);
+    const settingsBtn = screen.getByRole("button", { name: /^settings$/i });
+
+    expect(mainNav).toContainElement(localModelsBtn);
+    expect(settingsNav).toContainElement(settingsBtn);
+    expect(settingsNav).not.toContainElement(localModelsBtn);
   });
 
   it("opens the global Sourcebook Library from the sidebar even with no campaigns", async () => {
