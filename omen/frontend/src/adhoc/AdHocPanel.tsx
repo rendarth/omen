@@ -232,7 +232,7 @@ export function AdHocPanel({
       )}
 
       {/* Mid-session Roll Tables */}
-      <Card title="Quick Roll Tables" bodyClassName="space-y-3">
+      <Card title="Quick Roll Tables" titleAs="h2" bodyClassName="space-y-3">
         {rollTables.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             No roll tables declared on the active System Profile.

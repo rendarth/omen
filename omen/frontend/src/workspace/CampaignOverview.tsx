@@ -122,6 +122,7 @@ export function CampaignOverview({
       <Card
         className="mt-6"
         title="Tone & Synthesis Agents"
+        titleAs="h2"
         actions={
           savedNotice ? (
             <span

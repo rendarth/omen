@@ -3,12 +3,14 @@ import { CSSProperties, ReactNode } from "react";
 export type CardVariant = "default" | "elevated" | "dm-only" | "npc-scoped";
 export type CardPadding = "none" | "sm" | "md" | "lg";
 export type CardElement = "section" | "article" | "aside" | "div";
+export type CardTitleElement = "h2" | "h3" | "h4";
 
 export interface CardProps {
   as?: CardElement;
   variant?: CardVariant;
   padding?: CardPadding;
   title?: ReactNode;
+  titleAs?: CardTitleElement;
   subtitle?: ReactNode;
   header?: ReactNode;
   actions?: ReactNode;
@@ -57,6 +59,7 @@ export function Card({
   variant = "default",
   padding = "md",
   title,
+  titleAs: TitleComponent = "h3",
   subtitle,
   header,
   actions,
@@ -91,7 +94,7 @@ export function Card({
           ) : (
             <div className="min-w-0 flex-1">
               {title && (
-                <h3
+                <TitleComponent
                   className="text-base font-semibold leading-snug break-words"
                   style={{
                     fontFamily: "var(--font-display)",
@@ -99,7 +102,7 @@ export function Card({
                   }}
                 >
                   {title}
-                </h3>
+                </TitleComponent>
               )}
               {subtitle && (
                 <div

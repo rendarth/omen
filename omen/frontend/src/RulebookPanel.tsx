@@ -211,7 +211,7 @@ export function RulebookPanel({ profileId, profileName }: RulebookPanelProps) {
 
   return (
     <div
-      className="mt-6"
+      className="mt-6 min-w-0"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}

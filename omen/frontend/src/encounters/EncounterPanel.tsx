@@ -326,7 +326,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               aria-label="Difficulty"
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
             >
               {DEFAULT_DIFFICULTIES.map((d) => (
                 <option key={d.value} value={d.value}>
@@ -344,7 +344,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               value={theme}
               onChange={(e) => setTheme(e.target.value)}
               placeholder="e.g. goblin, undead, cultist"
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
             />
           </label>
 
@@ -389,7 +389,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
                 aria-label={`Attach to ${terms.session}`}
                 value={sessionSlug}
                 onChange={(e) => setSessionSlug(e.target.value)}
-                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-sm"
+                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-sm"
               >
                 <option value="">Unassigned</option>
                 {sessions.map((s) => (
@@ -403,7 +403,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             <button
               type="button"
               onClick={() => setSortByInit((v) => !v)}
-              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
             >
               <ArrowDownUp className="w-3.5 h-3.5" strokeWidth={1.75} />
               {sortByInit ? "Sorted by Init" : "Sort by Init"}
@@ -412,7 +412,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
             <button
               type="button"
               onClick={addBlankCombatant}
-              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--bg-canvas)]"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               Add Combatant
@@ -422,7 +422,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
               type="button"
               onClick={() => void handleSave()}
               disabled={saving}
-              className="inline-flex items-center gap-1 rounded bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
               {saving ? "Saving..." : `Save ${terms.encounter}`}
@@ -466,7 +466,7 @@ export function EncounterPanel({ campaignSlug }: EncounterPanelProps) {
       </Card>
 
       {/* Saved Encounters */}
-      <Card title={`Saved ${terms.encounters}`} bodyClassName="space-y-2">
+      <Card title={`Saved ${terms.encounters}`} titleAs="h2" bodyClassName="space-y-2">
         {loading ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading...</p>
         ) : savedEncounters.length === 0 ? (
