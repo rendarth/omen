@@ -5,17 +5,23 @@ import { BestiaryPanel } from "./bestiary/BestiaryPanel";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { PageHeader } from "./components/PageHeader";
 import { EncounterPanel } from "./encounters/EncounterPanel";
+import { AudioDockProvider } from "./audio/AudioDockContext";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider } from "./dice/DiceRollerContext";
-import { DiceRollerDrawer } from "./dice/DiceRollerDrawer";
 import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
 import { SourcebookLibraryPanel } from "./SourcebookLibraryPanel";
 import { TerminologyContext } from "./terminology";
 import { CampaignOverview } from "./workspace/CampaignOverview";
+import { FloatingDock } from "./workspace/FloatingDock";
 import { NewCampaignForm } from "./workspace/NewCampaignForm";
 import { ProfileSection } from "./workspace/ProfileSection";
 import { ProfileSwitchDialog } from "./workspace/ProfileSwitchDialog";
+import { RightDrawer } from "./workspace/RightDrawer";
+import {
+  RightDrawerProvider,
+  useRightDrawer,
+} from "./workspace/RightDrawerContext";
 import { Sidebar } from "./workspace/Sidebar";
 import {
   useCampaignWorkspace,
@@ -61,6 +67,21 @@ function sectionHeading(
 
 export function App() {
   const ws = useCampaignWorkspace();
+  return (
+    <TerminologyContext.Provider value={ws.terms}>
+      <AudioDockProvider>
+        <DiceRollerProvider>
+          <RightDrawerProvider>
+            <AppShell ws={ws} />
+          </RightDrawerProvider>
+        </DiceRollerProvider>
+      </AudioDockProvider>
+    </TerminologyContext.Provider>
+  );
+}
+
+function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
+  const rightDrawer = useRightDrawer();
   const {
     activeCampaign,
     activeProfile,
@@ -194,111 +215,128 @@ export function App() {
   }
 
   return (
-    <TerminologyContext.Provider value={terms}>
-      <DiceRollerProvider>
-        <div
-          data-live-mode={liveMode ? "true" : "false"}
-          className="flex min-h-screen"
-          style={{
-            backgroundColor: "var(--bg-canvas)",
-            color: "var(--text-primary)",
-            fontFamily: "var(--font-body)",
-          }}
-        >
-          {sidebarOpen && <Sidebar ws={ws} />}
+    <div
+      data-live-mode={liveMode ? "true" : "false"}
+      className="flex min-h-screen"
+      style={{
+        backgroundColor: "var(--bg-canvas)",
+        color: "var(--text-primary)",
+        fontFamily: "var(--font-body)",
+      }}
+    >
+      {sidebarOpen && <Sidebar ws={ws} />}
 
-          <div className="flex min-w-0 flex-1 flex-col">
-            <PageHeader
-              title={
-                ws.creating
-                  ? `New ${terms.campaign}`
-                  : sectionHeading(section, terms)
-              }
-              titleAs="div"
-              eyebrow={activeCampaign?.name}
-              liveMode={liveMode}
-              sidebarCollapsed={!sidebarOpen}
-              onExpandSidebar={toggleSidebar}
-              secondaryActions={
-                activeCampaign && section !== "sessions"
-                  ? [
-                      {
-                        label: terms.sessions,
-                        onClick: () => ws.openSection("sessions"),
-                      },
-                    ]
-                  : []
-              }
-              primaryAction={
-                !ws.creating
-                  ? {
-                      label: `New ${terms.campaign}`,
-                      onClick: () => ws.setCreating(true),
-                    }
-                  : undefined
-              }
-              overflowActions={
-                activeCampaign
-                  ? [
-                      {
-                        label: "System Profile",
-                        onSelect: () => ws.openSection("profile"),
-                      },
-                      {
-                        label: "Settings",
-                        onSelect: () => ws.openSection("settings"),
-                      },
-                    ]
-                  : []
-              }
-            />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PageHeader
+          title={
+            ws.creating
+              ? `New ${terms.campaign}`
+              : sectionHeading(section, terms)
+          }
+          titleAs="div"
+          eyebrow={activeCampaign?.name}
+          liveMode={liveMode}
+          sidebarCollapsed={!sidebarOpen}
+          onExpandSidebar={toggleSidebar}
+          secondaryActions={
+            activeCampaign
+              ? [
+                  {
+                    label: `${terms.dm} Synthesis`,
+                    onClick: () => rightDrawer.openSynthesis(),
+                  },
+                  ...(section !== "sessions"
+                    ? [
+                        {
+                          label: terms.sessions,
+                          onClick: () => ws.openSection("sessions"),
+                        },
+                      ]
+                    : []),
+                ]
+              : []
+          }
+          primaryAction={
+            !ws.creating
+              ? activeCampaign
+                ? {
+                    label: "New Entry",
+                    onClick: () => rightDrawer.openCreate(),
+                  }
+                : {
+                    label: `New ${terms.campaign}`,
+                    onClick: () => ws.setCreating(true),
+                  }
+              : undefined
+          }
+          overflowActions={
+            activeCampaign
+              ? [
+                  {
+                    label: `New ${terms.campaign}`,
+                    onSelect: () => ws.setCreating(true),
+                  },
+                  {
+                    label: "System Profile",
+                    onSelect: () => ws.openSection("profile"),
+                  },
+                  {
+                    label: "Settings",
+                    onSelect: () => ws.openSection("settings"),
+                  },
+                ]
+              : []
+          }
+        />
 
-            <main className="min-w-0 flex-1 overflow-y-auto">
-              <div className="min-w-0 w-full px-4 py-6 sm:px-8 sm:py-8">
-                {ws.error && (
-                  <div
-                    role="alert"
-                    className="mb-6 border px-4 py-3 text-sm"
-                    style={{
-                      borderColor: "var(--danger)",
-                      backgroundColor: "var(--danger-subtle)",
-                      color: "var(--text-primary)",
-                      borderRadius: "var(--radius-sm)",
-                    }}
-                  >
-                    {ws.error}
-                  </div>
-                )}
-                {renderMain()}
-              </div>
-            </main>
-          </div>
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <div className="min-w-0 w-full px-4 py-6 sm:px-8 sm:py-8">
+              {ws.error && (
+                <div
+                  role="alert"
+                  className="mb-6 border px-4 py-3 text-sm"
+                  style={{
+                    borderColor: "var(--danger)",
+                    backgroundColor: "var(--danger-subtle)",
+                    color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {ws.error}
+                </div>
+              )}
+              {renderMain()}
+            </div>
+          </main>
 
-          {pendingCampaign && activeCampaign && (
-            <ConfirmDialog
-              title={`Switch ${terms.campaign}?`}
-              message={`Switch from "${activeCampaign.name}" to "${pendingCampaign.name}"? Your active System Profile theme and terminology will update immediately.`}
-              confirmLabel="Confirm Switch"
-              onConfirm={() => void ws.confirmCampaignSwitch()}
-              onCancel={ws.cancelCampaignSwitch}
-            />
-          )}
-
-          {pendingProfile && activeCampaign && (
-            <ProfileSwitchDialog
-              campaignName={activeCampaign.name}
-              fromName={activeProfile?.name ?? activeCampaign.system_profile}
-              toName={pendingProfile.name}
-              switching={ws.switchingProfile}
-              error={ws.switchProfileError}
-              onConfirm={() => void ws.confirmProfileSwitch()}
-              onCancel={ws.cancelProfileSwitch}
-            />
-          )}
-
-          <DiceRollerDrawer />
+          <RightDrawer campaignSlug={activeCampaign?.slug} />
         </div>
-      </DiceRollerProvider>
-    </TerminologyContext.Provider>
+      </div>
+
+      {pendingCampaign && activeCampaign && (
+        <ConfirmDialog
+          title={`Switch ${terms.campaign}?`}
+          message={`Switch from "${activeCampaign.name}" to "${pendingCampaign.name}"? Your active System Profile theme and terminology will update immediately.`}
+          confirmLabel="Confirm Switch"
+          onConfirm={() => void ws.confirmCampaignSwitch()}
+          onCancel={ws.cancelCampaignSwitch}
+        />
+      )}
+
+      {pendingProfile && activeCampaign && (
+        <ProfileSwitchDialog
+          campaignName={activeCampaign.name}
+          fromName={activeProfile?.name ?? activeCampaign.system_profile}
+          toName={pendingProfile.name}
+          switching={ws.switchingProfile}
+          error={ws.switchProfileError}
+          onConfirm={() => void ws.confirmProfileSwitch()}
+          onCancel={ws.cancelProfileSwitch}
+        />
+      )}
+
+      <FloatingDock />
+    </div>
   );
 }

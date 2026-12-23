@@ -1,9 +1,11 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Eye, Send, Square, Volume2, VolumeX } from "lucide-react";
 import {
+  DialogueAudioChunk,
   DialogueTurn,
   streamNPCDialogue,
 } from "./api";
+import { useOptionalAudioDock } from "./audio/AudioDockContext";
 import { MarkdownProse } from "./MarkdownProse";
 import { useTerms } from "./terminology";
 import { useAudioQueue } from "./useAudioQueue";
@@ -30,9 +32,32 @@ export function NPCDialogueBox({
   const [audioError, setAudioError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
-  const audio = useAudioQueue(setAudioError);
-  const { stop: stopAudio, enqueue: enqueueAudioChunk } = audio;
-  const isPlayingAudio = audio.isPlaying;
+  const audioDock = useOptionalAudioDock();
+  const {
+    stop: localStopAudio,
+    enqueue: localEnqueueAudio,
+    isPlaying: localIsPlayingAudio,
+  } = useAudioQueue(setAudioError);
+  const dockStop = audioDock?.stop;
+  const dockEnqueue = audioDock?.enqueue;
+  const stopAudio = useCallback(() => {
+    if (dockStop) {
+      dockStop();
+    } else {
+      localStopAudio();
+    }
+  }, [dockStop, localStopAudio]);
+  const enqueueAudioChunk = useCallback(
+    (chunk: DialogueAudioChunk) => {
+      if (dockEnqueue) {
+        dockEnqueue(chunk, npcName);
+      } else {
+        localEnqueueAudio(chunk);
+      }
+    },
+    [dockEnqueue, localEnqueueAudio, npcName]
+  );
+  const isPlayingAudio = audioDock ? audioDock.isPlaying : localIsPlayingAudio;
 
   const stopPlayback = useCallback(() => {
     if (abortRef.current) {
