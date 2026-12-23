@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdHocPanel } from "./adhoc/AdHocPanel";
 import { AdventureRailPanel } from "./AdventureRailPanel";
 import { BestiaryPanel } from "./bestiary/BestiaryPanel";
@@ -7,13 +7,19 @@ import { PageHeader } from "./components/PageHeader";
 import { EncounterPanel } from "./encounters/EncounterPanel";
 import { AudioDockProvider } from "./audio/AudioDockContext";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
-import { DiceRollerProvider } from "./dice/DiceRollerContext";
+import { DiceRollerProvider, useDiceRoller } from "./dice/DiceRollerContext";
 import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
 import { SourcebookLibraryPanel } from "./SourcebookLibraryPanel";
 import { TerminologyContext } from "./terminology";
 import { CampaignOverview } from "./workspace/CampaignOverview";
+import { CommandPalette } from "./workspace/CommandPalette";
+import {
+  buildPaletteItems,
+  type PaletteItem,
+} from "./workspace/commandPaletteItems";
 import { FloatingDock } from "./workspace/FloatingDock";
+import { KeyboardShortcutsModal } from "./workspace/KeyboardShortcutsModal";
 import { NewCampaignForm } from "./workspace/NewCampaignForm";
 import { ProfileSection } from "./workspace/ProfileSection";
 import { ProfileSwitchDialog } from "./workspace/ProfileSwitchDialog";
@@ -82,6 +88,9 @@ export function App() {
 
 function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
   const rightDrawer = useRightDrawer();
+  const diceRoller = useDiceRoller();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const {
     activeCampaign,
     activeProfile,
@@ -95,23 +104,148 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
     terms,
   } = ws;
 
+  const paletteItems = useMemo(
+    () =>
+      buildPaletteItems({
+        hasActiveCampaign: Boolean(activeCampaign),
+        campaignName: activeCampaign?.name,
+        liveMode,
+        terms,
+        sessions: ws.sessions,
+        npcs: ws.npcs,
+        pcs: ws.pcs,
+        threads: ws.threads,
+        quests: ws.quests,
+        bestiary: ws.bestiary,
+      }),
+    [
+      activeCampaign,
+      liveMode,
+      terms,
+      ws.sessions,
+      ws.npcs,
+      ws.pcs,
+      ws.threads,
+      ws.quests,
+      ws.bestiary,
+    ]
+  );
+
+  const handleSelectPaletteItem = useCallback(
+    (item: PaletteItem) => {
+      switch (item.action.type) {
+        case "toggle-live":
+          toggleLiveMode();
+          break;
+        case "toggle-sidebar":
+          toggleSidebar();
+          break;
+        case "open-synthesis":
+          rightDrawer.openSynthesis();
+          break;
+        case "open-create":
+          rightDrawer.openCreate(item.action.kind);
+          break;
+        case "toggle-dice":
+          diceRoller.toggle();
+          break;
+        case "open-shortcuts":
+          setShortcutsOpen(true);
+          break;
+        case "navigate":
+          ws.openSection(item.action.section, item.action.sessionSlug);
+          break;
+      }
+    },
+    [toggleLiveMode, toggleSidebar, rightDrawer, diceRoller, ws]
+  );
+
+  const handlePaletteRollDice = useCallback(
+    async (expression: string) => {
+      await diceRoller.roll(expression, {
+        label: "Command Palette",
+        openDrawer: true,
+      });
+    },
+    [diceRoller]
+  );
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "\\") {
+      const mod = e.metaKey || e.ctrlKey;
+
+      // Layered Esc priority state machine:
+      // 1. Command Palette -> 2. Modal/Menu -> 3. Right Drawer -> 4. Blur Inline Prose
+      if (e.key === "Escape") {
+        if (paletteOpen) {
+          e.preventDefault();
+          setPaletteOpen(false);
+          return;
+        }
+        if (shortcutsOpen) {
+          e.preventDefault();
+          setShortcutsOpen(false);
+          return;
+        }
+        if (pendingCampaign) {
+          e.preventDefault();
+          ws.cancelCampaignSwitch();
+          return;
+        }
+        if (pendingProfile) {
+          e.preventDefault();
+          ws.cancelProfileSwitch();
+          return;
+        }
+        if (rightDrawer.isOpen) {
+          e.preventDefault();
+          rightDrawer.close();
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        if (
+          active &&
+          (active.tagName === "TEXTAREA" ||
+            active.tagName === "INPUT" ||
+            active.isContentEditable)
+        ) {
+          e.preventDefault();
+          active.blur();
+        }
+        return;
+      }
+
+      if (!mod || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (!e.shiftKey && key === "k") {
+        e.preventDefault();
+        setShortcutsOpen(false);
+        setPaletteOpen((open) => !open);
+      } else if (!e.shiftKey && key === "/") {
+        e.preventDefault();
+        setPaletteOpen(false);
+        setShortcutsOpen((open) => !open);
+      } else if (!e.shiftKey && e.key === "\\") {
         e.preventDefault();
         toggleSidebar();
-      } else if (
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "l"
-      ) {
+      } else if (e.shiftKey && key === "l") {
         e.preventDefault();
         toggleLiveMode();
       }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleSidebar, toggleLiveMode]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [
+    paletteOpen,
+    shortcutsOpen,
+    pendingCampaign,
+    pendingProfile,
+    rightDrawer,
+    toggleSidebar,
+    toggleLiveMode,
+    ws,
+  ]);
 
   function renderMain() {
     if (ws.creating) {
@@ -224,7 +358,19 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
         fontFamily: "var(--font-body)",
       }}
     >
-      {sidebarOpen && <Sidebar ws={ws} />}
+      {sidebarOpen && (
+        <Sidebar
+          ws={ws}
+          onOpenPalette={() => {
+            setShortcutsOpen(false);
+            setPaletteOpen(true);
+          }}
+          onOpenShortcuts={() => {
+            setPaletteOpen(false);
+            setShortcutsOpen(true);
+          }}
+        />
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader
@@ -333,6 +479,23 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
           error={ws.switchProfileError}
           onConfirm={() => void ws.confirmProfileSwitch()}
           onCancel={ws.cancelProfileSwitch}
+        />
+      )}
+
+      {paletteOpen && (
+        <CommandPalette
+          isOpen={paletteOpen}
+          items={paletteItems}
+          onClose={() => setPaletteOpen(false)}
+          onSelectItem={handleSelectPaletteItem}
+          onRollDice={handlePaletteRollDice}
+        />
+      )}
+
+      {shortcutsOpen && (
+        <KeyboardShortcutsModal
+          isOpen={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
         />
       )}
 

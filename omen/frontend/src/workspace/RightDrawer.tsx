@@ -53,7 +53,7 @@ export function RightDrawer({ campaignSlug }: RightDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         close();
       }
     }

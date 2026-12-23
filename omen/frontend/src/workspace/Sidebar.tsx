@@ -8,6 +8,7 @@ import {
   Database,
   FileText,
   GitBranch,
+  HelpCircle,
   Map,
   Radio,
   Settings,
@@ -86,7 +87,15 @@ const SETTINGS_NAV_ITEM: NavItem = {
   icon: Settings,
 };
 
-export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
+export function Sidebar({
+  ws,
+  onOpenPalette,
+  onOpenShortcuts,
+}: {
+  ws: CampaignWorkspace;
+  onOpenPalette?: () => void;
+  onOpenShortcuts?: () => void;
+}) {
   const terms = useTerms();
   const campaignLabel = terms.campaign;
   const { activeCampaign, creating, section, liveMode } = ws;
@@ -325,14 +334,50 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
       </nav>
 
       <div
-        className="border-t px-4 py-3 text-[11px]"
+        className="flex items-center justify-between gap-2 border-t px-3 py-2.5 text-[11px]"
         style={{
           borderColor: "var(--border-subtle)",
           color: "var(--text-muted)",
           fontFamily: "var(--font-mono)",
         }}
       >
-        OMEN · Local-First {terms.dm} Companion
+        <span className="truncate">OMEN · {terms.dm}</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenPalette && (
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              aria-label="Open Command Palette"
+              title="Command Palette (⌘K)"
+              className="cursor-pointer border px-1.5 py-0.5 text-[10px] transition-colors"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-strong)",
+                color: "var(--text-secondary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              ⌘K
+            </button>
+          )}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              aria-label="Keyboard Shortcuts"
+              title="Keyboard Shortcuts (⌘/)"
+              className="flex cursor-pointer items-center justify-center border p-1 transition-colors"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-strong)",
+                color: "var(--text-secondary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <HelpCircle className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

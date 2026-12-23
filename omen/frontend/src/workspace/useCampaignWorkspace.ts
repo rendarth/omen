@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  BestiaryEntryDetail,
   CampaignCreateInput,
   CampaignDetail,
   CampaignSummary,
   CampaignUpdateInput,
   NPCSummary,
+  PCSummary,
   PlotThreadSummary,
   QuestSummary,
   SessionSummary,
   SystemProfile,
   createCampaign,
   getCampaign,
+  listBestiary,
   listCampaigns,
   listNPCs,
+  listPCs,
   listPlotThreads,
   listQuests,
   listSessions,
@@ -63,8 +67,10 @@ export function useCampaignWorkspace() {
   );
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
+  const [pcs, setPcs] = useState<PCSummary[]>([]);
   const [threads, setThreads] = useState<PlotThreadSummary[]>([]);
   const [quests, setQuests] = useState<QuestSummary[]>([]);
+  const [bestiary, setBestiary] = useState<BestiaryEntryDetail[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,16 +87,27 @@ export function useCampaignWorkspace() {
 
   const loadCampaignLedger = useCallback(async (slug: string) => {
     try {
-      const [sessionItems, npcItems, threadItems, questItems] = await Promise.all([
+      const [
+        sessionItems,
+        npcItems,
+        pcItems,
+        threadItems,
+        questItems,
+        bestiaryItems,
+      ] = await Promise.all([
         listSessions(slug),
         listNPCs(slug),
+        listPCs(slug).catch(() => []),
         listPlotThreads(slug),
         listQuests(slug).catch(() => []),
+        listBestiary(slug).catch(() => []),
       ]);
       setSessions(sessionItems);
       setNpcs(npcItems);
+      setPcs(pcItems);
       setThreads(threadItems);
       setQuests(questItems);
+      setBestiary(bestiaryItems);
     } catch {
       // Non-fatal: ledger counts remain empty if endpoint is unavailable
     }
@@ -316,9 +333,9 @@ export function useCampaignWorkspace() {
     setLiveMode((live) => !live);
   }, []);
 
-  function openSection(next: WorkspaceSection) {
+  function openSection(next: WorkspaceSection, sessionSlug?: string) {
     setCreating(false);
-    setInitialSessionSlug(null);
+    setInitialSessionSlug(sessionSlug ?? null);
     setSection(next);
   }
 
@@ -336,8 +353,10 @@ export function useCampaignWorkspace() {
     initialSessionSlug,
     sessions,
     npcs,
+    pcs,
     threads,
     quests,
+    bestiary,
     loadingList,
     creating,
     error,
