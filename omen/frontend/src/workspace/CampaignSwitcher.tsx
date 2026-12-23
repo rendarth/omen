@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, PanelLeftClose, Plus } from "lucide-react";
+import { ChevronDown, FolderKanban, PanelLeftClose, Plus } from "lucide-react";
 import type { CampaignDetail, CampaignSummary, SystemProfile } from "../api";
 import { useTerms } from "../terminology";
 
@@ -12,6 +12,7 @@ interface CampaignSwitcherProps {
   onSelectProfile: (profileId: string) => void;
   onNew: () => void;
   onCollapseSidebar: () => void;
+  compact?: boolean;
 }
 
 export function CampaignSwitcher({
@@ -23,6 +24,7 @@ export function CampaignSwitcher({
   onSelectProfile,
   onNew,
   onCollapseSidebar,
+  compact = false,
 }: CampaignSwitcherProps) {
   const { campaign: campaignLabel } = useTerms();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -34,6 +36,8 @@ export function CampaignSwitcher({
     if (!switcherOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         setSwitcherOpen(false);
         switcherButtonRef.current?.focus();
         return;
@@ -83,6 +87,100 @@ export function CampaignSwitcher({
     };
   }, [switcherOpen]);
 
+  const menuPopover = switcherOpen ? (
+    <div
+      ref={switcherMenuRef}
+      role="menu"
+      aria-label={`${campaignLabel} switcher`}
+      className={
+        compact
+          ? "fixed left-16 top-12 z-40 w-56 border p-1.5"
+          : "absolute left-3 right-3 top-[78px] z-20 border p-1.5"
+      }
+      style={{
+        backgroundColor: "var(--bg-elevated)",
+        borderColor: "var(--border-strong)",
+        borderRadius: "var(--radius-md)",
+        boxShadow: "var(--shadow-elevated)",
+      }}
+    >
+      {campaigns.map((c) => {
+        const isSelected = activeCampaign?.slug === c.slug;
+        return (
+          <button
+            key={c.slug}
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setSwitcherOpen(false);
+              onSelect(c.slug);
+            }}
+            className="w-full cursor-pointer px-2.5 py-1.5 text-left text-sm transition-colors"
+            style={{
+              borderRadius: "var(--radius-sm)",
+              backgroundColor: isSelected
+                ? "var(--accent-subtle)"
+                : "transparent",
+              color: isSelected
+                ? "var(--accent-primary)"
+                : "var(--text-primary)",
+            }}
+          >
+            <div className="truncate font-medium">{c.name}</div>
+          </button>
+        );
+      })}
+
+      <div
+        className="mt-1 border-t pt-1"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <button
+          role="menuitem"
+          type="button"
+          onClick={() => {
+            setSwitcherOpen(false);
+            onNew();
+          }}
+          className="flex w-full cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors"
+          style={{
+            color: "var(--text-secondary)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+          New {campaignLabel}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  if (compact) {
+    return (
+      <div ref={switcherContainerRef} className="relative">
+        <button
+          ref={switcherButtonRef}
+          type="button"
+          aria-label={`Switch ${campaignLabel.toLowerCase()}: ${activeCampaign?.name ?? "None selected"}`}
+          title={activeCampaign ? activeCampaign.name : `Select ${campaignLabel}`}
+          aria-haspopup="menu"
+          aria-expanded={switcherOpen}
+          onClick={() => setSwitcherOpen((open) => !open)}
+          className="flex h-9 w-9 cursor-pointer items-center justify-center border transition-colors"
+          style={{
+            backgroundColor: "var(--bg-elevated)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--accent-primary)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <FolderKanban className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        {menuPopover}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={switcherContainerRef}
@@ -104,7 +202,7 @@ export function CampaignSwitcher({
           aria-label="Collapse sidebar"
           title="Collapse sidebar (⌘\)"
           onClick={onCollapseSidebar}
-          className="cursor-pointer p-1 transition-colors hover:bg-white/5"
+          className="cursor-pointer p-1 transition-colors hover:bg-[var(--bg-elevated)]"
           style={{
             color: "var(--text-muted)",
             borderRadius: "var(--radius-sm)",
@@ -141,7 +239,6 @@ export function CampaignSwitcher({
         />
       </button>
 
-      {/* Paired System Profile identity & quick-switch selector */}
       {activeCampaign && (
         <div className="flex items-center gap-2">
           <span
@@ -183,69 +280,7 @@ export function CampaignSwitcher({
         </div>
       )}
 
-      {switcherOpen && (
-        <div
-          ref={switcherMenuRef}
-          role="menu"
-          aria-label={`${campaignLabel} switcher`}
-          className="absolute left-3 right-3 top-[78px] z-20 border p-1.5"
-          style={{
-            backgroundColor: "var(--bg-elevated)",
-            borderColor: "var(--border-strong)",
-            borderRadius: "var(--radius-md)",
-            boxShadow: "var(--shadow-elevated)",
-          }}
-        >
-          {campaigns.map((c) => {
-            const isSelected = activeCampaign?.slug === c.slug;
-            return (
-              <button
-                key={c.slug}
-                role="menuitem"
-                type="button"
-                onClick={() => {
-                  setSwitcherOpen(false);
-                  onSelect(c.slug);
-                }}
-                className="w-full cursor-pointer px-2.5 py-1.5 text-left text-sm transition-colors"
-                style={{
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: isSelected
-                    ? "var(--accent-subtle)"
-                    : "transparent",
-                  color: isSelected
-                    ? "var(--accent-primary)"
-                    : "var(--text-primary)",
-                }}
-              >
-                <div className="truncate font-medium">{c.name}</div>
-              </button>
-            );
-          })}
-
-          <div
-            className="mt-1 border-t pt-1"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
-            <button
-              role="menuitem"
-              type="button"
-              onClick={() => {
-                setSwitcherOpen(false);
-                onNew();
-              }}
-              className="flex w-full cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors"
-              style={{
-                color: "var(--text-secondary)",
-                borderRadius: "var(--radius-sm)",
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              New {campaignLabel}
-            </button>
-          </div>
-        </div>
-      )}
+      {menuPopover}
     </div>
   );
 }

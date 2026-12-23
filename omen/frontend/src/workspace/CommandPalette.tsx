@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Dices, Search, X } from "lucide-react";
 import {
   filterPaletteItems,
@@ -24,6 +24,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
 
   const diceExpression = useMemo(() => parseDiceQuery(query), [query]);
   const filtered = useMemo(
@@ -38,6 +39,7 @@ export function CommandPalette({
   if (!isOpen) return null;
 
   const activeItem = filtered[selectedIndex] ?? filtered[0] ?? null;
+  const activeOptionId = activeItem ? `${listboxId}-${activeItem.id}` : undefined;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
@@ -72,17 +74,18 @@ export function CommandPalette({
         tabIndex={-1}
         onClick={onClose}
         className="fixed inset-0 cursor-default"
-        style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
+        style={{ backgroundColor: "var(--bg-scrim)" }}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
-        className="relative z-10 flex w-full max-w-3xl flex-col overflow-hidden border shadow-2xl"
+        className="relative z-10 flex w-full max-w-3xl flex-col overflow-hidden border"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-strong)",
           borderRadius: "var(--radius-md)",
+          boxShadow: "var(--shadow-elevated)",
         }}
       >
         {/* Search Input Header */}
@@ -99,6 +102,11 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -168,6 +176,7 @@ export function CommandPalette({
         <div className="grid max-h-[55vh] min-h-[300px] grid-cols-1 sm:grid-cols-5">
           {/* Left Column: Filtered Results */}
           <div
+            id={listboxId}
             role="listbox"
             aria-label="Command results"
             className="overflow-y-auto border-r p-2 sm:col-span-3"
@@ -187,6 +196,7 @@ export function CommandPalette({
                 const isSelected = idx === selectedIndex;
                 return (
                   <button
+                    id={`${listboxId}-${item.id}`}
                     key={item.id}
                     type="button"
                     role="option"

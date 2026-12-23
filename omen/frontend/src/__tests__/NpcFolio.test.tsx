@@ -118,4 +118,56 @@ describe("NpcFolioWorkspace", () => {
       expect(api.deleteNPC).toHaveBeenCalledWith("iron-coast", "sera-vance");
     });
   });
+
+  it("enables inline dialogue for npc:<self> visibility", async () => {
+    vi.mocked(api.listNPCs).mockResolvedValue([
+      { ...SERA_SUMMARY, visibility: "npc:sera-vance" },
+    ]);
+    vi.mocked(api.getNPC).mockResolvedValue({
+      ...SERA_DETAIL,
+      visibility: "npc:sera-vance",
+    });
+
+    renderNpcFolio();
+    expect(
+      await screen.findByPlaceholderText(/Prompt Sera Vance in character/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Live NPC Dialogue Unavailable/i)).not.toBeInTheDocument();
+  });
+
+  it("hides inline dialogue behind Spoiler Gate for npc:<other> visibility", async () => {
+    vi.mocked(api.listNPCs).mockResolvedValue([
+      { ...SERA_SUMMARY, visibility: "npc:captain-torin" },
+    ]);
+    vi.mocked(api.getNPC).mockResolvedValue({
+      ...SERA_DETAIL,
+      visibility: "npc:captain-torin",
+    });
+
+    renderNpcFolio();
+    expect(
+      await screen.findByText(/Live NPC Dialogue Unavailable/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(/Prompt Sera Vance in character/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides inline dialogue behind Spoiler Gate for dm-only visibility", async () => {
+    vi.mocked(api.listNPCs).mockResolvedValue([
+      { ...SERA_SUMMARY, visibility: "dm-only" },
+    ]);
+    vi.mocked(api.getNPC).mockResolvedValue({
+      ...SERA_DETAIL,
+      visibility: "dm-only",
+    });
+
+    renderNpcFolio();
+    expect(
+      await screen.findByText(/Live NPC Dialogue Unavailable/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(/Prompt Sera Vance in character/i)
+    ).not.toBeInTheDocument();
+  });
 });

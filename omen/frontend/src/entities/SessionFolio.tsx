@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, LayoutDashboard, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import {
   createSession,
   deleteSession,
@@ -7,197 +7,29 @@ import {
   listSessions,
   updateSession,
   type SessionDetail,
-  type SessionSummary,
 } from "../api";
-import { Card } from "../components/Card";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import {
+  FolioDeleteDialog,
+  FolioDetailToolbar,
+  FolioEditHeader,
+  FolioEmptyState,
+  FolioErrorBanner,
+  FolioSourcePre,
+  PRIMARY_BUTTON_STYLE,
+} from "../components/FolioPrimitives";
 import { SplitLedgerFolio } from "../components/SplitLedgerFolio";
+import { useOptionalDiceRoller } from "../dice/DiceRollerContext";
 import { DocumentViewToggle } from "../DocumentViewToggle";
-import { SynthesisBox } from "../SynthesisBox";
 import { useTerms } from "../terminology";
 import { AdventureRailRibbon } from "../workspace/AdventureRailRibbon";
-import { InlineProseSection } from "../workspace/InlineProseSection";
-import { LiveReferenceDesk } from "../workspace/LiveReferenceDesk";
-import {
-  useOptionalRightDrawer,
-  type SynthesisTarget,
-} from "../workspace/RightDrawerContext";
+import { useOptionalRightDrawer } from "../workspace/RightDrawerContext";
 import { SessionFields, type SessionForm } from "./EntityForms";
 import { GenerateNextSessionPanel } from "./GenerateNextSessionPanel";
-import { SessionZeroPanel } from "./SessionZeroPanel";
-import type { DetailProps, EntityContext } from "./types";
-import { DMOnlyCard } from "./ui";
+import { SessionView } from "./SessionView";
+import type { EntityContext } from "./types";
+import { useEntityFolio } from "./useEntityFolio";
 
-function appendDmNotes(existing: string, draft: string): string {
-  const trimmedDraft = draft.trim();
-  if (!trimmedDraft) return existing;
-  const trimmedExisting = existing.trimEnd();
-  return trimmedExisting ? `${trimmedExisting}\n\n${trimmedDraft}` : trimmedDraft;
-}
-
-export function SessionView({
-  detail,
-  ctx,
-  onDetailUpdated,
-}: DetailProps<SessionDetail>) {
-  const terms = useTerms();
-  const label = terms.session;
-  const rightDrawer = useOptionalRightDrawer();
-  const latestRef = useRef({ detail, onDetailUpdated });
-  useEffect(() => {
-    latestRef.current = { detail, onDetailUpdated };
-  }, [detail, onDetailUpdated]);
-
-  const synthesisTarget = useMemo<SynthesisTarget>(
-    () => ({
-      campaignSlug: ctx.campaignSlug,
-      entityType: "session",
-      entitySlug: detail.slug,
-      entityTitle: detail.title,
-      agents: ctx.synthesisAgents,
-      campaignDefaultAgents: ctx.campaignDefaultAgents,
-      profileDefaultAgents: ctx.profileDefaultAgents,
-      onAppendToDmNotes: async (draft) => {
-        const current = latestRef.current;
-        const updated = await updateSession(ctx.campaignSlug, current.detail.slug, {
-          title: current.detail.title,
-          session_number: current.detail.session_number,
-          visibility: current.detail.visibility,
-          prep: current.detail.prep,
-          play_log: current.detail.play_log,
-          recap: current.detail.recap,
-          dm_only_notes: appendDmNotes(current.detail.dm_only_notes, draft),
-        });
-        current.onDetailUpdated?.(updated);
-      },
-    }),
-    [
-      ctx.campaignSlug,
-      ctx.synthesisAgents,
-      ctx.campaignDefaultAgents,
-      ctx.profileDefaultAgents,
-      detail.slug,
-      detail.title,
-    ]
-  );
-
-  const synthesisTargetRef = useRef(synthesisTarget);
-  useEffect(() => {
-    synthesisTargetRef.current = synthesisTarget;
-  }, [synthesisTarget]);
-
-  const registerSynthesisTarget = rightDrawer?.registerSynthesisTarget;
-  useEffect(() => {
-    if (!registerSynthesisTarget) return;
-    registerSynthesisTarget(synthesisTargetRef.current);
-    return () => registerSynthesisTarget(null);
-  }, [registerSynthesisTarget, ctx.campaignSlug, detail.slug, detail.title]);
-
-  return (
-    <div className="space-y-6">
-      {detail.session_number === 0 && (
-        <SessionZeroPanel
-          detail={detail}
-          ctx={ctx}
-          onDetailUpdated={onDetailUpdated}
-        />
-      )}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <Card variant="elevated" bodyClassName="space-y-5">
-          <InlineProseSection
-            heading={`Pre-${label} Prep`}
-            content={detail.prep}
-            emptyLabel="No prep notes recorded."
-            onSave={async (nextPrep) => {
-              const updated = await updateSession(ctx.campaignSlug, detail.slug, {
-                title: detail.title,
-                session_number: detail.session_number,
-                visibility: detail.visibility,
-                prep: nextPrep,
-                play_log: detail.play_log,
-                recap: detail.recap,
-                dm_only_notes: detail.dm_only_notes,
-              });
-              onDetailUpdated?.(updated);
-            }}
-          />
-          <InlineProseSection
-            heading="Live Play Log"
-            content={detail.play_log}
-            emptyLabel="No play log entries yet."
-            onSave={async (nextPlayLog) => {
-              const updated = await updateSession(ctx.campaignSlug, detail.slug, {
-                title: detail.title,
-                session_number: detail.session_number,
-                visibility: detail.visibility,
-                prep: detail.prep,
-                play_log: nextPlayLog,
-                recap: detail.recap,
-                dm_only_notes: detail.dm_only_notes,
-              });
-              onDetailUpdated?.(updated);
-            }}
-          />
-          <InlineProseSection
-            heading={`Post-${label} Recap`}
-            content={detail.recap}
-            emptyLabel="No recap written yet."
-            onSave={async (nextRecap) => {
-              const updated = await updateSession(ctx.campaignSlug, detail.slug, {
-                title: detail.title,
-                session_number: detail.session_number,
-                visibility: detail.visibility,
-                prep: detail.prep,
-                play_log: detail.play_log,
-                recap: nextRecap,
-                dm_only_notes: detail.dm_only_notes,
-              });
-              onDetailUpdated?.(updated);
-            }}
-          />
-        </Card>
-
-        <div className="space-y-4">
-          <LiveReferenceDesk campaignSlug={ctx.campaignSlug} />
-          <DMOnlyCard notes={detail.dm_only_notes}>
-            {rightDrawer ? (
-              <button
-                type="button"
-                onClick={() => rightDrawer.openSynthesis(synthesisTarget)}
-                className="inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90"
-                style={{
-                  borderColor: "var(--border-strong)",
-                  backgroundColor: "var(--bg-elevated)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <Sparkles
-                  className="h-3.5 w-3.5"
-                  strokeWidth={1.5}
-                  style={{ color: "var(--accent-primary)" }}
-                  aria-hidden="true"
-                />
-                <span>Open {terms.dm} Synthesis</span>
-              </button>
-            ) : (
-              <SynthesisBox
-                key={`session-${ctx.campaignSlug}-${detail.slug}`}
-                campaignSlug={ctx.campaignSlug}
-                entityType="session"
-                entitySlug={detail.slug}
-                agents={ctx.synthesisAgents}
-                campaignDefaultAgents={ctx.campaignDefaultAgents}
-                profileDefaultAgents={ctx.profileDefaultAgents}
-                onAppendToDmNotes={synthesisTarget.onAppendToDmNotes}
-              />
-            )}
-          </DMOnlyCard>
-        </div>
-      </div>
-    </div>
-  );
-}
+export { SessionView } from "./SessionView";
 
 const EMPTY_FORM: SessionForm = {
   title: "",
@@ -236,90 +68,60 @@ export function SessionFolioWorkspace({
 }: SessionFolioWorkspaceProps) {
   const terms = useTerms();
   const rightDrawer = useOptionalRightDrawer();
-  const [items, setItems] = useState<SessionSummary[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSelectedSlug ?? null);
-  const [detail, setDetail] = useState<SessionDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [mode, setMode] = useState<"view" | "create" | "edit">("view");
-  const [form, setForm] = useState<SessionForm>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [showSource, setShowSource] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [generateOpen, setGenerateOpen] = useState(false);
-  const [tableDeskFocused, setTableDeskFocused] = useState(false);
-  const isTableDesk = liveMode || tableDeskFocused;
-
+  const diceRoller = useOptionalDiceRoller();
   const createdVersion =
     rightDrawer?.lastCreated?.kind === "session"
       ? rightDrawer.lastCreated.version
       : 0;
 
-  const refreshList = useCallback(async () => {
-    const list = await listSessions(ctx.campaignSlug);
-    setItems(list);
-    return list;
-  }, [ctx.campaignSlug]);
+  const folio = useEntityFolio({
+    campaignSlug: ctx.campaignSlug,
+    createdVersion,
+    initialSelectedSlug,
+    listFn: listSessions,
+    getFn: getSession,
+    deleteFn: deleteSession,
+    listErrorMessage: `Failed to load ${terms.sessions}.`,
+    detailErrorMessage: `Failed to load ${terms.session.toLowerCase()}.`,
+    deleteErrorMessage: `Failed to delete ${terms.session.toLowerCase()}.`,
+  });
+
+  const [mode, setMode] = useState<"view" | "create" | "edit">("view");
+  const [form, setForm] = useState<SessionForm>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [tableDeskFocused, setTableDeskFocused] = useState(false);
+  const isTableDesk = liveMode || tableDeskFocused;
+
+  const setActiveSession = diceRoller?.setActiveSession;
+  const activeDetailSlug = folio.detail?.slug ?? null;
+  const activeDetailTitle = folio.detail?.title ?? null;
 
   useEffect(() => {
-    let cancelled = false;
-    void listSessions(ctx.campaignSlug)
-      .then((list) => {
-        if (cancelled) return;
-        setItems(list);
-        setError(null);
-        setSelectedSlug((prev) => {
-          if (prev && list.some((s) => s.slug === prev)) return prev;
-          if (initialSelectedSlug && list.some((s) => s.slug === initialSelectedSlug)) {
-            return initialSelectedSlug;
-          }
-          return list[0]?.slug ?? null;
-        });
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : `Failed to load ${terms.sessions}.`);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+    if (!setActiveSession) return;
+    if (activeDetailSlug) {
+      setActiveSession({
+        campaignSlug: ctx.campaignSlug,
+        sessionSlug: activeDetailSlug,
+        sessionTitle: activeDetailTitle ?? activeDetailSlug,
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [ctx.campaignSlug, createdVersion, initialSelectedSlug, terms.sessions]);
-
-  useEffect(() => {
-    if (!selectedSlug) return;
-    let cancelled = false;
-    void getSession(ctx.campaignSlug, selectedSlug)
-      .then((d) => {
-        if (!cancelled) {
-          setDetail(d);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load session.");
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [ctx.campaignSlug, selectedSlug]);
+    } else {
+      setActiveSession(null);
+    }
+    return () => setActiveSession(null);
+  }, [setActiveSession, ctx.campaignSlug, activeDetailSlug, activeDetailTitle]);
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!form.title.trim()) return;
     setSaving(true);
-    setError(null);
+    folio.setError(null);
     try {
       const parsedNum = form.number.trim() === "" ? null : Number(form.number);
       const payload = {
         title: form.title.trim(),
-        session_number: parsedNum !== null && !Number.isNaN(parsedNum) ? parsedNum : null,
+        session_number:
+          parsedNum !== null && !Number.isNaN(parsedNum) ? parsedNum : null,
         visibility: form.visibility,
         prep: form.prep,
         play_log: form.playLog,
@@ -328,127 +130,128 @@ export function SessionFolioWorkspace({
         tone_override: form.toneOverride,
       };
       const saved =
-        mode === "edit" && detail
-          ? await updateSession(ctx.campaignSlug, detail.slug, payload)
+        mode === "edit" && folio.detail
+          ? await updateSession(ctx.campaignSlug, folio.detail.slug, payload)
           : await createSession(ctx.campaignSlug, payload);
-      await refreshList();
-      setSelectedSlug(saved.slug);
-      setDetail(saved);
+      await folio.refreshList();
+      folio.setSelectedSlug(saved.slug);
+      folio.setDetail(saved);
       setMode("view");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      folio.setError(err instanceof Error ? err.message : "Failed to save.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDelete() {
-    if (!detail) return;
-    try {
-      await deleteSession(ctx.campaignSlug, detail.slug);
-      setConfirmDelete(false);
-      const remaining = await refreshList();
-      setSelectedSlug(remaining[0]?.slug ?? null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete.");
-    }
+  function handleSessionGenerated(generated: SessionDetail) {
+    setGenerateOpen(false);
+    void folio.refreshList();
+    folio.setSelectedSlug(generated.slug);
+    folio.setDetail(generated);
   }
 
-  // Focused Tri-Pane Table Desk mode
-  if (isTableDesk && detail && mode === "view") {
+  const generatePanel =
+    generateOpen && folio.detail ? (
+      <div className="border-b p-4" style={{ borderColor: "var(--border-subtle)" }}>
+        <GenerateNextSessionPanel
+          campaignSlug={ctx.campaignSlug}
+          previousSessionSlug={folio.detail.slug}
+          onClose={() => setGenerateOpen(false)}
+          onGenerated={handleSessionGenerated}
+        />
+      </div>
+    ) : null;
+
+  if (isTableDesk && folio.detail && mode === "view") {
+    const detail = folio.detail;
     return (
       <div
         data-live-focus="true"
-        className="flex h-full min-h-0 flex-col overflow-y-auto p-5 space-y-5"
+        className="flex h-full min-h-0 flex-col space-y-5 overflow-y-auto p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setTableDeskFocused(false)}
-              className="inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-                borderRadius: "var(--radius-sm)",
-              }}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>Back to {terms.sessions}</span>
-            </button>
+            {!liveMode && (
+              <button
+                type="button"
+                onClick={() => setTableDeskFocused(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                  borderRadius: "var(--radius-sm)",
+                }}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Back to {terms.sessions}</span>
+              </button>
+            )}
             <h2
               className="text-xl font-semibold"
-              style={{ fontFamily: "var(--font-display)", color: "var(--text-primary)" }}
+              style={{
+                fontFamily: "var(--font-display)",
+                color: "var(--text-primary)",
+              }}
             >
               {detail.title}
             </h2>
           </div>
-          <DocumentViewToggle showSource={showSource} onChange={setShowSource} />
+          <DocumentViewToggle
+            showSource={folio.showSource}
+            onChange={folio.setShowSource}
+          />
         </div>
 
-        <AdventureRailRibbon campaignSlug={ctx.campaignSlug} />
+        <AdventureRailRibbon
+          campaignSlug={ctx.campaignSlug}
+          previousSessionSlug={detail.slug}
+          onOpenGenerateNextSession={() => setGenerateOpen((prev) => !prev)}
+          onSessionGenerated={handleSessionGenerated}
+        />
 
-        {showSource ? (
-          <pre
-            className="overflow-x-auto border p-4 font-mono text-xs"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-secondary)",
-              borderRadius: "var(--radius-md)",
-            }}
-          >
-            {detail.markdown}
-          </pre>
+        {generatePanel}
+
+        {folio.showSource ? (
+          <FolioSourcePre markdown={detail.markdown} />
         ) : (
-          <SessionView detail={detail} ctx={ctx} onDetailUpdated={setDetail} />
+          <SessionView detail={detail} ctx={ctx} onDetailUpdated={folio.setDetail} />
         )}
       </div>
     );
   }
 
+  const overflowActions = [
+    {
+      label: `Generate Next ${terms.session}`,
+      onClick: () => setGenerateOpen((prev) => !prev),
+    },
+    ...(folio.detail
+      ? [
+          {
+            label: `Delete ${terms.session}`,
+            destructive: true,
+            onClick: folio.openConfirmDelete,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {error && (
-        <div
-          role="alert"
-          className="border-b px-5 py-2 text-xs"
-          style={{
-            backgroundColor: "var(--bg-elevated)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--accent-primary)",
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {generateOpen && detail && (
-        <div className="border-b p-4" style={{ borderColor: "var(--border-subtle)" }}>
-          <GenerateNextSessionPanel
-            campaignSlug={ctx.campaignSlug}
-            previousSessionSlug={detail.slug}
-            onClose={() => setGenerateOpen(false)}
-            onGenerated={(generated) => {
-              setGenerateOpen(false);
-              void refreshList();
-              setSelectedSlug(generated.slug);
-              setDetail(generated);
-            }}
-          />
-        </div>
-      )}
+      <FolioErrorBanner error={folio.error} />
+      {generatePanel}
 
       <div className="min-h-0 flex-1">
         <SplitLedgerFolio
           title={terms.sessions}
-          countLabel={`${items.length} ${items.length === 1 ? terms.session.toLowerCase() : terms.sessions.toLowerCase()}`}
+          countLabel={`${folio.items.length} ${folio.items.length === 1 ? terms.session.toLowerCase() : terms.sessions.toLowerCase()}`}
           filterPlaceholder={`Filter ${terms.sessions.toLowerCase()}…`}
-          items={items}
-          selectedId={selectedSlug}
+          items={folio.items}
+          selectedId={folio.selectedSlug}
           onSelect={(slug) => {
-            setSelectedSlug(slug);
+            folio.setSelectedSlug(slug);
             setMode("view");
           }}
           getItemKey={(s) => s.slug}
@@ -473,57 +276,31 @@ export function SessionFolioWorkspace({
           primaryAction={{
             label: `New ${terms.session}`,
             onClick: () => {
-              setForm(EMPTY_FORM);
-              setMode("create");
+              if (rightDrawer) {
+                rightDrawer.openCreate("session");
+              } else {
+                setForm(EMPTY_FORM);
+                setMode("create");
+              }
             },
           }}
-          overflowActions={[
-            {
-              label: `Generate Next ${terms.session}`,
-              onClick: () => setGenerateOpen((prev) => !prev),
-            },
-          ]}
-          loading={loading}
+          overflowActions={overflowActions}
+          loading={folio.loading}
           emptyListMessage={`No ${terms.sessions.toLowerCase()} yet.`}
           renderFolio={() => {
             if (mode === "create" || mode === "edit") {
               return (
-                <form onSubmit={(e) => void handleSave(e)} className="mx-auto max-w-3xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3
-                      className="text-lg font-semibold"
-                      style={{ fontFamily: "var(--font-display)", color: "var(--text-primary)" }}
-                    >
-                      {mode === "edit" ? `Edit ${detail?.title ?? ""}` : `New ${terms.session}`}
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setMode("view")}
-                        className="cursor-pointer border px-3 py-1.5 text-xs"
-                        style={{
-                          borderColor: "var(--border-subtle)",
-                          color: "var(--text-secondary)",
-                          borderRadius: "var(--radius-sm)",
-                        }}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={saving}
-                        className="cursor-pointer border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                        style={{
-                          backgroundColor: "var(--accent-primary)",
-                          borderColor: "var(--accent-hover)",
-                          color: "#ffffff", // color-ok: white text on solid accent fill
-                          borderRadius: "var(--radius-sm)",
-                        }}
-                      >
-                        {saving ? "Saving…" : "Save Markdown"}
-                      </button>
-                    </div>
-                  </div>
+                <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+                  <FolioEditHeader
+                    title={
+                      mode === "edit"
+                        ? `Edit ${folio.detail?.title ?? ""}`
+                        : `New ${terms.session}`
+                    }
+                    saving={saving}
+                    saveLabel="Save Markdown"
+                    onCancel={() => setMode("view")}
+                  />
                   <SessionFields
                     form={form}
                     setField={(k, v) => setForm((prev) => ({ ...prev, [k]: v }))}
@@ -533,14 +310,15 @@ export function SessionFolioWorkspace({
               );
             }
 
-            if (!detail) {
+            if (!folio.detail) {
               return (
-                <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                  Select a session from the ledger or create a new one.
-                </p>
+                <FolioEmptyState
+                  message={`Select a ${terms.session.toLowerCase()} from the ledger or create a new one.`}
+                />
               );
             }
 
+            const detail = folio.detail;
             return (
               <div className="space-y-5">
                 <header
@@ -550,97 +328,67 @@ export function SessionFolioWorkspace({
                   <div>
                     <h3
                       className="text-2xl font-semibold"
-                      style={{ fontFamily: "var(--font-display)", color: "var(--text-primary)" }}
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        color: "var(--text-primary)",
+                      }}
                     >
                       {detail.title}
                     </h3>
                     <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-                      {detail.session_number !== null ? `${terms.session} #${detail.session_number}` : terms.session}
+                      {detail.session_number !== null
+                        ? `${terms.session} #${detail.session_number}`
+                        : terms.session}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTableDeskFocused(true)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-medium"
-                      style={{
-                        backgroundColor: "var(--accent-primary)",
-                        borderColor: "var(--accent-hover)",
-                        color: "#ffffff", // color-ok: white text on solid accent fill
-                        borderRadius: "var(--radius-sm)",
-                      }}
-                    >
-                      <LayoutDashboard className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                      <span>Open Table Desk</span>
-                    </button>
-                    <DocumentViewToggle showSource={showSource} onChange={setShowSource} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setForm(toForm(detail));
-                        setMode("edit");
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium"
-                      style={{
-                        backgroundColor: "var(--bg-elevated)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      aria-label={`Delete ${detail.title}`}
-                      className="inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1.5 text-xs font-medium"
-                      style={{
-                        backgroundColor: "var(--bg-elevated)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--accent-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                      <span>Delete</span>
-                    </button>
-                  </div>
+                  <FolioDetailToolbar
+                    showSource={folio.showSource}
+                    onShowSourceChange={folio.setShowSource}
+                    onEdit={() => {
+                      setForm(toForm(detail));
+                      setMode("edit");
+                    }}
+                    leading={
+                      <button
+                        type="button"
+                        onClick={() => setTableDeskFocused(true)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-medium"
+                        style={PRIMARY_BUTTON_STYLE}
+                      >
+                        <LayoutDashboard
+                          className="h-3.5 w-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        <span>Open Table Desk</span>
+                      </button>
+                    }
+                  />
                 </header>
 
-                {showSource ? (
-                  <pre
-                    className="overflow-x-auto border p-4 font-mono text-xs"
-                    style={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                      borderRadius: "var(--radius-md)",
-                    }}
-                  >
-                    {detail.markdown}
-                  </pre>
+                {folio.showSource ? (
+                  <FolioSourcePre markdown={detail.markdown} />
                 ) : (
-                  <SessionView detail={detail} ctx={ctx} onDetailUpdated={setDetail} />
-                )}
-
-                {confirmDelete && (
-                  <ConfirmDialog
-                    title={`Delete ${detail.title}?`}
-                    message="This permanently removes the session."
-                    confirmLabel="Delete"
-                    destructive
-                    onCancel={() => setConfirmDelete(false)}
-                    onConfirm={() => void handleDelete()}
-                  />
-                )}
+                <SessionView
+                  detail={detail}
+                  ctx={ctx}
+                  onDetailUpdated={folio.setDetail}
+                />
+              )}
               </div>
             );
           }}
         />
       </div>
+      {folio.detail && (
+        <FolioDeleteDialog
+          {...folio.deleteDialogProps(
+            folio.detail.title,
+            terms.session.toLowerCase()
+          )}
+        />
+      )}
     </div>
   );
 }

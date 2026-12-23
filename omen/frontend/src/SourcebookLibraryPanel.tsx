@@ -125,8 +125,6 @@ export function SourcebookLibraryPanel({
   }, [campaignSlug, profileId, lastCreatedVersion]);
 
   const campaignBookMap = new Map(campaignBooks.map((b) => [b.id, b]));
-  const selectedBook =
-    library.find((b) => b.id === selectedId) ?? library[0] ?? null;
 
   const handleToggleBookTag = async (book: SourcebookSummary, tag: string) => {
     const nextTags = book.tags.includes(tag)
@@ -260,25 +258,28 @@ export function SourcebookLibraryPanel({
     }
   };
 
-  const overflowActions: SplitLedgerOverflowAction[] = selectedBook
-    ? [
-        {
-          label:
-            resyncingId === selectedBook.id ? "Resyncing..." : "Force Resync",
-          disabled: busyId === selectedBook.id,
-          onClick: () => void handleResync(selectedBook),
-        },
-        {
-          label: "Delete Sourcebook",
-          destructive: true,
-          disabled: busyId === selectedBook.id,
-          onClick: () => {
-            setDeleteError(null);
-            setConfirmDeleteBook(selectedBook);
+  const buildOverflowActions = (
+    activeBook: SourcebookSummary | null
+  ): SplitLedgerOverflowAction[] =>
+    activeBook
+      ? [
+          {
+            label:
+              resyncingId === activeBook.id ? "Resyncing..." : "Force Resync",
+            disabled: busyId === activeBook.id,
+            onClick: () => void handleResync(activeBook),
           },
-        },
-      ]
-    : [];
+          {
+            label: "Delete Sourcebook",
+            destructive: true,
+            disabled: busyId === activeBook.id,
+            onClick: () => {
+              setDeleteError(null);
+              setConfirmDeleteBook(activeBook);
+            },
+          },
+        ]
+      : [];
 
   return (
     <>
@@ -287,7 +288,7 @@ export function SourcebookLibraryPanel({
         countLabel={`${library.length} ${library.length === 1 ? "entry" : "entries"} · ${terms.rulebooks}`}
         filterPlaceholder="Filter sourcebooks..."
         items={library}
-        selectedId={selectedBook?.id ?? null}
+        selectedId={selectedId}
         onSelect={setSelectedId}
         getItemKey={(book) => book.id}
         getItemTitle={(book) => book.filename}
@@ -327,7 +328,7 @@ export function SourcebookLibraryPanel({
           label: "Add Sourcebook",
           onClick: () => rightDrawer?.openCreate("sourcebook"),
         }}
-        overflowActions={overflowActions}
+        getOverflowActions={buildOverflowActions}
         loading={loading}
         emptyListMessage="No Sourcebooks uploaded yet."
         renderFolio={(activeBook) => {
@@ -339,7 +340,7 @@ export function SourcebookLibraryPanel({
           const disabled = activeBook ? busyId === activeBook.id : false;
 
           return (
-            <div className="mx-auto max-w-3xl space-y-6">
+            <div className="space-y-6">
               {error && (
                 <div
                   role="alert"
@@ -535,7 +536,7 @@ export function SourcebookLibraryPanel({
       {confirmDeleteBook && (
         <ConfirmDialog
           title="Delete Sourcebook?"
-          message={`Delete "${confirmDeleteBook.filename}" from the library? This removes its indexed chunks and detaches it from all profiles and campaigns.`}
+          message={`Delete "${confirmDeleteBook.filename}" from the library? This removes its indexed chunks and detaches it from every profile and ${terms.campaign.toLowerCase()}.`}
           confirmLabel="Delete Sourcebook"
           destructive
           busy={busyId === confirmDeleteBook.id}

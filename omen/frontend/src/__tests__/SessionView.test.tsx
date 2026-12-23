@@ -108,7 +108,7 @@ describe("SessionView", () => {
     expect(onDetailUpdated).toHaveBeenCalledWith(updated);
   });
 
-  it("cancels inline editing on Escape without calling updateSession", () => {
+  it("blurs inline editing on Escape without discarding draft or calling updateSession, and discards on Cancel", () => {
     render(<SessionView detail={SESSION} ctx={ctx} />);
 
     fireEvent.click(
@@ -117,13 +117,20 @@ describe("SessionView", () => {
     const textarea = screen.getByRole("textbox", {
       name: /pre-session prep/i,
     });
+    textarea.focus();
     fireEvent.change(textarea, { target: { value: "Draft change" } });
     fireEvent.keyDown(textarea, { key: "Escape" });
 
+    // Esc blurs the editor and preserves the draft
+    expect(document.activeElement).not.toBe(textarea);
+    expect(textarea).toHaveValue("Draft change");
+    expect(api.updateSession).not.toHaveBeenCalled();
+
+    // Explicit Cancel discards the draft and exits editing
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
     expect(
       screen.queryByRole("textbox", { name: /pre-session prep/i })
     ).not.toBeInTheDocument();
-    expect(api.updateSession).not.toHaveBeenCalled();
   });
 
   it("renders the tabbed Live Reference Desk alongside the session prose canvas", () => {

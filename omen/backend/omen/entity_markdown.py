@@ -356,18 +356,32 @@ def parse_npc_markdown(raw: str, fallback_slug: str) -> NPCDetail:
 # --- Plot Thread serialization ---
 
 
-def render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: RenderContext) -> str:
+def _build_titled_meta(
+    slug: str,
+    title: str,
+    status: str,
+    visibility: str,
+    ctx: RenderContext,
+    extra: dict[str, object] | None = None,
+) -> dict[str, object]:
     meta: dict[str, object] = dict(ctx.existing_meta or {})
     meta.update(
         {
             "slug": slug,
-            "title": payload.title.strip(),
-            "status": payload.status.strip() or "active",
-            "visibility": payload.visibility.strip() or "public",
+            "title": title.strip(),
+            "status": status.strip() or "active",
+            "visibility": visibility.strip() or "public",
             "created_at": ctx.created_at,
             "updated_at": ctx.updated_at,
         }
     )
+    if extra:
+        meta.update(extra)
+    return meta
+
+
+def render_plot_thread_markdown(slug: str, payload: PlotThreadWrite, ctx: RenderContext) -> str:
+    meta = _build_titled_meta(slug, payload.title, payload.status, payload.visibility, ctx)
     return _render_markdown_document(
         frontmatter_data=meta,
         heading=ctx.heading_override or payload.title.strip(),
@@ -410,17 +424,13 @@ def parse_plot_thread_markdown(raw: str, fallback_slug: str) -> PlotThreadDetail
 
 
 def render_quest_markdown(slug: str, payload: QuestWrite, ctx: RenderContext) -> str:
-    meta: dict[str, object] = dict(ctx.existing_meta or {})
-    meta.update(
-        {
-            "slug": slug,
-            "title": payload.title.strip(),
-            "status": payload.status.strip() or "active",
-            "visibility": payload.visibility.strip() or "public",
-            "quest_giver": payload.quest_giver.strip(),
-            "created_at": ctx.created_at,
-            "updated_at": ctx.updated_at,
-        }
+    meta = _build_titled_meta(
+        slug,
+        payload.title,
+        payload.status,
+        payload.visibility,
+        ctx,
+        extra={"quest_giver": payload.quest_giver.strip()},
     )
     return _render_markdown_document(
         frontmatter_data=meta,

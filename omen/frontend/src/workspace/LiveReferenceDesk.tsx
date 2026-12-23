@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Compass, Eye, GitBranch, ScrollText, Users } from "lucide-react";
 import {
   getCampaign,
@@ -13,6 +13,7 @@ import {
   type PlotThreadSummary,
   type QuestSummary,
 } from "../api";
+import { handleRovingTabKeyDown, tabButtonAriaProps } from "../components/tabKeyboard";
 import { MarkdownProse } from "../MarkdownProse";
 import { useTerms } from "../terminology";
 import { useOptionalRightDrawer } from "./RightDrawerContext";
@@ -26,6 +27,7 @@ export interface LiveReferenceDeskProps {
 export function LiveReferenceDesk({ campaignSlug }: LiveReferenceDeskProps) {
   const terms = useTerms();
   const rightDrawer = useOptionalRightDrawer();
+  const tabIdPrefix = useId();
   const [activeTab, setActiveTab] = useState<DeskTab>("cues");
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
   const [quests, setQuests] = useState<QuestSummary[]>([]);
@@ -193,6 +195,16 @@ export function LiveReferenceDesk({ campaignSlug }: LiveReferenceDeskProps) {
     { id: "threads", label: terms.plot_threads },
   ];
 
+  function handleTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    handleRovingTabKeyDown(
+      e,
+      tabs.map((t) => t.id),
+      activeTab,
+      setActiveTab,
+      tabIdPrefix
+    );
+  }
+
   return (
     <section
       aria-label="Live Reference Desk"
@@ -214,9 +226,8 @@ export function LiveReferenceDesk({ campaignSlug }: LiveReferenceDeskProps) {
           return (
             <button
               key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
+              {...tabButtonAriaProps(tabIdPrefix, tab.id, selected)}
+              onKeyDown={handleTabKeyDown}
               onClick={() => setActiveTab(tab.id)}
               className="px-2.5 py-1 font-medium transition-colors"
               style={{
@@ -235,7 +246,12 @@ export function LiveReferenceDesk({ campaignSlug }: LiveReferenceDeskProps) {
         })}
       </div>
 
-      <div role="tabpanel" className="space-y-4 p-4 text-xs">
+      <div
+        role="tabpanel"
+        id={`${tabIdPrefix}-panel-${activeTab}`}
+        aria-labelledby={`${tabIdPrefix}-tab-${activeTab}`}
+        className="space-y-4 p-4 text-xs"
+      >
         {loading ? (
           <p style={{ color: "var(--text-muted)" }}>Loading reference desk...</p>
         ) : activeTab === "cues" ? (

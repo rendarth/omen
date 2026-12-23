@@ -222,6 +222,7 @@ describe("LiveReferenceDesk", () => {
     expect(
       await screen.findByRole("region", { name: /live reference desk/i })
     ).toBeInTheDocument();
+    expect(await screen.findByText("Mira Ashvale")).toBeInTheDocument();
     expect(
       container.querySelector('[data-live-focus="true"]')
     ).toBeInTheDocument();

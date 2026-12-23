@@ -335,16 +335,13 @@ describe("SettingsPanel (Settings Ledger)", () => {
       await screen.findByRole("heading", { name: /plugins/i })
     ).toBeInTheDocument();
 
-    // Global enable/disable switch auto-saves immediately
+    // Plugins default to disabled; global enable/disable switch auto-saves immediately
     const switches = screen.getAllByRole("switch");
     expect(switches.length).toBeGreaterThan(0);
     const firstSwitch = switches[0];
-    const initialChecked = firstSwitch.getAttribute("aria-checked") === "true";
+    expect(firstSwitch).toHaveAttribute("aria-checked", "false");
     fireEvent.click(firstSwitch);
-    expect(firstSwitch).toHaveAttribute(
-      "aria-checked",
-      initialChecked ? "false" : "true"
-    );
+    expect(firstSwitch).toHaveAttribute("aria-checked", "true");
     expect(await screen.findByText(/saved/i)).toBeInTheDocument();
 
     // Expand inline manifest settings without opening any modal
@@ -354,11 +351,14 @@ describe("SettingsPanel (Settings Ledger)", () => {
     fireEvent.click(configureButtons[0]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // Secret field inside expanded manifest auto-saves on Enter
+    // Secret field accepts input in-session without persisting plaintext to localStorage
     const secretInputs = screen.getAllByPlaceholderText(/enter secret|••••/i);
     expect(secretInputs.length).toBeGreaterThan(0);
     fireEvent.change(secretInputs[0], { target: { value: "plg-secret-42" } });
     fireEvent.keyDown(secretInputs[0], { key: "Enter" });
     expect(await screen.findByText(/saved/i)).toBeInTheDocument();
+    expect(window.localStorage.getItem("omen.settings.plugins.v1") ?? "").not.toContain(
+      "plg-secret-42"
+    );
   });
 });

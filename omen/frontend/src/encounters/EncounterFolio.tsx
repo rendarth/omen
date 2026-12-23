@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, Plus, Save, Sparkles, Swords, Trash2 } from "lucide-react";
+import { ArrowDownUp, Plus, Save, Sparkles, Swords } from "lucide-react";
 import {
   createEncounter,
   deleteEncounter,
@@ -10,11 +10,13 @@ import {
   listSessions,
   updateEncounter,
   type EncounterCombatant,
+  type EncounterDetail,
   type EncounterSummary,
   type PCSummary,
   type SessionSummary,
 } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FolioErrorBanner, PRIMARY_BUTTON_STYLE } from "../components/FolioPrimitives";
 import { SplitLedgerFolio } from "../components/SplitLedgerFolio";
 import { useTerms } from "../terminology";
 import { CombatantCard } from "./CombatantCard";
@@ -57,26 +59,34 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const applyEncounterDetail = useCallback((detail: EncounterDetail) => {
+    setActiveSlug(detail.slug);
+    setName(detail.name);
+    setDifficulty(detail.difficulty);
+    setSessionSlug(detail.session_slug ?? "");
+    setTheme(detail.theme ?? "");
+    setBudgetTarget(detail.budget_target);
+    setBudgetUsed(detail.budget_used);
+    setPartySummary(detail.party_summary);
+    setNotes(detail.notes);
+    setCombatants(detail.combatants);
+  }, []);
+
   const loadEncounterDetail = useCallback(
     async (slug: string) => {
       setError(null);
       try {
         const detail = await getEncounter(campaignSlug, slug);
-        setActiveSlug(detail.slug);
-        setName(detail.name);
-        setDifficulty(detail.difficulty);
-        setSessionSlug(detail.session_slug ?? "");
-        setTheme(detail.theme ?? "");
-        setBudgetTarget(detail.budget_target);
-        setBudgetUsed(detail.budget_used);
-        setPartySummary(detail.party_summary);
-        setNotes(detail.notes);
-        setCombatants(detail.combatants);
+        applyEncounterDetail(detail);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load encounter.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : `Failed to load ${terms.encounter.toLowerCase()}.`
+        );
       }
     },
-    [campaignSlug]
+    [applyEncounterDetail, campaignSlug, terms.encounter]
   );
 
   const refreshLists = useCallback(async () => {
@@ -106,22 +116,17 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
         if (encList.length > 0) {
           void getEncounter(campaignSlug, encList[0].slug).then((detail) => {
             if (cancelled) return;
-            setActiveSlug(detail.slug);
-            setName(detail.name);
-            setDifficulty(detail.difficulty);
-            setSessionSlug(detail.session_slug ?? "");
-            setTheme(detail.theme ?? "");
-            setBudgetTarget(detail.budget_target);
-            setBudgetUsed(detail.budget_used);
-            setPartySummary(detail.party_summary);
-            setNotes(detail.notes);
-            setCombatants(detail.combatants);
+            applyEncounterDetail(detail);
           });
         }
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load encounters.");
+          setError(
+            err instanceof Error
+              ? err.message
+              : `Failed to load ${terms.encounters.toLowerCase()}.`
+          );
         }
       })
       .finally(() => {
@@ -130,7 +135,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
     return () => {
       cancelled = true;
     };
-  }, [campaignSlug]);
+  }, [applyEncounterDetail, campaignSlug, terms.encounters]);
 
   function startNewEncounter() {
     setActiveSlug(null);
@@ -161,9 +166,15 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
       setPartySummary(res.party_summary);
       setNotes(res.notes);
       setCombatants(res.combatants);
-      setStatusMsg(`Generated ${res.difficulty_label} encounter (${res.budget_used}/${res.budget_target}).`);
+      setStatusMsg(
+        `Generated ${res.difficulty_label} ${terms.encounter.toLowerCase()} (${res.budget_used}/${res.budget_target}).`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate encounter.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to generate ${terms.encounter.toLowerCase()}.`
+      );
     } finally {
       setGenerating(false);
     }
@@ -192,7 +203,11 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
       await refreshLists();
       setStatusMsg("Saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save encounter.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to save ${terms.encounter.toLowerCase()}.`
+      );
     } finally {
       setSaving(false);
     }
@@ -211,7 +226,11 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
         startNewEncounter();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete encounter.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to delete ${terms.encounter.toLowerCase()}.`
+      );
     }
   }
 
@@ -302,21 +321,19 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
     setCombatants((prev) => prev.filter((c) => c.instance_id !== instanceId));
   }
 
+  const overflowActions = activeSlug
+    ? [
+        {
+          label: `Delete ${terms.encounter}`,
+          destructive: true,
+          onClick: () => setConfirmDelete(true),
+        },
+      ]
+    : [];
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {error && (
-        <div
-          role="alert"
-          className="border-b px-5 py-2 text-xs"
-          style={{
-            backgroundColor: "var(--bg-elevated)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--accent-primary)",
-          }}
-        >
-          {error}
-        </div>
-      )}
+      <FolioErrorBanner error={error} />
 
       <div className="min-h-0 flex-1">
         <SplitLedgerFolio
@@ -342,10 +359,11 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
             </span>
           )}
           primaryAction={{ label: `New ${terms.encounter}`, onClick: startNewEncounter }}
+          overflowActions={overflowActions}
           loading={loading}
           emptyListMessage={`No saved ${terms.encounters.toLowerCase()} yet.`}
           renderFolio={() => (
-            <div className="mx-auto max-w-4xl space-y-5">
+            <div className="space-y-5">
               {/* Party-balanced generator bar */}
               <section
                 className="space-y-3 border p-4"
@@ -417,12 +435,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
                     disabled={generating}
                     onClick={() => void handleGenerate()}
                     className="inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                    style={{
-                      backgroundColor: "var(--accent-primary)",
-                      borderColor: "var(--accent-hover)",
-                      color: "#ffffff", // color-ok: white text on solid accent fill
-                      borderRadius: "var(--radius-sm)",
-                    }}
+                    style={PRIMARY_BUTTON_STYLE}
                   >
                     <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>{generating ? "Generating…" : "Generate"}</span>
@@ -447,7 +460,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <input
-                    aria-label="Encounter name"
+                    aria-label={`${terms.encounter} name`}
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -461,7 +474,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
                     }}
                   />
                   <select
-                    aria-label="Linked session"
+                    aria-label={`Linked ${terms.session.toLowerCase()}`}
                     value={sessionSlug}
                     onChange={(e) => setSessionSlug(e.target.value)}
                     className="border px-2.5 py-1.5 text-xs"
@@ -495,24 +508,6 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
                     <Save className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>{saving ? "Saving…" : "Save"}</span>
                   </button>
-
-                  {activeSlug && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      aria-label="Delete encounter"
-                      className="inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1.5 text-xs font-medium"
-                      style={{
-                        backgroundColor: "var(--bg-elevated)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--accent-primary)",
-                        borderRadius: "var(--radius-sm)",
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                      <span>Delete</span>
-                    </button>
-                  )}
                 </div>
 
                 {statusMsg && <p className="text-xs" style={{ color: "var(--text-muted)" }}>{statusMsg}</p>}
@@ -535,7 +530,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
                 <div className="space-y-2.5">
                   {displayedCombatants.length === 0 ? (
                     <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      No combatants yet. Generate an encounter or add combatants manually.
+                      {`No combatants yet. Generate an ${terms.encounter.toLowerCase()} or add combatants manually.`}
                     </p>
                   ) : (
                     displayedCombatants.map((c) => (
@@ -559,7 +554,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                    Encounter Notes
+                    {`${terms.encounter} Notes`}
                     <textarea
                       rows={3}
                       value={notes}
@@ -579,7 +574,7 @@ export function EncounterFolio({ campaignSlug }: EncounterFolioProps) {
               {confirmDelete && (
                 <ConfirmDialog
                   title={`Delete ${name}?`}
-                  message="This permanently removes the saved encounter."
+                  message={`This permanently removes the saved ${terms.encounter.toLowerCase()}.`}
                   confirmLabel="Delete"
                   destructive
                   onCancel={() => setConfirmDelete(false)}

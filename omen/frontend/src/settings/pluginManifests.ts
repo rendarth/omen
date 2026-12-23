@@ -37,7 +37,7 @@ export const BUILTIN_PLUGIN_MANIFESTS: PluginManifest[] = [
     description:
       "Sync initiative rolls, scene handouts, and spoiler-safe whispers with a connected virtual tabletop.",
     category: "Tabletop",
-    defaultEnabled: true,
+    defaultEnabled: false,
     fields: [
       {
         key: "webhook_secret",
@@ -132,6 +132,15 @@ export function loadPluginStore(): PluginStoreState {
     for (const manifest of BUILTIN_PLUGIN_MANIFESTS) {
       const saved = parsed[manifest.id];
       if (saved) {
+        const secretKeys = new Set(
+          manifest.fields.filter((f) => f.kind === "secret").map((f) => f.key)
+        );
+        const filteredValues: Record<string, string | boolean> = {};
+        for (const [k, v] of Object.entries(saved.values ?? {})) {
+          if (!secretKeys.has(k)) {
+            filteredValues[k] = v;
+          }
+        }
         base[manifest.id] = {
           enabled:
             typeof saved.enabled === "boolean"
@@ -139,7 +148,7 @@ export function loadPluginStore(): PluginStoreState {
               : manifest.defaultEnabled,
           values: {
             ...base[manifest.id].values,
-            ...(saved.values ?? {}),
+            ...filteredValues,
           },
         };
       }
@@ -152,7 +161,25 @@ export function loadPluginStore(): PluginStoreState {
 
 export function savePluginStore(state: PluginStoreState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const sanitized: PluginStoreState = {};
+    for (const manifest of BUILTIN_PLUGIN_MANIFESTS) {
+      const entry = state[manifest.id];
+      if (!entry) continue;
+      const secretKeys = new Set(
+        manifest.fields.filter((f) => f.kind === "secret").map((f) => f.key)
+      );
+      const safeValues: Record<string, string | boolean> = {};
+      for (const [k, v] of Object.entries(entry.values)) {
+        if (!secretKeys.has(k)) {
+          safeValues[k] = v;
+        }
+      }
+      sanitized[manifest.id] = {
+        enabled: entry.enabled,
+        values: safeValues,
+      };
+    }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
   } catch {
     // Ignore storage quota errors in restricted environments.
   }

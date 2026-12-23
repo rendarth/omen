@@ -106,7 +106,7 @@ describe("RightDrawer", () => {
     ).toBeInTheDocument();
 
     // Switch to DM Synthesis via drawer mode tab
-    await user.click(screen.getByRole("tab", { name: "DM Synthesis" }));
+    await user.click(screen.getByRole("tab", { name: /synthesis/i }));
     expect(
       screen.getByText(/open a session or plot thread/i)
     ).toBeInTheDocument();

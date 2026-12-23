@@ -96,7 +96,8 @@ export function InlineProseSection({
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 e.preventDefault();
-                cancelEditing();
+                e.stopPropagation();
+                e.currentTarget.blur();
               } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
                 void commitSave();

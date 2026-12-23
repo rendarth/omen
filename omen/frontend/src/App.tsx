@@ -153,7 +153,10 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
           setShortcutsOpen(true);
           break;
         case "navigate":
-          ws.openSection(item.action.section, item.action.sessionSlug);
+          ws.openSection(
+            item.action.section,
+            item.action.entitySlug ?? item.action.sessionSlug
+          );
           break;
       }
     },
@@ -179,26 +182,38 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
       if (e.key === "Escape") {
         if (paletteOpen) {
           e.preventDefault();
+          e.stopPropagation();
           setPaletteOpen(false);
           return;
         }
         if (shortcutsOpen) {
           e.preventDefault();
+          e.stopPropagation();
           setShortcutsOpen(false);
           return;
         }
         if (pendingCampaign) {
           e.preventDefault();
+          e.stopPropagation();
           ws.cancelCampaignSwitch();
           return;
         }
         if (pendingProfile) {
           e.preventDefault();
+          e.stopPropagation();
           ws.cancelProfileSwitch();
+          return;
+        }
+        // Defer to any open modal dialog or menu so Esc dismisses only that layer.
+        if (
+          document.querySelector('[role="dialog"][aria-modal="true"]') ||
+          document.querySelector('[role="menu"]')
+        ) {
           return;
         }
         if (rightDrawer.isOpen) {
           e.preventDefault();
+          e.stopPropagation();
           rightDrawer.close();
           return;
         }
@@ -210,6 +225,7 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
             active.isContentEditable)
         ) {
           e.preventDefault();
+          e.stopPropagation();
           active.blur();
         }
         return;
@@ -292,7 +308,13 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
       );
     }
     if (section === "bestiary") {
-      return <BestiaryFolio key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+      return (
+        <BestiaryFolio
+          key={activeCampaign.slug}
+          campaignSlug={activeCampaign.slug}
+          initialSelectedSlug={ws.initialEntitySlug}
+        />
+      );
     }
     if (section === "encounters") {
       return <EncounterFolio key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
@@ -319,7 +341,9 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
           controlledTab={section === "threads" ? "plot-threads" : section}
           statSchema={activeProfile?.stat_schema ?? []}
           initialSelectedSlug={
-            section === "sessions" ? ws.initialSessionSlug : null
+            section === "sessions"
+              ? ws.initialSessionSlug
+              : ws.initialEntitySlug
           }
           synthesisAgents={activeProfile?.synthesis_agents ?? []}
           campaignDefaultAgents={activeCampaign.synthesis_agents}

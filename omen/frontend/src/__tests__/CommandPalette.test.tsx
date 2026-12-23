@@ -203,7 +203,7 @@ describe("Command Palette & Global Keyboard Shortcuts (#135)", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const dialog = screen.getByRole("dialog", { name: /command palette/i });
-    const searchInput = within(dialog).getByRole("textbox", {
+    const searchInput = within(dialog).getByRole("combobox", {
       name: /search command palette/i,
     });
     const preview = within(dialog).getByTestId("palette-preview");
@@ -242,7 +242,7 @@ describe("Command Palette & Global Keyboard Shortcuts (#135)", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const dialog = screen.getByRole("dialog", { name: /command palette/i });
-    const searchInput = within(dialog).getByRole("textbox", {
+    const searchInput = within(dialog).getByRole("combobox", {
       name: /search command palette/i,
     });
 

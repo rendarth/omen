@@ -65,6 +65,9 @@ export function useCampaignWorkspace() {
   const [initialSessionSlug, setInitialSessionSlug] = useState<string | null>(
     null
   );
+  const [initialEntitySlug, setInitialEntitySlug] = useState<string | null>(
+    null
+  );
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [npcs, setNpcs] = useState<NPCSummary[]>([]);
   const [pcs, setPcs] = useState<PCSummary[]>([]);
@@ -202,6 +205,7 @@ export function useCampaignWorkspace() {
     setError(null);
     setCreating(false);
     setInitialSessionSlug(null);
+    setInitialEntitySlug(null);
     try {
       const detail = await getCampaign(slug);
       setActiveCampaign(detail);
@@ -333,9 +337,10 @@ export function useCampaignWorkspace() {
     setLiveMode((live) => !live);
   }, []);
 
-  function openSection(next: WorkspaceSection, sessionSlug?: string) {
+  function openSection(next: WorkspaceSection, entitySlug?: string) {
     setCreating(false);
-    setInitialSessionSlug(sessionSlug ?? null);
+    setInitialSessionSlug(next === "sessions" ? (entitySlug ?? null) : null);
+    setInitialEntitySlug(entitySlug ?? null);
     setSection(next);
   }
 
@@ -351,6 +356,7 @@ export function useCampaignWorkspace() {
     sidebarOpen,
     liveMode,
     initialSessionSlug,
+    initialEntitySlug,
     sessions,
     npcs,
     pcs,

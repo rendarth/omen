@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DiceRollerProvider, useDiceRoller } from "../dice/DiceRollerContext";
 import { SessionFolioWorkspace } from "../entities/SessionFolio";
 import * as api from "../api";
 import type { SessionDetail, SessionSummary } from "../api";
@@ -70,5 +71,69 @@ describe("SessionFolioWorkspace", () => {
     await user.click(screen.getByRole("button", { name: /Open Table Desk/i }));
     expect(await screen.findByRole("button", { name: /Back to/i })).toBeInTheDocument();
     expect(screen.getByText("Prepare the harbor ambush.")).toBeInTheDocument();
+  });
+
+  it("registers active session in DiceRollerContext, hides Back button in Live Mode, and switches on initialSelectedSlug change", async () => {
+    const SECOND_SUMMARY: SessionSummary = {
+      ...SUMMARY,
+      slug: "session-2",
+      title: "The Sunken Vault",
+      session_number: 2,
+    };
+    const SECOND_DETAIL: SessionDetail = {
+      ...DETAIL,
+      ...SECOND_SUMMARY,
+      prep: "Vault traps armed.",
+    };
+    vi.mocked(api.listSessions).mockResolvedValue([SUMMARY, SECOND_SUMMARY]);
+    vi.mocked(api.getSession).mockImplementation(async (_c, slug) =>
+      slug === "session-2" ? SECOND_DETAIL : DETAIL
+    );
+
+    function ActiveSessionProbe() {
+      const { activeSession } = useDiceRoller();
+      return (
+        <div data-testid="active-session-probe">
+          {activeSession ? `${activeSession.sessionSlug}:${activeSession.sessionTitle}` : "none"}
+        </div>
+      );
+    }
+
+    const { rerender } = render(
+      <DiceRollerProvider>
+        <SessionFolioWorkspace
+          ctx={{ campaignSlug: "iron-coast", voiceProviders: [] }}
+          initialSelectedSlug="session-1"
+          liveMode
+        />
+        <ActiveSessionProbe />
+      </DiceRollerProvider>
+    );
+
+    expect(await screen.findByRole("heading", { name: "The Drowned Lighthouse" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Back to/i })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("active-session-probe")).toHaveTextContent(
+        "session-1:The Drowned Lighthouse"
+      );
+    });
+
+    rerender(
+      <DiceRollerProvider>
+        <SessionFolioWorkspace
+          ctx={{ campaignSlug: "iron-coast", voiceProviders: [] }}
+          initialSelectedSlug="session-2"
+          liveMode
+        />
+        <ActiveSessionProbe />
+      </DiceRollerProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "The Sunken Vault" })).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("active-session-probe")).toHaveTextContent(
+      "session-2:The Sunken Vault"
+    );
   });
 });

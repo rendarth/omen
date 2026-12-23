@@ -31,6 +31,7 @@ export function ConfirmDialog({
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy) {
         e.preventDefault();
+        e.stopPropagation();
         onCancel();
       }
     }
@@ -116,7 +117,7 @@ export function ConfirmDialog({
               backgroundColor: destructive
                 ? "var(--danger)"
                 : "var(--accent-primary)",
-              color: "#ffffff", // color-ok: white text on solid accent/danger fill
+              color: "var(--bg-canvas)",
               borderRadius: "var(--radius-sm)",
             }}
           >

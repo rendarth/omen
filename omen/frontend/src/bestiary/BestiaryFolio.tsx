@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pencil, Sparkles, Trash2 } from "lucide-react";
+import { Pencil, Sparkles } from "lucide-react";
 import {
   createBestiaryEntry,
   deleteBestiaryEntry,
@@ -11,6 +11,7 @@ import {
   type BestiarySource,
 } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FolioErrorBanner } from "../components/FolioPrimitives";
 import { SplitLedgerFolio } from "../components/SplitLedgerFolio";
 import { RollTriggerButton } from "../dice/RollTriggerButton";
 import { useTerms } from "../terminology";
@@ -24,6 +25,7 @@ import {
 
 interface BestiaryFolioProps {
   campaignSlug: string;
+  initialSelectedSlug?: string | null;
 }
 
 const SOURCE_LABELS: Record<BestiarySource, string> = {
@@ -39,11 +41,22 @@ const SOURCE_FILTERS: Array<{ value: BestiarySource | "all"; label: string }> = 
   { value: "campaign", label: "Homebrew" },
 ];
 
-export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
+export function BestiaryFolio({
+  campaignSlug,
+  initialSelectedSlug = null,
+}: BestiaryFolioProps) {
   const terms = useTerms();
   const [entries, setEntries] = useState<BestiaryEntryDetail[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSelectedSlug);
+  const [prevInitialSlug, setPrevInitialSlug] = useState<string | null>(initialSelectedSlug);
   const [sourceFilter, setSourceFilter] = useState<BestiarySource | "all">("all");
+
+  if (initialSelectedSlug && initialSelectedSlug !== prevInitialSlug) {
+    setPrevInitialSlug(initialSelectedSlug);
+    setSelectedSlug(initialSelectedSlug);
+  } else if (!initialSelectedSlug && prevInitialSlug !== null) {
+    setPrevInitialSlug(null);
+  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +68,8 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
   const [drafting, setDrafting] = useState(false);
   const [citations, setCitations] = useState<string[]>([]);
 
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeleteEntry, setConfirmDeleteEntry] =
+    useState<BestiaryEntryDetail | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const loadEntries = useCallback(async () => {
@@ -176,7 +190,7 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
     setError(null);
     try {
       await deleteBestiaryEntry(campaignSlug, entry.slug);
-      setConfirmDelete(false);
+      setConfirmDeleteEntry(null);
       await loadEntries();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete entry.");
@@ -208,7 +222,7 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
                 style={{
                   borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
                   backgroundColor: active ? "var(--accent-primary)" : "var(--bg-elevated)",
-                  color: active ? "#ffffff" : "var(--text-secondary)", // color-ok: white text on solid accent fill
+                  color: active ? "var(--bg-canvas)" : "var(--text-secondary)",
                   borderRadius: "var(--radius-sm)",
                 }}
               >
@@ -253,19 +267,7 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
         </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="border-b px-5 py-2 text-xs"
-          style={{
-            backgroundColor: "var(--bg-elevated)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--accent-primary)",
-          }}
-        >
-          {error}
-        </div>
-      )}
+      <FolioErrorBanner error={error} />
 
       <div className="min-h-0 flex-1">
         <SplitLedgerFolio
@@ -299,12 +301,23 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
             </span>
           )}
           primaryAction={{ label: "New Entry", onClick: startCreate }}
+          getOverflowActions={(activeEntry) =>
+            activeEntry && activeEntry.source !== "system_profile"
+              ? [
+                  {
+                    label: `Delete ${activeEntry.name}`,
+                    destructive: true,
+                    onClick: () => setConfirmDeleteEntry(activeEntry),
+                  },
+                ]
+              : []
+          }
           loading={loading}
           emptyListMessage={`No ${terms.bestiary.toLowerCase()} entries yet.`}
           renderFolio={(entry) => {
             if (mode === "form") {
               return (
-                <div className="mx-auto max-w-3xl">
+                <div>
                   <BestiaryForm
                     form={form}
                     citations={citations}
@@ -329,7 +342,7 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
 
             return (
               <article
-                className="mx-auto max-w-3xl space-y-5 border"
+                className="space-y-5 border"
                 style={{
                   padding: "var(--sheet-pad, 1.5rem)",
                   backgroundColor: "var(--bg-surface)",
@@ -385,23 +398,6 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
                       <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       <span>{entry.source === "system_profile" ? "Override" : "Edit"}</span>
                     </button>
-                    {entry.source !== "system_profile" && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(true)}
-                        aria-label={`Delete ${entry.name}`}
-                        className="inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1.5 text-xs font-medium"
-                        style={{
-                          backgroundColor: "var(--bg-elevated)",
-                          borderColor: "var(--border-subtle)",
-                          color: "var(--accent-primary)",
-                          borderRadius: "var(--radius-sm)",
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        <span>Delete</span>
-                      </button>
-                    )}
                   </div>
                 </header>
 
@@ -537,21 +533,22 @@ export function BestiaryFolio({ campaignSlug }: BestiaryFolioProps) {
                   </section>
                 )}
 
-                {confirmDelete && (
-                  <ConfirmDialog
-                    title={`Delete ${entry.name}?`}
-                    message="This removes the custom stat block from this campaign."
-                    confirmLabel={deleting ? "Deleting…" : "Delete"}
-                    destructive
-                    onCancel={() => setConfirmDelete(false)}
-                    onConfirm={() => void handleDelete(entry)}
-                  />
-                )}
               </article>
             );
           }}
         />
       </div>
+
+      {confirmDeleteEntry && (
+        <ConfirmDialog
+          title={`Delete ${confirmDeleteEntry.name}?`}
+          message={`This removes the custom stat block from this ${terms.campaign.toLowerCase()}.`}
+          confirmLabel={deleting ? "Deleting…" : "Delete"}
+          destructive
+          onCancel={() => setConfirmDeleteEntry(null)}
+          onConfirm={() => void handleDelete(confirmDeleteEntry)}
+        />
+      )}
     </div>
   );
 }

@@ -62,13 +62,29 @@ export function CampaignEntitiesPanel({
 
   // `key` resets all workspace state when the campaign or tab changes.
   const key = `${campaignSlug}:${tab}`;
-  if (tab === "pcs") return <PcFolioWorkspace key={key} ctx={ctx} />;
-  if (tab === "npcs") return <NpcFolioWorkspace key={key} ctx={ctx} />;
+  if (tab === "pcs") {
+    return <PcFolioWorkspace key={key} ctx={ctx} initialSelectedSlug={initialSelectedSlug} />;
+  }
+  if (tab === "npcs") {
+    return <NpcFolioWorkspace key={key} ctx={ctx} initialSelectedSlug={initialSelectedSlug} />;
+  }
   if (tab === "plot-threads") {
-    return <PlotThreadFolioWorkspace key={key} ctx={ctx} />;
+    return (
+      <PlotThreadFolioWorkspace
+        key={key}
+        ctx={ctx}
+        initialSelectedSlug={initialSelectedSlug}
+      />
+    );
   }
   if (tab === "quests") {
-    return <QuestFolioWorkspace key={key} ctx={ctx} />;
+    return (
+      <QuestFolioWorkspace
+        key={key}
+        ctx={ctx}
+        initialSelectedSlug={initialSelectedSlug}
+      />
+    );
   }
   return (
     <SessionFolioWorkspace

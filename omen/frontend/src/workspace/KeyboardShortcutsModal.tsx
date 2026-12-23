@@ -1,5 +1,6 @@
 import { Keyboard, X } from "lucide-react";
-import { SHORTCUT_ENTRIES } from "./commandPaletteItems";
+import { useTerms } from "../terminology";
+import { buildShortcutEntries } from "./commandPaletteItems";
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -10,7 +11,9 @@ export function KeyboardShortcutsModal({
   isOpen,
   onClose,
 }: KeyboardShortcutsModalProps) {
+  const terms = useTerms();
   if (!isOpen) return null;
+  const entries = buildShortcutEntries(terms);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
@@ -20,17 +23,18 @@ export function KeyboardShortcutsModal({
         tabIndex={-1}
         onClick={onClose}
         className="fixed inset-0 cursor-default"
-        style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
+        style={{ backgroundColor: "var(--bg-scrim)" }}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard Shortcuts"
-        className="relative z-10 w-full max-w-lg overflow-hidden border shadow-2xl"
+        className="relative z-10 w-full max-w-lg overflow-hidden border"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-strong)",
           borderRadius: "var(--radius-md)",
+          boxShadow: "var(--shadow-elevated)",
         }}
       >
         <div
@@ -66,7 +70,7 @@ export function KeyboardShortcutsModal({
         </div>
 
         <div className="divide-y px-5 py-2" style={{ borderColor: "var(--border-subtle)" }}>
-          {SHORTCUT_ENTRIES.map((entry) => (
+          {entries.map((entry) => (
             <div
               key={entry.id}
               className="flex items-start justify-between gap-4 py-3"

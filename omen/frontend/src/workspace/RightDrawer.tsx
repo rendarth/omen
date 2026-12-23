@@ -7,6 +7,7 @@ import {
   createQuest,
   createSession,
 } from "../api";
+import { handleRovingTabKeyDown, tabButtonAriaProps } from "../components/tabKeyboard";
 import { SynthesisBox } from "../SynthesisBox";
 import { useViewportTier } from "../hooks/useViewportTier";
 import { useTerms } from "../terminology";
@@ -24,15 +25,6 @@ interface RightDrawerProps {
   profileName?: string;
 }
 
-const CREATE_KINDS: Array<{ value: CreateEntityKind; label: string }> = [
-  { value: "npc", label: "NPC" },
-  { value: "pc", label: "PC" },
-  { value: "plot-thread", label: "Plot Thread" },
-  { value: "quest", label: "Quest" },
-  { value: "session", label: "Session" },
-  { value: "sourcebook", label: "Sourcebook" },
-];
-
 export function RightDrawer({
   campaignSlug,
   campaignName,
@@ -42,6 +34,14 @@ export function RightDrawer({
   const terms = useTerms();
   const tier = useViewportTier();
   const isOverlay = tier !== "desktop";
+  const createKinds: Array<{ value: CreateEntityKind; label: string }> = [
+    { value: "npc", label: terms.npc },
+    { value: "pc", label: terms.pc },
+    { value: "plot-thread", label: terms.plot_thread },
+    { value: "quest", label: terms.quest },
+    { value: "session", label: terms.session },
+    { value: "sourcebook", label: "Sourcebook" },
+  ];
   const {
     isOpen,
     activeTab,
@@ -63,11 +63,19 @@ export function RightDrawer({
   const kindId = useId();
   const nameId = useId();
   const summaryId = useId();
+  const tabIdPrefix = useId();
 
   useEffect(() => {
     if (!isOpen) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !e.defaultPrevented) {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector('[role="dialog"][aria-modal="true"]') &&
+        !document.querySelector('[role="menu"]')
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
         close();
       }
     }
@@ -161,9 +169,19 @@ export function RightDrawer({
 
   const tabs: Array<{ id: RightDrawerTab; label: string; icon: typeof Eye }> = [
     { id: "peek", label: "Entity Peek", icon: Eye },
-    { id: "synthesis", label: "DM Synthesis", icon: Sparkles },
+    { id: "synthesis", label: `${terms.dm} Synthesis`, icon: Sparkles },
     { id: "create", label: "Create", icon: Plus },
   ];
+
+  function handleTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    handleRovingTabKeyDown(
+      e,
+      tabs.map((t) => t.id),
+      activeTab,
+      setActiveTab,
+      tabIdPrefix
+    );
+  }
 
   return (
     <>
@@ -181,7 +199,7 @@ export function RightDrawer({
         data-drawer-mode={isOverlay ? "overlay" : "docked"}
         className={
           isOverlay
-            ? "fixed inset-y-0 right-0 z-50 flex w-80 max-w-[calc(100vw-3.5rem)] flex-col border-l shadow-xl sm:w-96"
+            ? "fixed inset-y-0 right-0 z-50 flex w-80 max-w-[calc(100vw-3.5rem)] flex-col border-l sm:w-96"
             : "flex w-80 shrink-0 flex-col border-l sm:w-96"
         }
         style={{
@@ -196,16 +214,19 @@ export function RightDrawer({
         className="flex items-center justify-between border-b px-4 py-3"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <div role="tablist" aria-label="Right Drawer Mode" className="flex items-center gap-1">
+        <div
+          role="tablist"
+          aria-label="Right Drawer Mode"
+          className="flex items-center gap-1"
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
+                {...tabButtonAriaProps(tabIdPrefix, tab.id, selected)}
+                onKeyDown={handleTabKeyDown}
                 onClick={() => setActiveTab(tab.id)}
                 className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors"
                 style={{
@@ -239,7 +260,12 @@ export function RightDrawer({
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div
+        role="tabpanel"
+        id={`${tabIdPrefix}-panel-${activeTab}`}
+        aria-labelledby={`${tabIdPrefix}-tab-${activeTab}`}
+        className="flex-1 overflow-y-auto p-4"
+      >
         {activeTab === "peek" && (
           <div className="space-y-3 text-sm">
             {peekEntity ? (
@@ -381,8 +407,7 @@ export function RightDrawer({
               </>
             ) : (
               <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                Open a Session or Plot Thread to run contextual {terms.dm}{" "}
-                Synthesis here.
+                {`Open a ${terms.session} or ${terms.plot_thread} to run contextual ${terms.dm} Synthesis here.`}
               </p>
             )}
           </div>
@@ -416,7 +441,7 @@ export function RightDrawer({
                   borderRadius: "var(--radius-sm)",
                 }}
               >
-                {CREATE_KINDS.map((item) => (
+                {createKinds.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>

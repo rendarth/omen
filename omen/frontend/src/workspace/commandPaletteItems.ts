@@ -9,16 +9,6 @@ import type {
 import type { Terms } from "../terminology";
 import type { WorkspaceSection } from "./useCampaignWorkspace";
 
-export type PaletteCategory =
-  | "Action"
-  | "View"
-  | "Session"
-  | "NPC"
-  | "PC"
-  | "Plot Thread"
-  | "Quest"
-  | "Bestiary";
-
 export type PaletteItemAction =
   | { type: "toggle-live" }
   | { type: "toggle-sidebar" }
@@ -26,13 +16,18 @@ export type PaletteItemAction =
   | { type: "open-create"; kind: "npc" | "pc" | "plot-thread" | "quest" | "session" }
   | { type: "toggle-dice" }
   | { type: "open-shortcuts" }
-  | { type: "navigate"; section: WorkspaceSection; sessionSlug?: string };
+  | {
+      type: "navigate";
+      section: WorkspaceSection;
+      sessionSlug?: string;
+      entitySlug?: string;
+    };
 
 export interface PaletteItem {
   id: string;
   title: string;
   subtitle: string;
-  category: PaletteCategory;
+  category: string;
   shortcut?: string;
   previewSummary: string;
   previewMeta?: string[];
@@ -47,53 +42,54 @@ export interface ShortcutEntry {
   description: string;
 }
 
-export const SHORTCUT_ENTRIES: ShortcutEntry[] = [
-  {
-    id: "sc-palette",
-    keys: ["⌘", "K"],
-    label: "Command Palette",
-    scope: "Global",
-    description:
-      "Jump to views, all 6 campaign entity types, core actions, or roll dice inline.",
-  },
-  {
-    id: "sc-live",
-    keys: ["⌘", "⇧", "L"],
-    label: "Toggle Live Mode",
-    scope: "Global",
-    description: "Switch between Campaign Prep and Live Session mode.",
-  },
-  {
-    id: "sc-sidebar",
-    keys: ["⌘", "\\"],
-    label: "Toggle Sidebar",
-    scope: "Global",
-    description: "Collapse or expand the left workflow navigation rail.",
-  },
-  {
-    id: "sc-help",
-    keys: ["⌘", "/"],
-    label: "Keyboard Shortcuts",
-    scope: "Global",
-    description: "Open or close this keyboard shortcut reference.",
-  },
-  {
-    id: "sc-prose",
-    keys: ["⌘", "B / I / Z / C / V / A"],
-    label: "Native Prose Editing",
-    scope: "Prose-Safe",
-    description:
-      "Never hijacked; single-key shortcuts are intentionally omitted so typing stays safe.",
-  },
-  {
-    id: "sc-esc",
-    keys: ["Esc"],
-    label: "Layered Dismiss",
-    scope: "Layered Esc",
-    description:
-      "Closes one layer at a time: Command Palette → Modal/Menu → Right Drawer → Blur Prose Editor.",
-  },
-];
+export function buildShortcutEntries(terms: Terms): ShortcutEntry[] {
+  return [
+    {
+      id: "sc-palette",
+      keys: ["⌘", "K"],
+      label: "Command Palette",
+      scope: "Global",
+      description: `Jump to views, all 6 ${terms.campaign.toLowerCase()} entity types, core actions, or roll dice inline.`,
+    },
+    {
+      id: "sc-live",
+      keys: ["⌘", "⇧", "L"],
+      label: "Toggle Live Mode",
+      scope: "Global",
+      description: `Switch between ${terms.campaign} Prep and Live ${terms.session} mode.`,
+    },
+    {
+      id: "sc-sidebar",
+      keys: ["⌘", "\\"],
+      label: "Toggle Sidebar",
+      scope: "Global",
+      description: "Collapse or expand the left workflow navigation rail.",
+    },
+    {
+      id: "sc-help",
+      keys: ["⌘", "/"],
+      label: "Keyboard Shortcuts",
+      scope: "Global",
+      description: "Open or close this keyboard shortcut reference.",
+    },
+    {
+      id: "sc-prose",
+      keys: ["⌘", "B / I / Z / C / V / A"],
+      label: "Native Prose Editing",
+      scope: "Prose-Safe",
+      description:
+        "Never hijacked; single-key shortcuts are intentionally omitted so typing stays safe.",
+    },
+    {
+      id: "sc-esc",
+      keys: ["Esc"],
+      label: "Layered Dismiss",
+      scope: "Layered Esc",
+      description:
+        "Closes one layer at a time: Command Palette → Modal/Menu → Right Drawer → Blur Prose Editor.",
+    },
+  ];
+}
 
 /**
  * Recognizes dice expressions typed into the Command Palette, such as
@@ -144,17 +140,15 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
   } = params;
 
   const items: PaletteItem[] = [
-    // Core Actions
     {
       id: "act-live",
       title: "Toggle Live Mode",
       subtitle: liveMode
-        ? "Switch back to Campaign Prep mode"
-        : "Switch to Live Session mode",
+        ? `Switch back to ${terms.campaign} Prep mode`
+        : `Switch to Live ${terms.session} mode`,
       category: "Action",
       shortcut: "⌘⇧L",
-      previewSummary:
-        "Switches between Campaign Prep and Live Session mode without leaving your current workspace.",
+      previewSummary: `Switches between ${terms.campaign} Prep and Live ${terms.session} mode without leaving your current workspace.`,
       previewMeta: ["Global shortcut: Cmd/Ctrl+Shift+L", "Safe while editing prose"],
       action: { type: "toggle-live" },
     },
@@ -164,8 +158,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       subtitle: "Collapse or expand the left navigation rail",
       category: "Action",
       shortcut: "⌘\\",
-      previewSummary:
-        "Frees horizontal canvas width for dense stat-blocks, encounter sheets, and live session prose.",
+      previewSummary: `Frees horizontal canvas width for dense stat-blocks, ${terms.encounter.toLowerCase()} sheets, and live ${terms.session.toLowerCase()} prose.`,
       previewMeta: ["Global shortcut: Cmd/Ctrl+\\"],
       action: { type: "toggle-sidebar" },
     },
@@ -175,7 +168,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
             id: "act-synthesis",
             title: `Open ${terms.dm} Synthesis`,
             subtitle: "Contextual AI drafting & beat coaching in Right Drawer",
-            category: "Action" as const,
+            category: "Action",
             previewSummary: `Opens the unified ${terms.dm} Synthesis drawer scoped to your active ${terms.session} or entity.`,
             previewMeta: ["Right Drawer", campaignName ?? terms.campaign],
             action: { type: "open-synthesis" as const },
@@ -184,7 +177,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
             id: "act-create-npc",
             title: `Create New ${terms.npc}`,
             subtitle: "Open Structured Create in Right Drawer",
-            category: "Action" as const,
+            category: "Action",
             previewSummary: `Opens a lightweight ${terms.npc} creation form in the Right Drawer without leaving your active view.`,
             previewMeta: ["Right Drawer", `Category: ${terms.npc}`],
             action: { type: "open-create" as const, kind: "npc" as const },
@@ -196,8 +189,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       title: "Toggle Dice Roller",
       subtitle: "Open or close the floating Dice Roller dock",
       category: "Action",
-      previewSummary:
-        "Expands the bottom-right floating Dice Roller for quick expressions and session roll history.",
+      previewSummary: `Expands the bottom-right floating Dice Roller for quick expressions and ${terms.session.toLowerCase()} roll history.`,
       previewMeta: ["Floating Dock", "Tip: Type 'roll 2d6+3' right here"],
       action: { type: "toggle-dice" },
     },
@@ -214,7 +206,6 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
     },
   ];
 
-  // Navigation Views
   if (hasActiveCampaign) {
     items.push(
       {
@@ -229,9 +220,9 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       {
         id: "view-sessions",
         title: terms.sessions,
-        subtitle: "Session workspace, beats & live reference desk",
+        subtitle: `${terms.session} workspace, beats & live reference desk`,
         category: "View",
-        previewSummary: `Open ${terms.sessions} to prep or run live session beats with Spoiler Gates and Reference Desk.`,
+        previewSummary: `Open ${terms.sessions} to prep or run live ${terms.session.toLowerCase()} beats with Spoiler Gates and Reference Desk.`,
         previewMeta: [`${sessions.length} ${terms.sessions}`],
         action: { type: "navigate", section: "sessions" },
       },
@@ -258,7 +249,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
         title: terms.plot_threads,
         subtitle: `Active arcs, clues & ${terms.plot_threads}`,
         category: "View",
-        previewSummary: `Track ongoing ${terms.plot_threads}, hooks, and campaign arcs.`,
+        previewSummary: `Track ongoing ${terms.plot_threads}, hooks, and ${terms.campaign.toLowerCase()} arcs.`,
         previewMeta: [`${threads.length} ${terms.plot_threads}`],
         action: { type: "navigate", section: "threads" },
       },
@@ -276,14 +267,14 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
         title: terms.bestiary,
         subtitle: `Monster stat-blocks & ${terms.bestiary}`,
         category: "View",
-        previewSummary: `Browse and create ${terms.bestiary} stat-blocks ready for encounters.`,
+        previewSummary: `Browse and create ${terms.bestiary} stat-blocks ready for ${terms.encounters.toLowerCase()}.`,
         previewMeta: [`${bestiary.length} entries`],
         action: { type: "navigate", section: "bestiary" },
       },
       {
         id: "view-encounters",
         title: terms.encounters,
-        subtitle: "Initiative tracker & combat encounters",
+        subtitle: `Initiative tracker & combat ${terms.encounters.toLowerCase()}`,
         category: "View",
         previewSummary: `Run ${terms.encounters} with initiative tracking and combatant cards.`,
         previewMeta: ["Play"],
@@ -312,7 +303,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
         title: "System Profile",
         subtitle: "Active ruleset theme, terminology & templates",
         category: "View",
-        previewSummary: "Inspect or switch the active System Profile for this campaign.",
+        previewSummary: `Inspect or switch the active System Profile for this ${terms.campaign.toLowerCase()}.`,
         previewMeta: ["Reference"],
         action: { type: "navigate", section: "profile" },
       }
@@ -325,8 +316,7 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       title: "Sourcebook Library",
       subtitle: "Uploaded PDFs, SRD rules & indexed lore",
       category: "View",
-      previewSummary:
-        "Browse and ingest campaign sourcebooks and indexed reference material.",
+      previewSummary: `Browse and ingest ${terms.campaign.toLowerCase()} sourcebooks and indexed reference material.`,
       previewMeta: ["Reference"],
       action: { type: "navigate", section: "sourcebooks" },
     },
@@ -350,30 +340,48 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
     }
   );
 
-  // All 6 Campaign Entity Categories
   for (const s of sessions) {
     const numLabel =
-      s.session_number != null ? `Session #${s.session_number}` : terms.session;
+      s.session_number != null
+        ? `${terms.session} #${s.session_number}`
+        : terms.session;
     items.push({
       id: `ent-session-${s.slug}`,
       title: s.title,
       subtitle: numLabel,
-      category: "Session",
-      previewSummary: `${terms.session} "${s.title}" in ${campaignName ?? terms.campaign}. Press Enter to open in the ${terms.sessions} workspace.`,
-      previewMeta: [terms.session, ...(s.session_number != null ? [`#${s.session_number}`] : [])],
-      action: { type: "navigate", section: "sessions", sessionSlug: s.slug },
+      category: terms.session,
+      previewSummary: `${terms.session} "${s.title}" in ${campaignName ?? terms.campaign}. Visibility: ${s.visibility}. Slug: ${s.slug}. Press Enter to open in the ${terms.sessions} workspace.`,
+      previewMeta: [
+        terms.session,
+        ...(s.session_number != null ? [`#${s.session_number}`] : []),
+        s.visibility,
+      ],
+      action: {
+        type: "navigate",
+        section: "sessions",
+        sessionSlug: s.slug,
+        entitySlug: s.slug,
+      },
     });
   }
 
   for (const n of npcs) {
+    const traits = [n.disposition, n.resistance ? `res: ${n.resistance}` : ""]
+      .filter(Boolean)
+      .join(" · ");
     items.push({
       id: `ent-npc-${n.slug}`,
       title: n.name,
       subtitle: n.role ? `${terms.npc} · ${n.role}` : terms.npc,
-      category: "NPC",
-      previewSummary: `${n.name}${n.role ? ` (${n.role})` : ""} — ${terms.npc} in ${campaignName ?? terms.campaign}.`,
-      previewMeta: [terms.npc, ...(n.role ? [n.role] : [])],
-      action: { type: "navigate", section: "npcs" },
+      category: terms.npc,
+      previewSummary: `${n.name}${n.role ? ` (${n.role})` : ""} — ${terms.npc} in ${campaignName ?? terms.campaign}.${traits ? ` Posture: ${traits}.` : ""} Visibility: ${n.visibility}.`,
+      previewMeta: [
+        terms.npc,
+        ...(n.role ? [n.role] : []),
+        ...(n.disposition ? [n.disposition] : []),
+        n.visibility,
+      ],
+      action: { type: "navigate", section: "npcs", entitySlug: n.slug },
     });
   }
 
@@ -388,14 +396,14 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       id: `ent-pc-${p.slug}`,
       title: p.name,
       subtitle: details || terms.pc,
-      category: "PC",
+      category: terms.pc,
       previewSummary: `${p.name}${details ? ` — ${details}` : ""} (${terms.pc} in ${campaignName ?? terms.campaign}).`,
       previewMeta: [
         terms.pc,
         ...(p.level != null ? [`Lvl ${p.level}`] : []),
         ...(p.active ? ["Active"] : ["Inactive"]),
       ],
-      action: { type: "navigate", section: "pcs" },
+      action: { type: "navigate", section: "pcs", entitySlug: p.slug },
     });
   }
 
@@ -404,10 +412,14 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       id: `ent-thread-${t.slug}`,
       title: t.title,
       subtitle: `${terms.plot_thread}${t.status ? ` · ${t.status}` : ""}`,
-      category: "Plot Thread",
-      previewSummary: `${terms.plot_thread} "${t.title}"${t.status ? ` (${t.status})` : ""}.`,
-      previewMeta: [terms.plot_thread, ...(t.status ? [t.status] : [])],
-      action: { type: "navigate", section: "threads" },
+      category: terms.plot_thread,
+      previewSummary: `${terms.plot_thread} "${t.title}"${t.status ? ` (${t.status})` : ""} in ${campaignName ?? terms.campaign}. Visibility: ${t.visibility}.`,
+      previewMeta: [
+        terms.plot_thread,
+        ...(t.status ? [t.status] : []),
+        t.visibility,
+      ],
+      action: { type: "navigate", section: "threads", entitySlug: t.slug },
     });
   }
 
@@ -416,10 +428,15 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       id: `ent-quest-${q.slug}`,
       title: q.title,
       subtitle: `${terms.quest}${q.status ? ` · ${q.status}` : ""}`,
-      category: "Quest",
-      previewSummary: `${terms.quest} "${q.title}"${q.status ? ` (${q.status})` : ""}.`,
-      previewMeta: [terms.quest, ...(q.status ? [q.status] : [])],
-      action: { type: "navigate", section: "quests" },
+      category: terms.quest,
+      previewSummary: `${terms.quest} "${q.title}"${q.status ? ` (${q.status})` : ""}${q.quest_giver ? ` — Patron: ${q.quest_giver}` : ""}. Visibility: ${q.visibility}.`,
+      previewMeta: [
+        terms.quest,
+        ...(q.status ? [q.status] : []),
+        ...(q.quest_giver ? [q.quest_giver] : []),
+        q.visibility,
+      ],
+      action: { type: "navigate", section: "quests", entitySlug: q.slug },
     });
   }
 
@@ -436,14 +453,14 @@ export function buildPaletteItems(params: BuildPaletteParams): PaletteItem[] {
       id: `ent-bestiary-${b.id}`,
       title: b.name,
       subtitle: stats || terms.bestiary,
-      category: "Bestiary",
+      category: terms.bestiary,
       previewSummary: `${b.name}${stats ? ` (${stats})` : ""} — ${terms.bestiary} entry.`,
       previewMeta: [
         terms.bestiary,
         `Threat ${b.threat_value}`,
         `HP ${b.max_hp}`,
       ],
-      action: { type: "navigate", section: "bestiary" },
+      action: { type: "navigate", section: "bestiary", entitySlug: b.slug },
     });
   }
 

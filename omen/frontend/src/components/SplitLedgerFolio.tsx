@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, MoreHorizontal, Plus, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronLeft, Plus, Search } from "lucide-react";
 import { useViewportTier } from "../hooks/useViewportTier";
+import { PRIMARY_BUTTON_STYLE } from "./FolioPrimitives";
+import { OverflowMenu } from "./OverflowMenu";
 
 export interface SplitLedgerOverflowAction {
   label: string;
@@ -29,6 +31,7 @@ export interface SplitLedgerFolioProps<T> {
   getItemBadge?: (item: T) => ReactNode;
   primaryAction?: SplitLedgerPrimaryAction;
   overflowActions?: SplitLedgerOverflowAction[];
+  getOverflowActions?: (activeItem: T | null) => SplitLedgerOverflowAction[];
   loading?: boolean;
   emptyListMessage?: string;
   renderFolio: (selectedItem: T | null) => ReactNode;
@@ -48,6 +51,7 @@ export function SplitLedgerFolio<T>({
   getItemBadge,
   primaryAction,
   overflowActions = [],
+  getOverflowActions,
   loading = false,
   emptyListMessage = "No entries yet.",
   renderFolio,
@@ -56,26 +60,6 @@ export function SplitLedgerFolio<T>({
   const isSinglePane = tier === "tablet-2";
   const [singlePaneView, setSinglePaneView] = useState<"index" | "folio">("index");
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onPointerDown(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
 
   const normalized = query.trim().toLowerCase();
   const filtered = normalized
@@ -88,9 +72,13 @@ export function SplitLedgerFolio<T>({
     : items;
 
   const activeItem =
-    items.find((item) => getItemKey(item) === selectedId) ??
+    filtered.find((item) => getItemKey(item) === selectedId) ??
     filtered[0] ??
     null;
+
+  const resolvedOverflow = getOverflowActions
+    ? getOverflowActions(activeItem)
+    : overflowActions;
 
   return (
     <div
@@ -131,72 +119,21 @@ export function SplitLedgerFolio<T>({
               disabled={primaryAction.disabled}
               onClick={primaryAction.onClick}
               className="inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--accent-primary)",
-                borderColor: "var(--accent-hover)",
-                color: "#ffffff", // color-ok: white text on solid accent fill
-                borderRadius: "var(--radius-sm)",
-              }}
+              style={PRIMARY_BUTTON_STYLE}
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>{primaryAction.label}</span>
             </button>
           )}
 
-          {overflowActions.length > 0 && (
-            <div ref={menuRef} className="relative">
-              <button
-                type="button"
-                aria-label="More actions"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center justify-center border p-1.5 transition-colors hover:opacity-90"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-secondary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
-
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-30 mt-1.5 min-w-[180px] border py-1"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-strong)",
-                    borderRadius: "var(--radius-sm)",
-                    boxShadow: "var(--shadow-elevated)",
-                  }}
-                >
-                  {overflowActions.map((action) => (
-                    <button
-                      key={action.label}
-                      type="button"
-                      role="menuitem"
-                      disabled={action.disabled}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        action.onClick();
-                      }}
-                      className="flex w-full cursor-pointer items-center px-3 py-1.5 text-left text-xs font-medium transition-colors hover:opacity-90 disabled:opacity-40"
-                      style={{
-                        color: action.destructive
-                          ? "var(--danger)"
-                          : "var(--text-primary)",
-                      }}
-                    >
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          <OverflowMenu
+            items={resolvedOverflow.map((action) => ({
+              label: action.label,
+              onSelect: action.onClick,
+              destructive: action.destructive,
+              disabled: action.disabled,
+            }))}
+          />
         </div>
       </div>
 

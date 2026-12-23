@@ -390,6 +390,9 @@ export function PluginsSection() {
                           style={{ color: "var(--text-muted)" }}
                         >
                           {field.description}
+                          {field.kind === "secret"
+                            ? " In-memory only — not persisted to browser storage."
+                            : ""}
                         </p>
                         <div className="relative">
                           <input

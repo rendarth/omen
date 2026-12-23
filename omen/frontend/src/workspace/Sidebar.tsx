@@ -177,7 +177,7 @@ export function Sidebar({
             onClick={ws.toggleSidebar}
             aria-label="Collapse sidebar"
             title="Collapse sidebar (⌘\\)"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center transition-colors hover:bg-white/5"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center transition-colors hover:bg-[var(--bg-elevated)]"
             style={{
               color: "var(--text-muted)",
               borderRadius: "var(--radius-sm)",
@@ -185,6 +185,17 @@ export function Sidebar({
           >
             <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
+          <CampaignSwitcher
+            compact
+            campaigns={ws.campaigns}
+            activeCampaign={activeCampaign}
+            activeProfile={ws.activeProfile}
+            systemProfiles={ws.systemProfiles}
+            onSelect={ws.requestCampaignSwitch}
+            onSelectProfile={ws.requestProfileSwitch}
+            onNew={() => ws.setCreating(true)}
+            onCollapseSidebar={ws.toggleSidebar}
+          />
           <button
             type="button"
             aria-label="Toggle Live Mode"
