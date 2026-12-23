@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
+import { BookOpen } from "lucide-react";
 import {
   attachSourcebookToCampaign,
   attachSourcebookToProfile,
@@ -11,7 +12,6 @@ import {
   searchCampaignSourcebooks,
   searchSourcebooks,
   updateSourcebookTags,
-  uploadSourcebook,
 } from "./api";
 import {
   SOURCEBOOK_TAGS,
@@ -19,13 +19,21 @@ import {
   type SourcebookSearchResult,
   type SourcebookSummary,
 } from "./api/types";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import {
+  SplitLedgerFolio,
+  type SplitLedgerOverflowAction,
+} from "./components/SplitLedgerFolio";
 import { DMOnlyPill } from "./entities/ui";
+import { SourcebookSearchSection } from "./SourcebookSearchSection";
 import { useTerms } from "./terminology";
+import { useOptionalRightDrawer } from "./workspace/RightDrawerContext";
 
 const DM_ONLY_SURFACE_STYLE: CSSProperties = {
   borderColor: "var(--border-subtle)",
   borderLeftColor: "var(--spoiler-dm-border)",
   backgroundColor: "var(--spoiler-dm-bg)",
+  borderRadius: "var(--radius-sm)",
 };
 
 function toggleButtonStyle(
@@ -34,7 +42,9 @@ function toggleButtonStyle(
 ): CSSProperties {
   return {
     borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
+    backgroundColor: active ? "var(--accent-subtle)" : "transparent",
     color: active ? "var(--accent-primary)" : inactiveColor,
+    borderRadius: "var(--radius-sm)",
   };
 }
 
@@ -52,19 +62,21 @@ export function SourcebookLibraryPanel({
   campaignName,
 }: SourcebookLibraryPanelProps) {
   const terms = useTerms();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const rightDrawer = useOptionalRightDrawer();
 
   const [library, setLibrary] = useState<SourcebookSummary[]>([]);
   const [campaignBooks, setCampaignBooks] = useState<
     CampaignSourcebookSummary[]
   >([]);
-  const [uploadTags, setUploadTags] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resyncingId, setResyncingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmDeleteBook, setConfirmDeleteBook] =
+    useState<SourcebookSummary | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const hasCampaignContext = Boolean(campaignSlug && profileId);
   const [query, setQuery] = useState("");
@@ -73,6 +85,11 @@ export function SourcebookLibraryPanel({
   );
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SourcebookSearchResult[] | null>(null);
+
+  const lastCreatedVersion =
+    rightDrawer?.lastCreated?.kind === "sourcebook"
+      ? rightDrawer.lastCreated.version
+      : 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +103,11 @@ export function SourcebookLibraryPanel({
         if (cancelled) return;
         setLibrary(allBooks);
         setCampaignBooks(scopedBooks);
+        setSelectedId((prev) =>
+          prev && allBooks.some((b) => b.id === prev)
+            ? prev
+            : allBooks[0]?.id ?? null
+        );
         setError(null);
       })
       .catch((err: unknown) => {
@@ -100,47 +122,11 @@ export function SourcebookLibraryPanel({
     return () => {
       cancelled = true;
     };
-  }, [campaignSlug, profileId]);
+  }, [campaignSlug, profileId, lastCreatedVersion]);
 
   const campaignBookMap = new Map(campaignBooks.map((b) => [b.id, b]));
-
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      const created = campaignSlug
-        ? await uploadSourcebook(file, uploadTags, campaignSlug)
-        : await uploadSourcebook(file, uploadTags);
-      setLibrary((prev) => [created, ...prev]);
-      if (campaignSlug) {
-        setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
-      }
-      if (created.parse_warning) {
-        setError(created.parse_warning);
-      } else if (created.bestiary_entries_synced && created.bestiary_entries_synced > 0) {
-        setStatusMessage(
-          `Indexed ${created.filename} and populated ${created.bestiary_entries_synced} ${terms.bestiary} ${created.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
-        );
-      }
-      setUploadTags([]);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to upload Sourcebook."
-      );
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const toggleUploadTag = (tag: string) => {
-    setUploadTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
+  const selectedBook =
+    library.find((b) => b.id === selectedId) ?? library[0] ?? null;
 
   const handleToggleBookTag = async (book: SourcebookSummary, tag: string) => {
     const nextTags = book.tags.includes(tag)
@@ -179,7 +165,10 @@ export function SourcebookLibraryPanel({
         const synced = await attachSourcebookToCampaign(campaignSlug, book.id);
         if (synced.parse_warning) {
           setError(synced.parse_warning);
-        } else if (synced.bestiary_entries_synced && synced.bestiary_entries_synced > 0) {
+        } else if (
+          synced.bestiary_entries_synced &&
+          synced.bestiary_entries_synced > 0
+        ) {
           setStatusMessage(
             `Attached ${book.filename} and populated ${synced.bestiary_entries_synced} ${terms.bestiary} ${synced.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
           );
@@ -224,18 +213,27 @@ export function SourcebookLibraryPanel({
     }
   };
 
-  const handleDelete = async (bookId: string) => {
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteBook) return;
+    const bookId = confirmDeleteBook.id;
     setBusyId(bookId);
-    setError(null);
+    setDeleteError(null);
     try {
       await deleteSourcebook(bookId);
-      setLibrary((prev) => prev.filter((b) => b.id !== bookId));
+      setLibrary((prev) => {
+        const next = prev.filter((b) => b.id !== bookId);
+        setSelectedId((curr) =>
+          curr === bookId ? next[0]?.id ?? null : curr
+        );
+        return next;
+      });
       setCampaignBooks((prev) => prev.filter((b) => b.id !== bookId));
       setResults((prev) =>
         prev ? prev.filter((r) => r.sourcebook_id !== bookId) : null
       );
+      setConfirmDeleteBook(null);
     } catch (err) {
-      setError(
+      setDeleteError(
         err instanceof Error ? err.message : "Failed to delete Sourcebook."
       );
     } finally {
@@ -262,136 +260,182 @@ export function SourcebookLibraryPanel({
     }
   };
 
+  const overflowActions: SplitLedgerOverflowAction[] = selectedBook
+    ? [
+        {
+          label:
+            resyncingId === selectedBook.id ? "Resyncing..." : "Force Resync",
+          disabled: busyId === selectedBook.id,
+          onClick: () => void handleResync(selectedBook),
+        },
+        {
+          label: "Delete Sourcebook",
+          destructive: true,
+          disabled: busyId === selectedBook.id,
+          onClick: () => {
+            setDeleteError(null);
+            setConfirmDeleteBook(selectedBook);
+          },
+        },
+      ]
+    : [];
+
   return (
-    <div className="space-y-6">
-      {error && (
-        <div
-          role="alert"
-          className="border px-3 py-2 text-sm"
-          style={{
-            borderColor: "var(--danger)",
-            color: "var(--danger)",
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {statusMessage && (
-        <div
-          role="status"
-          className="border px-3 py-2 text-sm"
-          style={{
-            borderColor: "var(--accent-primary)",
-            backgroundColor: "var(--accent-subtle)",
-            color: "var(--text-primary)",
-          }}
-        >
-          {statusMessage}
-        </div>
-      )}
-
-      <section
-        className="border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
+    <>
+      <SplitLedgerFolio
+        title="Sourcebook Library"
+        countLabel={`${library.length} ${library.length === 1 ? "entry" : "entries"} · ${terms.rulebooks}`}
+        filterPlaceholder="Filter sourcebooks..."
+        items={library}
+        selectedId={selectedBook?.id ?? null}
+        onSelect={setSelectedId}
+        getItemKey={(book) => book.id}
+        getItemTitle={(book) => book.filename}
+        getItemSubline={(book) => {
+          const chunks = `${book.chunk_count} ${book.chunk_count === 1 ? "chunk" : "chunks"}`;
+          return book.tags.length > 0
+            ? `${chunks} · ${book.tags.join(", ")}`
+            : chunks;
         }}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2
-              className="text-base font-semibold"
-              style={{ color: "var(--text-primary)" }}
+        getItemSearchText={(book) =>
+          `${book.filename} ${book.tags.join(" ")}`
+        }
+        getItemBadge={(book) => {
+          const scoped = campaignBookMap.get(book.id);
+          if (!scoped) return null;
+          const badgeLabel = scoped.attached_directly
+            ? terms.campaign
+            : scoped.inherited_from_profile
+              ? "Profile"
+              : null;
+          if (!badgeLabel) return null;
+          return (
+            <span
+              className="border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider"
+              style={{
+                borderColor: "var(--accent-primary)",
+                backgroundColor: "var(--accent-subtle)",
+                color: "var(--accent-primary)",
+                borderRadius: "var(--radius-sm)",
+              }}
             >
-              Sourcebook Library ({terms.rulebooks})
-            </h2>
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-              {hasCampaignContext
-                ? `Upload PDF, Markdown, or text once, tag roles, and attach to ${profileName ?? profileId} or ${campaignName ?? campaignSlug}. All Sourcebooks are DM-only.`
-                : "Upload PDF, Markdown, or text once, tag roles, and organize your global library. All Sourcebooks are DM-only."}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.md,.markdown,.txt"
-              aria-label="Upload Sourcebook"
-              onChange={handleUpload}
-              disabled={uploading}
-              className="text-xs"
-            />
-          </div>
-        </div>
+              {badgeLabel}
+            </span>
+          );
+        }}
+        primaryAction={{
+          label: "Add Sourcebook",
+          onClick: () => rightDrawer?.openCreate("sourcebook"),
+        }}
+        overflowActions={overflowActions}
+        loading={loading}
+        emptyListMessage="No Sourcebooks uploaded yet."
+        renderFolio={(activeBook) => {
+          const scoped = activeBook
+            ? campaignBookMap.get(activeBook.id)
+            : undefined;
+          const onProfile = scoped?.inherited_from_profile ?? false;
+          const onCampaign = scoped?.attached_directly ?? false;
+          const disabled = activeBook ? busyId === activeBook.id : false;
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span style={{ color: "var(--text-muted)" }}>Tags for upload:</span>
-          {SOURCEBOOK_TAGS.map((tag) => {
-            const active = uploadTags.includes(tag);
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleUploadTag(tag)}
-                className="border px-2 py-0.5 text-xs"
-                style={toggleButtonStyle(active)}
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
+          return (
+            <div className="mx-auto max-w-3xl space-y-6">
+              {error && (
+                <div
+                  role="alert"
+                  className="border px-3 py-2 text-sm"
+                  style={{
+                    borderColor: "var(--danger)",
+                    backgroundColor: "var(--danger-subtle)",
+                    color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {error}
+                </div>
+              )}
 
-        {loading ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            Loading library…
-          </p>
-        ) : library.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            No Sourcebooks uploaded yet.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {library.map((book) => {
-              const scoped = campaignBookMap.get(book.id);
-              const onProfile = scoped?.inherited_from_profile ?? false;
-              const onCampaign = scoped?.attached_directly ?? false;
-              const disabled = busyId === book.id;
+              {statusMessage && (
+                <div
+                  role="status"
+                  className="border px-3 py-2 text-sm"
+                  style={{
+                    borderColor: "var(--accent-primary)",
+                    backgroundColor: "var(--accent-subtle)",
+                    color: "var(--text-primary)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {statusMessage}
+                </div>
+              )}
 
-              return (
-                <li
-                  key={book.id}
-                  className="border border-l-2 px-3 py-3 flex flex-wrap items-center justify-between gap-3"
+              {activeBook ? (
+                <article
+                  className="space-y-5 border border-l-2 p-5"
                   style={DM_ONLY_SURFACE_STYLE}
                 >
-                  <div className="space-y-1">
-                    <div
-                      className="flex flex-wrap items-center gap-2 text-sm font-medium"
-                      style={{ color: "var(--text-primary)" }}
-                    >
-                      <span>{book.filename}</span>
-                      <span
-                        className="text-xs font-normal"
-                        style={{ color: "var(--text-muted)" }}
+                  <header className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <BookOpen
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.5}
+                          style={{ color: "var(--accent-primary)" }}
+                          aria-hidden="true"
+                        />
+                        <h3
+                          className="truncate text-lg font-semibold"
+                          style={{
+                            fontFamily: "var(--font-display)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {activeBook.filename}
+                        </h3>
+                        <DMOnlyPill />
+                      </div>
+                      <p
+                        className="text-xs"
+                        style={{
+                          color: "var(--text-muted)",
+                          fontFamily: "var(--font-mono)",
+                        }}
                       >
-                        ({book.chunk_count} chunks)
-                      </span>
-                      <DMOnlyPill />
+                        {activeBook.chunk_count}{" "}
+                        {activeBook.chunk_count === 1 ? "chunk" : "chunks"} ·{" "}
+                        {activeBook.content_type}
+                      </p>
+                    </div>
+                  </header>
+
+                  <div className="space-y-2">
+                    <div
+                      className="text-xs font-medium uppercase tracking-wider"
+                      style={{
+                        color: "var(--text-muted)",
+                        fontFamily: "var(--font-mono)",
+                      }}
+                    >
+                      Tags
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {SOURCEBOOK_TAGS.map((tag) => {
-                        const hasTag = book.tags.includes(tag);
+                        const hasTag = activeBook.tags.includes(tag);
                         return (
                           <button
                             key={tag}
                             type="button"
                             disabled={disabled}
                             aria-pressed={hasTag}
-                            onClick={() => void handleToggleBookTag(book, tag)}
-                            className="border px-1.5 py-0.5 text-[11px]"
-                            style={toggleButtonStyle(hasTag, "var(--text-muted)")}
+                            onClick={() =>
+                              void handleToggleBookTag(activeBook, tag)
+                            }
+                            className="cursor-pointer border px-2 py-0.5 text-xs transition-colors disabled:opacity-50"
+                            style={toggleButtonStyle(
+                              hasTag,
+                              "var(--text-muted)"
+                            )}
                           >
                             {tag}
                           </button>
@@ -400,20 +444,36 @@ export function SourcebookLibraryPanel({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {hasCampaignContext && (
-                      <>
+                  {hasCampaignContext && (
+                    <div className="space-y-2">
+                      <div
+                        className="text-xs font-medium uppercase tracking-wider"
+                        style={{
+                          color: "var(--text-muted)",
+                          fontFamily: "var(--font-mono)",
+                        }}
+                      >
+                        Attachments
+                      </div>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        Attach to {profileName ?? profileId} or{" "}
+                        {campaignName ?? campaignSlug}.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <button
                           type="button"
                           disabled={disabled}
                           onClick={() =>
                             void handleToggleAttachment(
-                              book,
+                              activeBook,
                               "profile",
                               onProfile
                             )
                           }
-                          className="border px-2 py-1"
+                          className="cursor-pointer border px-2.5 py-1 transition-colors disabled:opacity-50"
                           style={toggleButtonStyle(onProfile)}
                         >
                           {onProfile
@@ -425,147 +485,65 @@ export function SourcebookLibraryPanel({
                           disabled={disabled}
                           onClick={() =>
                             void handleToggleAttachment(
-                              book,
+                              activeBook,
                               "campaign",
                               onCampaign
                             )
                           }
-                          className="border px-2 py-1"
+                          className="cursor-pointer border px-2.5 py-1 transition-colors disabled:opacity-50"
                           style={toggleButtonStyle(onCampaign)}
                         >
                           {onCampaign
                             ? `Detach ${terms.campaign}`
                             : `Attach to ${terms.campaign}`}
                         </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => void handleResync(book)}
-                      className="border px-2 py-1 disabled:opacity-50"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      {resyncingId === book.id ? "Resyncing..." : "Force Resync"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => void handleDelete(book.id)}
-                      className="border px-2 py-1"
-                      style={{
-                        borderColor: "var(--danger)",
-                        color: "var(--danger)",
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section
-        className="border p-5 space-y-3"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            className="text-sm font-semibold"
-            style={{ color: "var(--text-primary)" }}
-          >
-            Search Sourcebooks
-          </h3>
-          {hasCampaignContext && (
-            <div className="flex gap-2 text-xs">
-              <button
-                type="button"
-                aria-pressed={searchScope === "campaign"}
-                onClick={() => setSearchScope("campaign")}
-                className="border px-2 py-0.5"
-                style={toggleButtonStyle(searchScope === "campaign")}
-              >
-                Active {terms.campaign}
-              </button>
-              <button
-                type="button"
-                aria-pressed={searchScope === "library"}
-                onClick={() => setSearchScope("library")}
-                className="border px-2 py-0.5"
-                style={toggleButtonStyle(searchScope === "library")}
-              >
-                All Library
-              </button>
-            </div>
-          )}
-        </div>
-
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search rules, lore, or adventure details…"
-            aria-label="Search Sourcebooks"
-            className="flex-1 border px-3 py-1.5 text-sm outline-none"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
-            }}
-          />
-          <button
-            type="submit"
-            disabled={searching || !query.trim()}
-            className="border px-3 py-1.5 text-sm"
-            style={{
-              borderColor: "var(--accent-primary)",
-              color: "var(--accent-primary)",
-            }}
-          >
-            {searching ? "Searching…" : "Search"}
-          </button>
-        </form>
-
-        {results !== null && (
-          <div className="space-y-2">
-            {results.length === 0 ? (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                No matching excerpts found.
-              </p>
-            ) : (
-              results.map((hit) => (
-                <article
-                  key={`${hit.sourcebook_id}-${hit.chunk_index}`}
-                  className="border border-l-2 p-3 text-xs space-y-1"
-                  style={DM_ONLY_SURFACE_STYLE}
-                >
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-2 font-medium"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    <span>
-                      {hit.filename}
-                      {hit.page !== null ? ` · p.${hit.page}` : ""}
-                    </span>
-                    <DMOnlyPill />
-                  </div>
-                  <p style={{ color: "var(--text-primary)" }}>{hit.content}</p>
+                      </div>
+                    </div>
+                  )}
                 </article>
-              ))
-            )}
-          </div>
-        )}
-      </section>
-    </div>
+              ) : (
+                <div
+                  className="border p-8 text-center"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+                    Select a Sourcebook from the ledger or click Add Sourcebook
+                    to upload one.
+                  </p>
+                </div>
+              )}
+
+              <SourcebookSearchSection
+                hasCampaignContext={hasCampaignContext}
+                searchScope={searchScope}
+                onSearchScopeChange={setSearchScope}
+                query={query}
+                onQueryChange={setQuery}
+                searching={searching}
+                results={results}
+                onSearch={(e) => void handleSearch(e)}
+              />
+            </div>
+          );
+        }}
+      />
+
+      {confirmDeleteBook && (
+        <ConfirmDialog
+          title="Delete Sourcebook?"
+          message={`Delete "${confirmDeleteBook.filename}" from the library? This removes its indexed chunks and detaches it from all profiles and campaigns.`}
+          confirmLabel="Delete Sourcebook"
+          destructive
+          busy={busyId === confirmDeleteBook.id}
+          error={deleteError}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setConfirmDeleteBook(null)}
+        />
+      )}
+    </>
   );
 }

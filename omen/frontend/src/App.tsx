@@ -457,7 +457,12 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
             </div>
           </main>
 
-          <RightDrawer campaignSlug={activeCampaign?.slug} />
+          <RightDrawer
+            campaignSlug={activeCampaign?.slug}
+            campaignName={activeCampaign?.name}
+            profileId={activeCampaign?.system_profile}
+            profileName={activeProfile?.name}
+          />
         </div>
       </div>
 

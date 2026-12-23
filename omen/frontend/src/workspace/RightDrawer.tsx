@@ -14,9 +14,13 @@ import {
   type CreateEntityKind,
   type RightDrawerTab,
 } from "./RightDrawerContext";
+import { SourcebookUploadForm } from "./SourcebookUploadForm";
 
 interface RightDrawerProps {
   campaignSlug?: string;
+  campaignName?: string;
+  profileId?: string;
+  profileName?: string;
 }
 
 const CREATE_KINDS: Array<{ value: CreateEntityKind; label: string }> = [
@@ -25,9 +29,15 @@ const CREATE_KINDS: Array<{ value: CreateEntityKind; label: string }> = [
   { value: "plot-thread", label: "Plot Thread" },
   { value: "quest", label: "Quest" },
   { value: "session", label: "Session" },
+  { value: "sourcebook", label: "Sourcebook" },
 ];
 
-export function RightDrawer({ campaignSlug }: RightDrawerProps) {
+export function RightDrawer({
+  campaignSlug,
+  campaignName,
+  profileId,
+  profileName,
+}: RightDrawerProps) {
   const terms = useTerms();
   const {
     isOpen,
@@ -360,7 +370,7 @@ export function RightDrawer({ campaignSlug }: RightDrawerProps) {
         )}
 
         {activeTab === "create" && (
-          <form onSubmit={(e) => void handleCreateSubmit(e)} className="space-y-3">
+          <div className="space-y-3">
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               Create a structured entry without leaving your current view.
             </p>
@@ -395,98 +405,113 @@ export function RightDrawer({ campaignSlug }: RightDrawerProps) {
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label
-                htmlFor={nameId}
-                className="block text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Entity Name
-              </label>
-              <input
-                id={nameId}
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Name or title..."
-                className="w-full border px-2.5 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-canvas)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
+            {createKind === "sourcebook" ? (
+              <SourcebookUploadForm
+                campaignSlug={campaignSlug}
+                campaignName={campaignName}
+                profileId={profileId}
+                profileName={profileName}
+                onUploaded={() => notifyCreated("sourcebook")}
               />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor={summaryId}
-                className="block text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
+            ) : (
+              <form
+                onSubmit={(e) => void handleCreateSubmit(e)}
+                className="space-y-3"
               >
-                Summary or Role
-              </label>
-              <textarea
-                id={summaryId}
-                rows={3}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="Short role, player name, or starting notes..."
-                className="w-full border px-2.5 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-canvas)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              />
-            </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor={nameId}
+                    className="block text-xs font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Entity Name
+                  </label>
+                  <input
+                    id={nameId}
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Name or title..."
+                    className="w-full border px-2.5 py-2 text-sm"
+                    style={{
+                      backgroundColor: "var(--bg-canvas)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  />
+                </div>
 
-            {createError && (
-              <div
-                role="alert"
-                className="border px-2.5 py-1.5 text-xs"
-                style={{
-                  borderColor: "var(--danger)",
-                  backgroundColor: "var(--danger-subtle)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                {createError}
-              </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor={summaryId}
+                    className="block text-xs font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Summary or Role
+                  </label>
+                  <textarea
+                    id={summaryId}
+                    rows={3}
+                    value={summary}
+                    onChange={(e) => setSummary(e.target.value)}
+                    placeholder="Short role, player name, or starting notes..."
+                    className="w-full border px-2.5 py-2 text-sm"
+                    style={{
+                      backgroundColor: "var(--bg-canvas)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  />
+                </div>
+
+                {createError && (
+                  <div
+                    role="alert"
+                    className="border px-2.5 py-1.5 text-xs"
+                    style={{
+                      borderColor: "var(--danger)",
+                      backgroundColor: "var(--danger-subtle)",
+                      color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    {createError}
+                  </div>
+                )}
+
+                {createdNotice && (
+                  <div
+                    role="status"
+                    className="border px-2.5 py-1.5 text-xs"
+                    style={{
+                      borderColor: "var(--success)",
+                      backgroundColor: "var(--success-subtle)",
+                      color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    {createdNotice}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || !campaignSlug}
+                  className="w-full border py-2 text-xs font-medium disabled:opacity-50"
+                  style={{
+                    backgroundColor: "var(--accent-primary)",
+                    borderColor: "var(--accent-primary)",
+                    color: "var(--bg-canvas)",
+                    borderRadius: "var(--radius-sm)",
+                  }}
+                >
+                  {submitting ? "Creating..." : "Create Entry"}
+                </button>
+              </form>
             )}
-
-            {createdNotice && (
-              <div
-                role="status"
-                className="border px-2.5 py-1.5 text-xs"
-                style={{
-                  borderColor: "var(--success)",
-                  backgroundColor: "var(--success-subtle)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                {createdNotice}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting || !campaignSlug}
-              className="w-full border py-2 text-xs font-medium disabled:opacity-50"
-              style={{
-                backgroundColor: "var(--accent-primary)",
-                borderColor: "var(--accent-primary)",
-                color: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-              }}
-            >
-              {submitting ? "Creating..." : "Create Entry"}
-            </button>
-          </form>
+          </div>
         )}
       </div>
     </aside>

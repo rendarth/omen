@@ -20,6 +20,8 @@ vi.mock("../api", async () => {
     createQuest: vi.fn(),
     createSession: vi.fn(),
     synthesizeSession: vi.fn(),
+    uploadSourcebook: vi.fn(),
+    attachSourcebookToProfile: vi.fn(),
   };
 });
 
@@ -38,7 +40,17 @@ const SAMPLE_SYNTHESIS: SynthesisTarget = {
   entityTitle: "Session 1: The Drowned Bell",
 };
 
-function DrawerHarness({ campaignSlug }: { campaignSlug?: string }) {
+function DrawerHarness({
+  campaignSlug,
+  campaignName,
+  profileId,
+  profileName,
+}: {
+  campaignSlug?: string;
+  campaignName?: string;
+  profileId?: string;
+  profileName?: string;
+}) {
   const drawer = useRightDrawer();
   return (
     <div>
@@ -54,7 +66,15 @@ function DrawerHarness({ campaignSlug }: { campaignSlug?: string }) {
       <button type="button" onClick={() => drawer.openCreate("npc")}>
         Trigger Create
       </button>
-      <RightDrawer campaignSlug={campaignSlug} />
+      <button type="button" onClick={() => drawer.openCreate("sourcebook")}>
+        Trigger Sourcebook
+      </button>
+      <RightDrawer
+        campaignSlug={campaignSlug}
+        campaignName={campaignName}
+        profileId={profileId}
+        profileName={profileName}
+      />
     </div>
   );
 }
@@ -149,5 +169,65 @@ describe("RightDrawer", () => {
       );
     });
     expect(screen.getByText(/Created Corvus Vane/i)).toBeInTheDocument();
+  });
+
+  it("uploads, tags, and attaches a Sourcebook in Create mode", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.uploadSourcebook).mockResolvedValue({
+      id: "sb-new",
+      filename: "core-rules.md",
+      content_type: "text/markdown",
+      chunk_count: 8,
+      tags: ["Rules"],
+      visibility: "dm-only",
+      created_at: "2026-12-23T00:00:00Z",
+    });
+    vi.mocked(api.attachSourcebookToProfile).mockResolvedValue({
+      id: "sb-new",
+      filename: "core-rules.md",
+      content_type: "text/markdown",
+      chunk_count: 8,
+      tags: ["Rules"],
+      visibility: "dm-only",
+      created_at: "2026-12-23T00:00:00Z",
+    });
+
+    render(
+      <RightDrawerProvider>
+        <DrawerHarness
+          campaignSlug="iron-reach"
+          campaignName="Iron Reach"
+          profileId="generic"
+          profileName="Generic Fantasy"
+        />
+      </RightDrawerProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Trigger Sourcebook" }));
+    await user.click(screen.getByRole("button", { name: "Rules" }));
+    await user.click(
+      screen.getByLabelText(/Attach to System Profile/i)
+    );
+
+    const file = new File(["# Rules"], "core-rules.md", {
+      type: "text/markdown",
+    });
+    await user.upload(screen.getByLabelText("Upload Sourcebook"), file);
+    await user.click(screen.getByRole("button", { name: "Upload Sourcebook" }));
+
+    await waitFor(() => {
+      expect(api.uploadSourcebook).toHaveBeenCalledWith(
+        file,
+        ["Rules"],
+        "iron-reach"
+      );
+    });
+    await waitFor(() => {
+      expect(api.attachSourcebookToProfile).toHaveBeenCalledWith(
+        "generic",
+        "sb-new"
+      );
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/core-rules\.md/i);
   });
 });

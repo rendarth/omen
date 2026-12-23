@@ -8,7 +8,13 @@ import {
 } from "react";
 import type { SynthesisAgent, SynthesisRole } from "../api";
 
-export type CreateEntityKind = "npc" | "pc" | "plot-thread" | "quest" | "session";
+export type CreateEntityKind =
+  | "npc"
+  | "pc"
+  | "plot-thread"
+  | "quest"
+  | "session"
+  | "sourcebook";
 
 export interface PeekEntityData {
   name: string;
