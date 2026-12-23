@@ -53,23 +53,24 @@ describe("entity workspace", () => {
   });
 
   it("creates an entry from the form and selects it", async () => {
-    vi.mocked(api.createNPC).mockResolvedValue({ ...NPC, slug: "vane", name: "Vane" });
-    vi.mocked(api.getNPC).mockImplementation(async (_c, slug) =>
-      slug === "vane" ? { ...NPC, slug: "vane", name: "Vane" } : NPC
+    vi.mocked(api.listSessions).mockResolvedValue([SESSION_1]);
+    vi.mocked(api.getSession).mockImplementation(async (_c, slug) =>
+      slug === "session-2" ? SESSION_2 : SESSION_1
     );
+    vi.mocked(api.createSession).mockResolvedValue(SESSION_2);
     const user = userEvent.setup();
-    render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
-    await screen.findByRole("heading", { name: "Mira" });
-    await user.click(screen.getByRole("button", { name: /new npc/i }));
-    await user.type(screen.getByLabelText("Name"), " Vane ");
+    render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="sessions" />);
+    await screen.findByRole("heading", { name: "Session 1" });
+    await user.click(screen.getByRole("button", { name: /new session/i }));
+    await user.type(screen.getByLabelText("Title"), " Session 2 ");
     await user.click(screen.getByRole("button", { name: /save markdown/i }));
     await waitFor(() =>
-      expect(api.createNPC).toHaveBeenCalledWith(
+      expect(api.createSession).toHaveBeenCalledWith(
         "c",
-        expect.objectContaining({ name: "Vane" })
+        expect.objectContaining({ title: "Session 2" })
       )
     );
-    expect(await screen.findByRole("heading", { name: "Vane" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Session 2" })).toBeTruthy();
   });
 
   it("falls back to the resolved Session term when a save fails without an error object", async () => {
@@ -88,8 +89,9 @@ describe("entity workspace", () => {
     const user = userEvent.setup();
     render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
     await screen.findByRole("heading", { name: "Mira" });
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    await user.click(screen.getByRole("button", { name: /confirm delete/i }));
+    await user.click(screen.getByRole("button", { name: /more actions/i }));
+    await user.click(screen.getByRole("menuitem", { name: /delete npc/i }));
+    await user.click(screen.getByRole("button", { name: /^delete$/i }));
     await waitFor(() => expect(api.deleteNPC).toHaveBeenCalledWith("c", "mira"));
   });
 
@@ -102,7 +104,7 @@ describe("entity workspace", () => {
       render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
       expect(await screen.findByRole("heading", { name: "Mira" })).toBeTruthy();
       expect(screen.getByText(/live npc dialogue unavailable/i)).toBeTruthy();
-      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByPlaceholderText(/prompt mira in character/i)).toBeNull();
     }
   );
 
@@ -114,7 +116,7 @@ describe("entity workspace", () => {
       vi.mocked(api.getNPC).mockResolvedValue(visibleNpc);
       render(<CampaignEntitiesPanel campaignSlug="c" controlledTab="npcs" />);
       expect(await screen.findByRole("heading", { name: "Mira" })).toBeTruthy();
-      expect(screen.getByRole("textbox")).toBeTruthy();
+      expect(screen.getByPlaceholderText(/prompt mira in character/i)).toBeTruthy();
     }
   );
 });

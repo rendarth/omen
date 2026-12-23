@@ -38,7 +38,9 @@ export interface RightDrawerContextValue {
   peekEntity: PeekEntityData | null;
   synthesisTarget: SynthesisTarget | null;
   createKind: CreateEntityKind;
+  lastCreated: { kind: CreateEntityKind; version: number } | null;
   setCreateKind: (kind: CreateEntityKind) => void;
+  notifyCreated: (kind: CreateEntityKind) => void;
   openPeek: (entity: PeekEntityData) => void;
   openSynthesis: (target?: SynthesisTarget) => void;
   openCreate: (kind?: CreateEntityKind) => void;
@@ -58,6 +60,17 @@ export function RightDrawerProvider({ children }: { children: ReactNode }) {
   const [explicitSynthesisTarget, setExplicitSynthesisTarget] =
     useState<SynthesisTarget | null>(null);
   const [createKind, setCreateKind] = useState<CreateEntityKind>("npc");
+  const [lastCreated, setLastCreated] = useState<{
+    kind: CreateEntityKind;
+    version: number;
+  } | null>(null);
+
+  const notifyCreated = useCallback((kind: CreateEntityKind) => {
+    setLastCreated((prev) => ({
+      kind,
+      version: (prev?.version ?? 0) + 1,
+    }));
+  }, []);
 
   const openPeek = useCallback((entity: PeekEntityData) => {
     setPeekEntity(entity);
@@ -120,7 +133,9 @@ export function RightDrawerProvider({ children }: { children: ReactNode }) {
       peekEntity,
       synthesisTarget,
       createKind,
+      lastCreated,
       setCreateKind,
+      notifyCreated,
       openPeek,
       openSynthesis,
       openCreate,
@@ -134,7 +149,9 @@ export function RightDrawerProvider({ children }: { children: ReactNode }) {
       peekEntity,
       synthesisTarget,
       createKind,
+      lastCreated,
       setCreateKind,
+      notifyCreated,
       openPeek,
       openSynthesis,
       openCreate,

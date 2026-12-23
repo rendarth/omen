@@ -1,44 +1,28 @@
 import type { ComponentType } from "react";
 import {
-  NPCDetail,
-  NPCSummary,
-  PCDetail,
-  PCSummary,
   PlotThreadDetail,
   PlotThreadSummary,
   QuestDetail,
   QuestSummary,
   SessionDetail,
   SessionSummary,
-  createNPC,
-  createPC,
   createPlotThread,
   createQuest,
   createSession,
-  deleteNPC,
-  deletePC,
   deletePlotThread,
   deleteQuest,
   deleteSession,
-  getNPC,
-  getPC,
   getPlotThread,
   getQuest,
   getSession,
-  listNPCs,
-  listPCs,
   listPlotThreads,
   listQuests,
   listSessions,
-  updateNPC,
-  updatePC,
   updatePlotThread,
   updateQuest,
   updateSession,
 } from "../api";
 import {
-  NpcFields,
-  NpcForm,
   QuestFields,
   QuestForm,
   SessionFields,
@@ -46,8 +30,7 @@ import {
   ThreadFields,
   ThreadForm,
 } from "./EntityForms";
-import { NpcView, QuestView, SessionView, ThreadView } from "./EntityDetails";
-import { PCFields, PCForm, PCView } from "./PCCharacterSheet";
+import { QuestView, SessionView, ThreadView } from "./EntityDetails";
 import type { DetailProps, EntityTab, FormProps } from "./types";
 
 export interface ListItemView {
@@ -142,73 +125,6 @@ export const sessionKind: EntityKind<SessionSummary, SessionDetail, SessionForm>
   }),
   Fields: SessionFields,
   View: SessionView,
-};
-
-export const npcKind: EntityKind<NPCSummary, NPCDetail, NpcForm> = {
-  tab: "npcs",
-  list: listNPCs,
-  get: getNPC,
-  remove: deleteNPC,
-  async save(campaign, form, editingSlug) {
-    const payload = {
-      name: form.name.trim(),
-      role: form.role.trim(),
-      visibility: form.visibility,
-      voice: {
-        provider: form.voiceProvider.trim() || "local",
-        voice_id: form.voiceId.trim(),
-      },
-      relationships: form.relationships
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean),
-      public_knowledge: form.publicKnowledge,
-      dm_only_notes: form.dmOnly,
-      disposition: form.disposition.trim() || null,
-      resistance: form.resistance.trim() || null,
-      social_stats: form.socialStats,
-      roleplay_posture: form.roleplayPosture.trim(),
-    };
-    return editingSlug === null
-      ? createNPC(campaign, payload)
-      : updateNPC(campaign, editingSlug, payload);
-  },
-  emptyForm: () => ({
-    name: "",
-    role: "",
-    visibility: "public",
-    voiceProvider: "local",
-    voiceId: "",
-    relationships: "",
-    publicKnowledge: "",
-    dmOnly: "",
-    disposition: "",
-    resistance: "",
-    socialStats: {},
-    roleplayPosture: "",
-  }),
-  toForm: (d) => ({
-    name: d.name,
-    role: d.role,
-    visibility: d.visibility,
-    voiceProvider: d.voice.provider,
-    voiceId: d.voice.voice_id,
-    relationships: d.relationships.join("\n"),
-    publicKnowledge: d.public_knowledge,
-    dmOnly: d.dm_only_notes,
-    disposition: d.disposition ?? "",
-    resistance: d.resistance ?? "",
-    socialStats: { ...(d.social_stats ?? {}) },
-    roleplayPosture: d.roleplay_posture ?? "",
-  }),
-  heading: (d) => d.name,
-  listItem: (n) => ({
-    title: n.name,
-    subtitle: n.role || n.voice.provider,
-    isDmOnly: n.visibility === "dm-only",
-  }),
-  Fields: NpcFields,
-  View: NpcView,
 };
 
 export const threadKind: EntityKind<PlotThreadSummary, PlotThreadDetail, ThreadForm> = {
@@ -307,76 +223,4 @@ export const questKind: EntityKind<QuestSummary, QuestDetail, QuestForm> = {
   View: QuestView,
 };
 
-function parseOptionalInt(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const n = Number.parseInt(trimmed, 10);
-  return Number.isNaN(n) ? null : n;
-}
 
-export const pcKind: EntityKind<PCSummary, PCDetail, PCForm> = {
-  tab: "pcs",
-  list: (campaign) => listPCs(campaign),
-  get: getPC,
-  remove: deletePC,
-  async save(campaign, form, editingSlug) {
-    const payload = {
-      name: form.name.trim(),
-      active: form.active,
-      level: parseOptionalInt(form.level),
-      hp_current: parseOptionalInt(form.hpCurrent),
-      hp_max: parseOptionalInt(form.hpMax),
-      stats: form.stats,
-      resources: form.resources,
-      statuses: form.statuses,
-      inventory: form.inventory,
-      notes: form.notes,
-      dm_only_notes: form.dmOnly,
-    };
-    return editingSlug === null
-      ? createPC(campaign, payload)
-      : updatePC(campaign, editingSlug, payload);
-  },
-  emptyForm: () => ({
-    name: "",
-    active: true,
-    level: "1",
-    hpCurrent: "",
-    hpMax: "",
-    stats: {},
-    resources: {},
-    statuses: [],
-    inventory: "",
-    notes: "",
-    dmOnly: "",
-  }),
-  toForm: (d) => ({
-    name: d.name,
-    active: d.active,
-    level: d.level !== null ? String(d.level) : "",
-    hpCurrent: d.hp_current !== null ? String(d.hp_current) : "",
-    hpMax: d.hp_max !== null ? String(d.hp_max) : "",
-    stats: { ...d.stats },
-    resources: { ...d.resources },
-    statuses: [...d.statuses],
-    inventory: d.inventory,
-    notes: d.notes,
-    dmOnly: d.dm_only_notes,
-  }),
-  heading: (d) => d.name,
-  listItem: (pc) => {
-    const parts: string[] = [];
-    if (pc.level !== null) parts.push(`Lv ${pc.level}`);
-    if (pc.hp_current !== null || pc.hp_max !== null) {
-      parts.push(`HP ${pc.hp_current ?? "—"}/${pc.hp_max ?? "—"}`);
-    }
-    if (!pc.active) parts.push("Inactive");
-    return {
-      title: pc.name,
-      subtitle: parts.length > 0 ? parts.join(" · ") : `${pc.slug}.md`,
-      isDmOnly: false,
-    };
-  },
-  Fields: PCFields,
-  View: PCView,
-};

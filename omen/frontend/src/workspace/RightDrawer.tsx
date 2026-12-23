@@ -36,6 +36,7 @@ export function RightDrawer({ campaignSlug }: RightDrawerProps) {
     synthesisTarget,
     createKind,
     setCreateKind,
+    notifyCreated,
     setActiveTab,
     close,
   } = useRightDrawer();
@@ -132,6 +133,7 @@ export function RightDrawer({ campaignSlug }: RightDrawerProps) {
           });
           break;
       }
+      notifyCreated(createKind);
       setCreatedNotice(`Created ${trimmedName}.`);
       setName("");
       setSummary("");

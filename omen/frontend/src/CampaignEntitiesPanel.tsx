@@ -6,7 +6,9 @@ import {
   listTTSProviders,
 } from "./api";
 import { EntityWorkspace } from "./entities/EntityWorkspace";
-import { npcKind, pcKind, questKind, sessionKind, threadKind } from "./entities/entityKinds";
+import { questKind, sessionKind, threadKind } from "./entities/entityKinds";
+import { NpcFolioWorkspace } from "./entities/NpcFolio";
+import { PcFolioWorkspace } from "./entities/PcFolio";
 import type { EntityContext, EntityTab } from "./entities/types";
 
 interface CampaignEntitiesPanelProps {
@@ -57,8 +59,8 @@ export function CampaignEntitiesPanel({
 
   // `key` resets all workspace state when the campaign or tab changes.
   const key = `${campaignSlug}:${tab}`;
-  if (tab === "pcs") return <EntityWorkspace key={key} kind={pcKind} ctx={ctx} />;
-  if (tab === "npcs") return <EntityWorkspace key={key} kind={npcKind} ctx={ctx} />;
+  if (tab === "pcs") return <PcFolioWorkspace key={key} ctx={ctx} />;
+  if (tab === "npcs") return <NpcFolioWorkspace key={key} ctx={ctx} />;
   if (tab === "plot-threads") {
     return <EntityWorkspace key={key} kind={threadKind} ctx={ctx} />;
   }
