@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { AdHocPanel } from "./adhoc/AdHocPanel";
 import { AdventureRailPanel } from "./AdventureRailPanel";
 import { BestiaryPanel } from "./bestiary/BestiaryPanel";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import { PageHeader } from "./components/PageHeader";
 import { EncounterPanel } from "./encounters/EncounterPanel";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider } from "./dice/DiceRollerContext";
@@ -9,19 +12,85 @@ import { OllamaModelManager } from "./OllamaModelManager";
 import { SettingsPanel } from "./SettingsPanel";
 import { SourcebookLibraryPanel } from "./SourcebookLibraryPanel";
 import { TerminologyContext } from "./terminology";
-import { CampaignLedger } from "./workspace/CampaignLedger";
 import { CampaignOverview } from "./workspace/CampaignOverview";
 import { NewCampaignForm } from "./workspace/NewCampaignForm";
 import { ProfileSection } from "./workspace/ProfileSection";
 import { ProfileSwitchDialog } from "./workspace/ProfileSwitchDialog";
 import { Sidebar } from "./workspace/Sidebar";
-import { useCampaignWorkspace } from "./workspace/useCampaignWorkspace";
+import {
+  useCampaignWorkspace,
+  type WorkspaceSection,
+} from "./workspace/useCampaignWorkspace";
 import { WelcomeEmpty } from "./workspace/WelcomeEmpty";
+
+function sectionHeading(
+  section: WorkspaceSection,
+  terms: ReturnType<typeof useCampaignWorkspace>["terms"]
+): string {
+  switch (section) {
+    case "overview":
+      return "Overview";
+    case "sessions":
+      return terms.sessions;
+    case "pcs":
+      return terms.pcs;
+    case "npcs":
+      return terms.npcs;
+    case "threads":
+      return terms.plot_threads;
+    case "quests":
+      return terms.quests;
+    case "rail":
+      return terms.adventure_rail;
+    case "adhoc":
+      return "Ad-Hoc Rolling";
+    case "bestiary":
+      return terms.bestiary;
+    case "encounters":
+      return terms.encounters;
+    case "profile":
+      return "System Profile";
+    case "sourcebooks":
+      return "Sourcebook Library";
+    case "ollama":
+      return "Local Models";
+    case "settings":
+      return "Settings";
+  }
+}
 
 export function App() {
   const ws = useCampaignWorkspace();
-  const { activeCampaign, activeProfile, pendingProfile, section } = ws;
-  const { terms } = ws;
+  const {
+    activeCampaign,
+    activeProfile,
+    pendingProfile,
+    pendingCampaign,
+    section,
+    sidebarOpen,
+    liveMode,
+    toggleSidebar,
+    toggleLiveMode,
+    terms,
+  } = ws;
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "\\") {
+        e.preventDefault();
+        toggleSidebar();
+      } else if (
+        (e.metaKey || e.ctrlKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "l"
+      ) {
+        e.preventDefault();
+        toggleLiveMode();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleSidebar, toggleLiveMode]);
 
   function renderMain() {
     if (ws.creating) {
@@ -127,62 +196,108 @@ export function App() {
   return (
     <TerminologyContext.Provider value={terms}>
       <DiceRollerProvider>
-      <div
-        className="flex min-h-screen"
-        style={{
-          backgroundColor: "var(--bg-canvas)",
-          color: "var(--text-primary)",
-          fontFamily: "var(--font-body)",
-        }}
-      >
-        <Sidebar ws={ws} />
+        <div
+          data-live-mode={liveMode ? "true" : "false"}
+          className="flex min-h-screen"
+          style={{
+            backgroundColor: "var(--bg-canvas)",
+            color: "var(--text-primary)",
+            fontFamily: "var(--font-body)",
+          }}
+        >
+          {sidebarOpen && <Sidebar ws={ws} />}
 
-        <main className="min-w-0 flex-1 overflow-y-auto workspace-main">
-          <div className="min-w-0 w-full px-4 py-6 sm:px-8 sm:py-8">
-            {ws.error && (
-              <div
-                role="alert"
-                className="mb-6 border px-4 py-3 text-sm"
-                style={{
-                  borderColor: "var(--danger)",
-                  backgroundColor: "var(--danger-subtle)",
-                  color: "var(--text-primary)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                {ws.error}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PageHeader
+              title={
+                ws.creating
+                  ? `New ${terms.campaign}`
+                  : sectionHeading(section, terms)
+              }
+              titleAs="div"
+              eyebrow={activeCampaign?.name}
+              liveMode={liveMode}
+              sidebarCollapsed={!sidebarOpen}
+              onExpandSidebar={toggleSidebar}
+              secondaryActions={
+                activeCampaign && section !== "sessions"
+                  ? [
+                      {
+                        label: terms.sessions,
+                        onClick: () => ws.openSection("sessions"),
+                      },
+                    ]
+                  : []
+              }
+              primaryAction={
+                !ws.creating
+                  ? {
+                      label: `New ${terms.campaign}`,
+                      onClick: () => ws.setCreating(true),
+                    }
+                  : undefined
+              }
+              overflowActions={
+                activeCampaign
+                  ? [
+                      {
+                        label: "System Profile",
+                        onSelect: () => ws.openSection("profile"),
+                      },
+                      {
+                        label: "Settings",
+                        onSelect: () => ws.openSection("settings"),
+                      },
+                    ]
+                  : []
+              }
+            />
+
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <div className="min-w-0 w-full px-4 py-6 sm:px-8 sm:py-8">
+                {ws.error && (
+                  <div
+                    role="alert"
+                    className="mb-6 border px-4 py-3 text-sm"
+                    style={{
+                      borderColor: "var(--danger)",
+                      backgroundColor: "var(--danger-subtle)",
+                      color: "var(--text-primary)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    {ws.error}
+                  </div>
+                )}
+                {renderMain()}
               </div>
-            )}
-            {renderMain()}
+            </main>
           </div>
-        </main>
 
-        {activeCampaign && (
-          <CampaignLedger
-            campaign={activeCampaign}
-            activeProfile={activeProfile}
-            systemProfiles={ws.systemProfiles}
-            npcs={ws.npcs}
-            threads={ws.threads}
-            onRequestSwitch={ws.requestProfileSwitch}
-            onOpenSection={ws.setSection}
-          />
-        )}
+          {pendingCampaign && activeCampaign && (
+            <ConfirmDialog
+              title={`Switch ${terms.campaign}?`}
+              message={`Switch from "${activeCampaign.name}" to "${pendingCampaign.name}"? Your active System Profile theme and terminology will update immediately.`}
+              confirmLabel="Confirm Switch"
+              onConfirm={() => void ws.confirmCampaignSwitch()}
+              onCancel={ws.cancelCampaignSwitch}
+            />
+          )}
 
-        {pendingProfile && activeCampaign && (
-          <ProfileSwitchDialog
-            campaignName={activeCampaign.name}
-            fromName={activeProfile?.name ?? activeCampaign.system_profile}
-            toName={pendingProfile.name}
-            switching={ws.switchingProfile}
-            error={ws.switchProfileError}
-            onConfirm={() => void ws.confirmProfileSwitch()}
-            onCancel={ws.cancelProfileSwitch}
-          />
-        )}
+          {pendingProfile && activeCampaign && (
+            <ProfileSwitchDialog
+              campaignName={activeCampaign.name}
+              fromName={activeProfile?.name ?? activeCampaign.system_profile}
+              toName={pendingProfile.name}
+              switching={ws.switchingProfile}
+              error={ws.switchProfileError}
+              onConfirm={() => void ws.confirmProfileSwitch()}
+              onCancel={ws.cancelProfileSwitch}
+            />
+          )}
 
-        <DiceRollerDrawer />
-      </div>
+          <DiceRollerDrawer />
+        </div>
       </DiceRollerProvider>
     </TerminologyContext.Provider>
   );

@@ -73,6 +73,11 @@ export function useCampaignWorkspace() {
   const [switchProfileError, setSwitchProfileError] = useState<string | null>(
     null
   );
+  const [pendingCampaignSlug, setPendingCampaignSlug] = useState<string | null>(
+    null
+  );
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [liveMode, setLiveMode] = useState(false);
 
   const loadCampaignLedger = useCallback(async (slug: string) => {
     try {
@@ -162,6 +167,10 @@ export function useCampaignWorkspace() {
 
   const pendingProfile = pendingProfileId
     ? (systemProfiles.find((p) => p.id === pendingProfileId) ?? null)
+    : null;
+
+  const pendingCampaign = pendingCampaignSlug
+    ? (campaigns.find((c) => c.slug === pendingCampaignSlug) ?? null)
     : null;
 
   useEffect(() => {
@@ -280,6 +289,33 @@ export function useCampaignWorkspace() {
     setSwitchProfileError(null);
   }
 
+  function requestCampaignSwitch(slug: string) {
+    if (activeCampaign && slug !== activeCampaign.slug) {
+      setPendingCampaignSlug(slug);
+    } else if (!activeCampaign) {
+      void selectCampaign(slug);
+    }
+  }
+
+  async function confirmCampaignSwitch() {
+    if (!pendingCampaignSlug) return;
+    const slug = pendingCampaignSlug;
+    setPendingCampaignSlug(null);
+    await selectCampaign(slug);
+  }
+
+  function cancelCampaignSwitch() {
+    setPendingCampaignSlug(null);
+  }
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((open) => !open);
+  }, []);
+
+  const toggleLiveMode = useCallback(() => {
+    setLiveMode((live) => !live);
+  }, []);
+
   function openSection(next: WorkspaceSection) {
     setCreating(false);
     setInitialSessionSlug(null);
@@ -293,7 +329,10 @@ export function useCampaignWorkspace() {
     activeCampaign,
     activeProfile,
     pendingProfile,
+    pendingCampaign,
     section,
+    sidebarOpen,
+    liveMode,
     initialSessionSlug,
     sessions,
     npcs,
@@ -314,6 +353,11 @@ export function useCampaignWorkspace() {
     requestProfileSwitch,
     cancelProfileSwitch,
     confirmProfileSwitch,
+    requestCampaignSwitch,
+    cancelCampaignSwitch,
+    confirmCampaignSwitch,
+    toggleSidebar,
+    toggleLiveMode,
   };
 }
 

@@ -1,11 +1,15 @@
+import { useState } from "react";
 import {
   BookOpen,
   Calendar,
+  ChevronDown,
+  ChevronRight,
   Compass,
   Database,
   FileText,
   GitBranch,
   Map,
+  Radio,
   Settings,
   Shield,
   Skull,
@@ -42,7 +46,7 @@ function SidebarNavButton({
       onClick={() => {
         onSelect(item.id);
       }}
-      className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left text-sm transition-colors"
+      className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-sm transition-colors"
       style={{
         borderRadius: "var(--radius-sm)",
         backgroundColor: isActive ? "var(--accent-subtle)" : "transparent",
@@ -85,24 +89,28 @@ const SETTINGS_NAV_ITEM: NavItem = {
 export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
   const terms = useTerms();
   const campaignLabel = terms.campaign;
-  const { activeCampaign, creating, section } = ws;
+  const { activeCampaign, creating, section, liveMode } = ws;
+  const [worldExpanded, setWorldExpanded] = useState(false);
 
-  const navItems: NavItem[] = [
+  const playItems: NavItem[] = [
     { id: "overview", label: "Overview", icon: FileText },
     { id: "sessions", label: terms.sessions, icon: Calendar, count: ws.sessions.length },
-    { id: "pcs", label: terms.pcs, icon: Shield },
-    { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
-    { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
-    { id: "quests", label: terms.quests, icon: Compass, count: ws.quests.length },
+    { id: "encounters", label: terms.encounters, icon: Swords },
     { id: "rail", label: terms.adventure_rail, icon: Map },
     { id: "adhoc", label: "Ad-Hoc Rolling", icon: Sparkles },
+  ];
+
+  const worldItems: NavItem[] = [
+    { id: "npcs", label: terms.npcs, icon: Users, count: ws.npcs.length },
+    { id: "pcs", label: terms.pcs, icon: Shield },
+    { id: "threads", label: terms.plot_threads, icon: GitBranch, count: ws.threads.length },
+    { id: "quests", label: terms.quests, icon: Compass, count: ws.quests.length },
+  ];
+
+  const referenceItems: NavItem[] = [
     { id: "bestiary", label: terms.bestiary, icon: Skull },
-    { id: "encounters", label: terms.encounters, icon: Swords },
-    {
-      id: "profile",
-      label: "System Profile",
-      icon: SlidersHorizontal,
-    },
+    ...SIDEBAR_GLOBAL_ITEMS,
+    { id: "profile", label: "System Profile", icon: SlidersHorizontal },
   ];
 
   return (
@@ -117,45 +125,190 @@ export function Sidebar({ ws }: { ws: CampaignWorkspace }) {
         campaigns={ws.campaigns}
         activeCampaign={activeCampaign}
         activeProfile={ws.activeProfile}
-        onSelect={(slug) => void ws.selectCampaign(slug)}
+        systemProfiles={ws.systemProfiles}
+        onSelect={ws.requestCampaignSwitch}
+        onSelectProfile={ws.requestProfileSwitch}
         onNew={() => ws.setCreating(true)}
+        onCollapseSidebar={ws.toggleSidebar}
       />
 
-      {/* Active Campaign & Global Navigation Sections */}
+      {/* Prominent Live Mode Toggle */}
+      <div className="px-3 pt-3">
+        <button
+          type="button"
+          aria-pressed={liveMode}
+          title="Toggle Live Mode (⌘⇧L)"
+          onClick={ws.toggleLiveMode}
+          className="flex w-full cursor-pointer items-center justify-between border px-2.5 py-2 text-xs font-medium transition-colors"
+          style={{
+            backgroundColor: liveMode
+              ? "var(--accent-subtle)"
+              : "var(--bg-elevated)",
+            borderColor: liveMode
+              ? "var(--accent-primary)"
+              : "var(--border-subtle)",
+            color: liveMode ? "var(--text-primary)" : "var(--text-secondary)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <Radio
+              className="h-3.5 w-3.5"
+              strokeWidth={1.5}
+              style={{
+                color: liveMode ? "var(--accent-primary)" : "var(--text-muted)",
+              }}
+              aria-hidden="true"
+            />
+            Live Mode
+          </span>
+          <span
+            className="text-[10px] uppercase tracking-wider"
+            style={{
+              color: liveMode ? "var(--accent-hover)" : "var(--text-muted)",
+              fontFamily: "var(--font-mono)",
+            }}
+          >
+            {liveMode ? "ON" : "PREP"}
+          </span>
+        </button>
+      </div>
+
+      {/* Workflow-Grouped Navigation Sections */}
       <nav
         aria-label={`${campaignLabel} sections`}
-        className="flex-1 space-y-0.5 overflow-y-auto p-3"
+        className="flex-1 space-y-4 overflow-y-auto p-3"
       >
         {activeCampaign ? (
-          navItems.map((item) => (
-            <SidebarNavButton
-              key={item.id}
-              item={item}
-              isActive={!creating && section === item.id}
-              onSelect={ws.openSection}
-            />
-          ))
-        ) : (
-          <p className="px-2 py-4 text-xs" style={{ color: "var(--text-muted)" }}>
-            {ws.loadingList
-              ? "Loading workspace..."
-              : `No active ${campaignLabel.toLowerCase()}.`}
-          </p>
-        )}
+          <>
+            <div className="space-y-0.5">
+              <div
+                className="px-2 pb-1 text-[10px] uppercase tracking-[0.14em]"
+                style={{
+                  color: "var(--text-muted)",
+                  fontFamily: "var(--font-mono)",
+                }}
+              >
+                Play
+              </div>
+              {playItems.map((item) => (
+                <SidebarNavButton
+                  key={item.id}
+                  item={item}
+                  isActive={!creating && section === item.id}
+                  onSelect={ws.openSection}
+                />
+              ))}
+              {liveMode && (
+                <SidebarNavButton
+                  item={worldItems[0]}
+                  isActive={!creating && section === "npcs"}
+                  onSelect={ws.openSection}
+                />
+              )}
+            </div>
 
-        <div
-          className="my-2 border-t pt-2 space-y-0.5"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          {SIDEBAR_GLOBAL_ITEMS.map((item) => (
-            <SidebarNavButton
-              key={item.id}
-              item={item}
-              isActive={!creating && section === item.id}
-              onSelect={ws.openSection}
-            />
-          ))}
-        </div>
+            {liveMode ? (
+              <div
+                className="border-t pt-2"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={worldExpanded}
+                  onClick={() => setWorldExpanded((v) => !v)}
+                  className="flex w-full cursor-pointer items-center justify-between px-2 py-1.5 text-[10px] uppercase tracking-[0.14em]"
+                  style={{
+                    color: "var(--text-muted)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  <span>World &amp; Reference</span>
+                  {worldExpanded ? (
+                    <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                </button>
+                {worldExpanded && (
+                  <div className="mt-1 space-y-0.5">
+                    {[...worldItems.slice(1), ...referenceItems].map((item) => (
+                      <SidebarNavButton
+                        key={item.id}
+                        item={item}
+                        isActive={!creating && section === item.id}
+                        onSelect={ws.openSection}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="space-y-0.5">
+                  <div
+                    className="px-2 pb-1 text-[10px] uppercase tracking-[0.14em]"
+                    style={{
+                      color: "var(--text-muted)",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    World
+                  </div>
+                  {worldItems.map((item) => (
+                    <SidebarNavButton
+                      key={item.id}
+                      item={item}
+                      isActive={!creating && section === item.id}
+                      onSelect={ws.openSection}
+                    />
+                  ))}
+                </div>
+
+                <div className="space-y-0.5">
+                  <div
+                    className="px-2 pb-1 text-[10px] uppercase tracking-[0.14em]"
+                    style={{
+                      color: "var(--text-muted)",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    Reference
+                  </div>
+                  {referenceItems.map((item) => (
+                    <SidebarNavButton
+                      key={item.id}
+                      item={item}
+                      isActive={!creating && section === item.id}
+                      onSelect={ws.openSection}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="px-2 py-2 text-xs" style={{ color: "var(--text-muted)" }}>
+              {ws.loadingList
+                ? "Loading workspace..."
+                : `No active ${campaignLabel.toLowerCase()}.`}
+            </p>
+            <div
+              className="border-t pt-2 space-y-0.5"
+              style={{ borderColor: "var(--border-subtle)" }}
+            >
+              {SIDEBAR_GLOBAL_ITEMS.map((item) => (
+                <SidebarNavButton
+                  key={item.id}
+                  item={item}
+                  isActive={!creating && section === item.id}
+                  onSelect={ws.openSection}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </nav>
 
       {/* Settings anchored at the very bottom of the sidebar */}

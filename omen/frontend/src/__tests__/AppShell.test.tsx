@@ -264,7 +264,7 @@ beforeEach(() => {
 });
 
 describe("Rendered App Shell Seam", () => {
-  it("renders two-level workspace shell with campaign switcher, section nav, counts, and right margin rail", async () => {
+  it("renders two-column Editorial Ledger shell with workflow-grouped sidebar nav, paired profile header, and no legacy right rail", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -274,8 +274,17 @@ describe("Rendered App Shell Seam", () => {
     });
     expect(switcherButton).toHaveTextContent("Ashen Vale");
 
-    // Left sidebar section navigation with quiet counts
+    // Paired System Profile selector in the sidebar header
+    const headerProfileSelect = screen.getByRole("combobox", {
+      name: /active profile/i,
+    });
+    expect(headerProfileSelect).toHaveValue("generic");
+
+    // Workflow-grouped left sidebar navigation with quiet counts
     const nav = screen.getByRole("navigation", { name: /campaign sections/i });
+    expect(within(nav).getByText(/^play$/i)).toBeInTheDocument();
+    expect(within(nav).getByText(/^world$/i)).toBeInTheDocument();
+    expect(within(nav).getByText(/^reference$/i)).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /overview/i })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /sessions/i })).toHaveTextContent("1");
     expect(within(nav).getByRole("button", { name: /npcs/i })).toHaveTextContent("1");
@@ -284,27 +293,120 @@ describe("Rendered App Shell Seam", () => {
       within(nav).getByRole("button", { name: /^system profile$/i })
     ).toBeInTheDocument();
 
-    // Right margin rail shows active System Profile and quick-reference ledger
-    const marginRail = screen.getByRole("complementary", {
-      name: /campaign ledger/i,
-    });
-    expect(within(marginRail).getByText("Generic (Default)")).toBeInTheDocument();
-    expect(within(marginRail).getByText("The Hollow Crown")).toBeInTheDocument();
-    expect(within(marginRail).getByText("Mira Ashford")).toBeInTheDocument();
+    // Legacy right-hand CampaignLedger aside is removed (two-column shell)
+    expect(
+      screen.queryByRole("complementary", { name: /campaign ledger/i })
+    ).not.toBeInTheDocument();
 
-    // Switch campaign via sidebar switcher popover -> updates theme tokens and terminology
+    // Switch campaign via sidebar switcher popover -> prompts for confirmation
     await user.click(switcherButton);
     const dyingLandsOption = await screen.findByRole("menuitem", {
       name: /the dying lands/i,
     });
     await user.click(dyingLandsOption);
 
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/switch campaign\?/i)).toBeInTheDocument();
+
+    // Confirm switch -> updates theme tokens, typography, and terminology
+    await user.click(
+      within(dialog).getByRole("button", { name: /confirm switch/i })
+    );
+
     expect(
       await screen.findByRole("heading", { level: 1, name: "The Dying Lands" })
     ).toBeInTheDocument();
     expect(document.documentElement.style.getPropertyValue("--radius-md")).toBe("0px");
+    expect(document.documentElement.style.getPropertyValue("--font-display")).toBe('"Syne", sans-serif');
     expect(within(nav).getByRole("button", { name: /wretches/i })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /omens & doom/i })).toBeInTheDocument();
+  });
+
+  it("collapses and expands the left sidebar via toggle button and Cmd/Ctrl+\\", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    expect(
+      screen.getByRole("navigation", { name: /campaign sections/i })
+    ).toBeInTheDocument();
+
+    // Collapse via button
+    await user.click(screen.getByRole("button", { name: /collapse sidebar/i }));
+    expect(
+      screen.queryByRole("navigation", { name: /campaign sections/i })
+    ).not.toBeInTheDocument();
+
+    // Expand via button in header
+    await user.click(screen.getByRole("button", { name: /expand sidebar/i }));
+    expect(
+      screen.getByRole("navigation", { name: /campaign sections/i })
+    ).toBeInTheDocument();
+
+    // Collapse via Ctrl+\
+    await user.keyboard("{Control>}\\{/Control}");
+    expect(
+      screen.queryByRole("navigation", { name: /campaign sections/i })
+    ).not.toBeInTheDocument();
+
+    // Expand via Meta+\
+    await user.keyboard("{Meta>}\\{/Meta}");
+    expect(
+      screen.getByRole("navigation", { name: /campaign sections/i })
+    ).toBeInTheDocument();
+  });
+
+  it("toggles Live Mode via sidebar button and Cmd/Ctrl+Shift+L, folding World & Reference", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const liveToggle = screen.getByRole("button", { name: /live mode/i });
+    expect(liveToggle).toHaveAttribute("aria-pressed", "false");
+
+    // Toggle ON via button
+    await user.click(liveToggle);
+    expect(liveToggle).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: /world & reference/i })
+    ).toBeInTheDocument();
+
+    // Toggle OFF via Ctrl+Shift+L
+    await user.keyboard("{Control>}{Shift>}L{/Shift}{/Control}");
+    expect(liveToggle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /world & reference/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("switches System Profile from the paired sidebar header with confirmation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.switchCampaignSystemProfile).mockResolvedValue({
+      ...CAMPAIGN_ASHEN,
+      system_profile: "mork-borg",
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Ashen Vale" });
+
+    const headerProfileSelect = screen.getByRole("combobox", {
+      name: /active profile/i,
+    });
+    await user.selectOptions(headerProfileSelect, "mork-borg");
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: /confirm switch/i })
+    );
+
+    expect(api.switchCampaignSystemProfile).toHaveBeenCalledWith(
+      "ashen-vale",
+      "mork-borg",
+      true
+    );
+    expect(document.documentElement.style.getPropertyValue("--accent-primary")).toBe(
+      "#ffe800"
+    );
   });
 
   it("renders styled editorial prose by default with Spoiler Gate indicators and toggles raw Markdown source", async () => {
@@ -451,13 +553,6 @@ describe("Rendered App Shell Seam", () => {
     expect(
       within(nav).getByRole("button", { name: /^system profile$/i })
     ).toBeInTheDocument();
-
-    const marginRail = screen.getByRole("complementary", {
-      name: /campaign ledger/i,
-    });
-    expect(
-      within(marginRail).getByText("No active plot threads.")
-    ).toBeInTheDocument();
   });
 
   it("falls back to the active profile's Campaign term when opening a campaign fails", async () => {
@@ -480,6 +575,10 @@ describe("Rendered App Shell Seam", () => {
     );
     await user.click(
       await screen.findByRole("menuitem", { name: /ashen vale/i })
+    );
+    const confirmDialog = await screen.findByRole("dialog");
+    await user.click(
+      within(confirmDialog).getByRole("button", { name: /confirm switch/i })
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
