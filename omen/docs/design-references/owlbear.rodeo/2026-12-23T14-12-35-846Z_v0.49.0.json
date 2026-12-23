@@ -1,0 +1,1643 @@
+{
+  "url": "https://www.owlbear.rodeo/",
+  "extractedAt": "2026-12-23T14:12:35.724Z",
+  "meta": {
+    "snapshotId": "30876e01-863a-460a-90a3-d6aaa437ca1f",
+    "httpStatus": 200,
+    "dembrandtVersion": "0.49.0",
+    "schemaVersion": "1.30.1",
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "context": {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "colorScheme": "light",
+      "reducedMotion": "no-preference",
+      "forcedColors": "none",
+      "locale": "en-US",
+      "timezoneId": "America/New_York",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
+    },
+    "fontsReady": true,
+    "requestedUrl": "https://owlbear.rodeo",
+    "contentLength": 1113,
+    "readiness": {
+      "hydration": {
+        "ms": 1248,
+        "networkIdle": true,
+        "fontsSettled": true,
+        "endedBy": "quiet"
+      },
+      "stabilization": {
+        "ms": 404,
+        "networkIdle": true,
+        "fontsSettled": true,
+        "endedBy": "quiet"
+      }
+    },
+    "flags": {}
+  },
+  "siteName": null,
+  "logo": {
+    "source": "img",
+    "context": "header",
+    "url": "https://www.owlbear.rodeo/assets/logo-DZfycRP_.svg",
+    "width": 512,
+    "height": 512,
+    "rect": {
+      "x": 28,
+      "y": 16,
+      "width": 32,
+      "height": 32
+    },
+    "natural": {
+      "width": 512,
+      "height": 512
+    },
+    "alt": "logo",
+    "type": "logomark",
+    "reversed": false,
+    "background": null,
+    "safeZone": {
+      "top": 4,
+      "right": 4,
+      "bottom": 4,
+      "left": 4
+    },
+    "position": {
+      "top": 16,
+      "left": 28
+    },
+    "dataUri": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+PGRlZnM+PHBhdGggZD0iTTEyLjI4OSAxMTYuNzQ0IDE5Ny4yMjYgNy41NDNhMjUgMjUgMCAwIDEgMjUuNTE1LjA1NGwxODQuMDYzIDEwOS43NTRBMjUgMjUgMCAwIDEgNDE5IDEzOC44MjRWMzUxLjg4YTI1IDI1IDAgMCAxLTEyLjA5MiAyMS40MUwyMjIuODc3IDQ4NC4yMzdhMjUgMjUgMCAwIDEtMjUuNzcuMDI3TDEyLjEzNyAzNzMuMjgzQTI1IDI1IDAgMCAxIDAgMzUxLjg0NVYxMzguMjcxYTI1IDI1IDAgMCAxIDEyLjI4OS0yMS41MjdaIiBpZD0iYSIvPjwvZGVmcz48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ3IDExLjM5KSI+PHBhdGggZD0iTTEyLjI4OSAxMTYuNzQ0IDE5Ny4yMjYgNy41NDNhMjUgMjUgMCAwIDEgMjUuNTE1LjA1NGwxODQuMDYzIDEwOS43NTRBMjUgMjUgMCAwIDEgNDE5IDEzOC44MjRWMzUxLjg4YTI1IDI1IDAgMCAxLTEyLjA5MiAyMS40MUwyMjIuODc3IDQ4NC4yMzdhMjUgMjUgMCAwIDEtMjUuNzcuMDI3TDEyLjEzNyAzNzMuMjgzQTI1IDI1IDAgMCAxIDAgMzUxLjg0NVYxMzguMjcxYTI1IDI1IDAgMCAxIDEyLjI4OS0yMS41MjdaIiBzdHJva2U9IiNCRjY0NjQiIHN0cm9rZS13aWR0aD0iNSIgZmlsbD0iI0JGNjQ2NCIvPjxtYXNrIGlkPSJiIiBmaWxsPSIjZmZmIj48dXNlIHhsaW5rOmhyZWY9IiNhIi8+PC9tYXNrPjxnIG1hc2s9InVybCgjYikiPjxwYXRoIGZpbGw9IiNFRDdDN0MiIGQ9Ik0yMDkgMzk0IDc0IDE1NmgyNzB6Ii8+PHBhdGggZmlsbD0iI0RBNzI3MiIgZD0iTTIwOSAwIDc1LjEwNyAxNTZIMzQ0ek03NCAxNTZsMTM1IDIzOC0yMTAtMjcuOTY4eiIvPjxwYXRoIGZpbGw9IiNEQTcyNzIiIGQ9Ik0zNDQgMTU1LjQ3MiAyMDkgMzk0bDIxMC0yNy45Njh6Ii8+PHBhdGggZmlsbD0iI0JGNjQ2NCIgZD0iTTc0IDE1NS40NzIgMCAzNjZWMTI0ek0zNDQgMTU1LjQ3MiA0MTggMzY2VjEyNHoiLz48cGF0aCBmaWxsPSIjQkY2NDY0IiBkPSJNMzQzLjg5MyAxNTYgNDE5IDEyNC42MjQgMjA5IDB6Ii8+PHBhdGggZmlsbD0iI0JGNjQ2NCIgZD0iTTc1LjEwNyAxNTYgMCAxMjQuNjI0IDIxMCAwek0yMDkgMzkzLjkyVjQ5MkwtMSAzNjZ6TTIwOSAzOTMuOTJWNDkybDIxMC0xMjZ6Ii8+PC9nPjwvZz48ZyBmaWxsPSIjRkZGIj48cGF0aCBkPSJtNDA0LjQ4MyAyMzguNTk4LjY3OC41NDcuNy41NjQuNjk5LjU2NEM0MTIuOTU0IDI0NS40NDcgNDE5IDI1MC42OTMgNDE5IDI1NmMwIDg4LjkxOC0zMS4yMDIgMTYxLTE2MSAxNjFTOTcgMzQ0LjkxOCA5NyAyNTZjMC01Ljg0MyA3LjA3Ni0xMS42MTMgMTQuMDMtMTcuMjk1TDI2MC43IDI1NmwxNDMuNzgzLTE3LjQwMlpNMjg5LjIwMiAzNTIuMTAxaC02NC45bDMyLjQ1IDQ3LjQyNiAzMi40NS00Ny40MjZabS0xMDUuMzUtNzUuNjljLTIwLjQzNCAwLTM3IDE2LjU2NS0zNyAzNyAwIDIwLjQzNCAxNi41NjYgMzcgMzcgMzcgMjAuNDM1IDAgMzctMTYuNTY2IDM3LTM3IDAtMjAuNDM1LTE2LjU2NS0zNy0zNy0zN1ptMTQ5LjU0MyAwYy0yMC40MzQgMC0zNyAxNi41NjUtMzcgMzcgMCAyMC40MzQgMTYuNTY2IDM3IDM3IDM3IDIwLjQzNSAwIDM3LTE2LjU2NiAzNy0zNyAwLTIwLjQzNS0xNi41NjUtMzctMzctMzdaTTI1OCA5NWM2OC4wODEgMCAxMDguMDYyIDQyLjI1NyAxMjYuOTIyIDEwMS45NzRDMzEzLjg5MSAyMDYuMzI1IDI3Mi4zOTUgMjExIDI2MC40MyAyMTFjLTExLjk0NyAwLTU1LjA1NS00LjY2LTEyOS4zMjQtMTMuOTgxQzE1MC4wMTQgMTM3LjI3NyAxODkuOTAzIDk1IDI1OCA5NVoiLz48cGF0aCBkPSJtMTg3Ljk3MSAzMDUuNDA0IDYyLjYgMy45OTItMTMuNDEgMzQuOTU1ek0zMzYuODcgMzA1LjQwNGw2Mi42IDMuOTkyLTEzLjQxMSAzNC45NTR6TTc1LjMwOCAyMDkuODZDMTg1LjY1NSAyMjMuOTUzIDI0Ny4zNjIgMjMxIDI2MC40MyAyMzFjMTMuMDI0IDAgNzEuNzg1LTcgMTc2LjI4Mi0yMS4wMDEgMTAuNzctMS40NDMgMjAuNjcgNi4xMTggMjIuMTE0IDE2Ljg4OC4xMTYuODY2LjE3NCAxLjc0LjE3NCAyLjYxMyAwIDEyLjg0MS05LjU4OSAyMy42Ni0yMi4zMzcgMjUuMjAzTDI2MC42OTkgMjc2IDc1LjM1MSAyNTQuNTgzQzYyLjYxMiAyNTMuMTEgNTMgMjQyLjMyMyA1MyAyMjkuNWMwLTEwLjkzNSA4Ljg2NS0xOS44IDE5LjgtMTkuOC44MzggMCAxLjY3Ni4wNTQgMi41MDguMTZaIi8+PC9nPjwvZz48L3N2Zz4="
+  },
+  "logoInstances": [
+    {
+      "source": "img",
+      "context": "header",
+      "url": "https://www.owlbear.rodeo/assets/logo-DZfycRP_.svg",
+      "width": 512,
+      "height": 512,
+      "rect": {
+        "x": 28,
+        "y": 16,
+        "width": 32,
+        "height": 32
+      },
+      "natural": {
+        "width": 512,
+        "height": 512
+      },
+      "alt": "logo",
+      "type": "logomark",
+      "reversed": false,
+      "background": null,
+      "safeZone": {
+        "top": 4,
+        "right": 4,
+        "bottom": 4,
+        "left": 4
+      },
+      "position": {
+        "top": 16,
+        "left": 28
+      }
+    },
+    {
+      "source": "img",
+      "context": "footer",
+      "url": "https://www.owlbear.rodeo/assets/monotone-DNerwNBA.png",
+      "width": 512,
+      "height": 513,
+      "rect": {
+        "x": 558,
+        "y": 9300,
+        "width": 24,
+        "height": 24
+      },
+      "natural": {
+        "width": 512,
+        "height": 513
+      },
+      "alt": "monotone logo",
+      "type": "logomark",
+      "reversed": true,
+      "background": "#1e2231",
+      "safeZone": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "position": {
+        "top": 9299.84375,
+        "left": 558
+      }
+    }
+  ],
+  "favicons": [
+    {
+      "type": "icon",
+      "url": "https://owlbear.rodeo/favicon.ico",
+      "sizes": null,
+      "dataUri": "data:image/vnd.microsoft.icon;base64,AAABAAMAEBAAAAEAIABoBAAANgAAACAgAAABACAAKBEAAJ4EAAAwMAAAAQAgAGgmAADGFQAAKAAAABAAAAAgAAAAAQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFVVqgljY798ZGTAgmpqvwwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGNjwE1kZMDdZGS//2Rkv/9kZMDiY2O9VQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYmLDImRkv7NkZL//ZGS//2ZmwP9nZ8D/ZGS//2Rkv/9kZL+6YmK+JwAAAAAAAAAAAAAAAAAAAABgYL8IZGS/gGRkwPd1dcj/wMDl/+7u+P/19f3/8/P9//Hx+f/IyOj/fX3L/2VlwfhjY76GZmbMCgAAAAAAAAAAa2vOjHFx2P+AgN3/8PD7////////////qqrz/6Oj8f////////////f3/f+KiuD/cXHY/2trz5QAAAAAAAAAAGZmwptyctn/wsLv/+fn+P+Cgt7/t7fs////////////w8Pw/39/3f/f3/f/09Pz/3Jy2f9mZsKjAAAAAAAAAABjY7+bbm7S/+np+f/Q0PP/c3Pa/7i48////////////6am7/99fd3/2dn1//n5/f9vb9L/ZGS/owAAAAAAAAAAY2O/m2lpyf/4+P3//v7//9bW9f/v7/3////////////29v7/0tL0//v7/v//////dHTM/2Rkv6MAAAAAAAAAAJub1Jv4+Pz/////////////////9vb9/+jo/P/l5fv/8/P9//7+//////////////n5/P+YmNOjAAAAAAAAAAB2dsebo6PZ/5iY3v+np+3/ra3z/7a29f/ExPf/xsb3/7q69f+urvP/qqrt/5eX3f+jo9n/d3fHowAAAAAAAAAAY2O/m2Rkv/9oaMf/z8/1/////////////////////////////////+Dg+P9oaMj/ZGS//2Rkv6MAAAAAAAAAAGVlwIlkZL//ZGS//35+0v/29vz///////////////////////v7/v+Kitb/ZGS//2Rkv/9jY7+QAAAAAAAAAABVVdQGZWW/d2Rkv/NkZL//hobX/9nZ9f/8/P7//f3+/+Dg9/+Pj9v/ZGS//2Njv/RkZL94VVXUBgAAAAAAAAAAAAAAAAAAAABeXr0bZGTApWRkwP5vb9T/c3Pa/3R02v9vb9T/ZGTA/2Njv6phYbkdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkZMA9ZmbC0HBw1v9wcNf/ZWXC1mNjvkMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFVVqgNoaMlnaWnJbWZmzAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAACAAAABAAAAAAQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGJivzxkZMBFAAD/AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGZmvSNjY7+0ZGS//2Rkv/9kZL7FZWW/MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFVVxgljY8CBZGS/92Rkv/9kZL//ZGS//2Rkv/9lZb/7ZGTAkWZmuw8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABiYr5OZGS/3mRkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS/52NjwF0AAP8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmZr0jY2O/tGRkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2RkwMFgYMEtAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABVVcYJY2PAgWRkv/dkZL//ZGS//2Rkv/9kZL//ZGS//2Vlv/9sbML/bW3C/2ZmwP9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/tlZb6OW1u2DgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYmK+TmRkv95kZL//ZGS//2Rkv/9sbML/oqLY/87O6//r6/f//f3+/////////////v7///Hx+f/X1+7/rq7d/3d3x/9kZL//ZGS//2Rkv/9kZMDlY2O+WgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYmLDImNjv7RkZL//ZWXA/2ZmxP9pacj/paXc//X1+///////////////////////2tr6/8/P+P///////////////////////Pz+/76+5P9ubsn/ZmbE/2VlwP9kZL//ZGS+v2RkwSkAAAAAAAAAAAAAAAAAAAAAAAAAAGZmuw9tbdDrb2/U/3Fx2P9yctr/cnLa/8TE7/////////////////////////////b2/v+Kiu//hITu//Dw/P///////////////////////////+Dg9/95edz/cnLa/3Fx2P9vb9T/bW3R8lxcwhkAAAAAAAAAAAAAAAAAAAAAYWG+N21t0f9yctr/cnLa/3Jy2v+oqOj/////////////////////////////////q6vy/3x87f98fO3/np7v//7+/////////////////////////////8zM8f9yctr/cnLa/3Jy2v9tbdH/ZWW+RwAAAAAAAAAAAAAAAAAAAABhYb43aWnI/3Jy2v9yctr/dnbb//Ly+///////9vb8/6Oj5v+Dg97/pKTn//f3/f///////////////////////////8HB7/+Ght//kZHi/9/f9////////v7//42N4f9yctr/cnLa/2lpyP9lZb5HAAAAAAAAAAAAAAAAAAAAAGFhvjdkZMD/cXHY/3Jy2v+goOb///////////+pqej/cnLa/3Jy2v9yctr/zs70///////////////////////b2/f/cnLa/3Jy2v9yctr/oKDm////////////xMTv/3Jy2v9xcdj/ZGTA/2VlvkcAAAAAAAAAAAAAAAAAAAAAYWG+N2Rkv/9tbc//cnLa/8bG8P///////////46O4f9yctr/dXXb/7+/7//s7Pz//////////////////////8PD9/91dd//cnLa/5+f5f/j4/f//Pz+///////q6vn/cnLa/21tz/9kZL//ZWW+RwAAAAAAAAAAAAAAAAAAAABhYb43ZGS//2hoxv9yctr/39/3////////////tbXs/3Jy2v9yctr/enrq/7299v//////////////////////5ub7/3x86v9yctr/cnLa/4iI4P/+/v7///////7+//92dtv/aGjG/2Rkv/9lZb5HAAAAAAAAAAAAAAAAAAAAAGFhvjdkZL//ZGS//3Bw1//u7vr////////////8/P7/vLzt/56e6f/Cwvb//f3/////////////////////////////29v6/6Gh6v+pqej/7u77/////////////////4OD3P9kZL//ZGS//2VlvkcAAAAAAAAAAAAAAAAAAAAAYWG+N2Rkv/9kZL//bm7P//X1/P//////////////////////////////////////////////////////////////////////////////////////////////////////h4fV/2Rkv/9kZL//ZWW+RwAAAAAAAAAAAAAAAAAAAABhYb43hITM/+fn9f/9/f7////////////////////////////////////////////////////////////////////////////////////////////////////////////+/v7/6Oj1/4SEzP9lZb5HAAAAAAAAAAAAAAAAAAAAAGFhvjfJyej////////////////////////////////////////////19f3/5ub7/9jY+f/MzPj/x8f3/9HR+P/f3/r/7u78//z8/v//////////////////////////////////////ycno/2VlvkcAAAAAAAAAAAAAAAAAAAAAYWG+N5SU0//p6fb/3d3x/8zM7f+8vO3/q6vp/5+f7/+Rke//gYHt/3x87f98fO3/g4Pu/4+P7/+Tk/D/iYnu/35+7f98fO3/fX3t/4uL7/+amu7/pqbo/7m57f/Jyez/29vw/+jo9f+UlNP/ZWW+RwAAAAAAAAAAAAAAAAAAAABhYb43ZGS//2Rkv/9kZL//ZmbD/3Jy2v+amub/urr1/8rK9//a2vn/6en8//j4/v///////////////////////f3+//Dw/P/g4Pr/0ND4/7+/9v+oqOn/c3Pa/2Zmw/9kZL//ZGS//2Rkv/9lZb5HAAAAAAAAAAAAAAAAAAAAAGFhvjdkZL//ZGS//2Rkv/9kZL//b2/V/76+8////////////////////////////////////////////////////////////////////////////+Dg+f9vb9X/ZGS//2Rkv/9kZL//ZGS//2VlvkcAAAAAAAAAAAAAAAAAAAAAYWG+N2Rkv/9kZL//ZGS//2Rkv/9qasv/hYXl//r6/v//////////////////////////////////////////////////////////////////////o6Pr/2trzP9kZL//ZGS//2Rkv/9kZL//ZWW+RwAAAAAAAAAAAAAAAAAAAABjY8I2ZGS//2Rkv/9kZL//ZGS//2Rkv/9ra83/ubns/////////////////////////////////////////////////////////////////9zc9v9sbM//ZGS//2Rkv/9kZL//ZGS//2Rkv/9iYr1GAAAAAAAAAAAAAAAAAAAAAGpqvwxkZMDlZGS//2Rkv/9kZL//ZGS//2Rkv/9wcNH/2tr1///////////////////////////////////////////////////////w8Pv/fX3W/2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGTA6V5evBMAAAAAAAAAAAAAAAAAAAAAAAAAAGZmwhlkZMCjZGS//mRkv/9kZL//ZGS//2RkwP90dNX/zs7y////////////////////////////////////////////5OT4/4KC2v9lZcD/ZGS//2Rkv/9kZL//ZGS//mNjwKViYroaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABiYr88ZGS/z2Rkv/9kZL//ZGS//2Vlwf9wcNb/lpbj/9DQ8v/z8/z////////////4+P3/2tr1/6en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v/tkZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Vlv/9ra8L/cnLF/3Nzxf9ubsP/ZmbA/2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS+/WRkv9xlZb1tYGC/CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABtbbYHZma/KGRkv6hkZL/8ZGS//2Rkv/9kZL//ZGS//2Vlv/9vb8T/fn7J/6Sk2f/IyOn/5eX0//n5/P///////////////////////f3+/+7u+P/V1e3/s7Pg/4qKzv90dMb/Z2fA/2Rkv/9kZL//ZGS//2Rkv/9kZMD+ZWXAuWZmvTJVVcYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGZmwx5jY8CBZGS/42Rkv/9kZL//ZGS//2Rkv/9kZL//cHDE/6Sk2f/S0uz/9vb7////////////////////////////8/P9/+rq/P////////////////////////////z8/v/h4fP/t7fh/4ODzP9lZb//ZGS//2Rkv/9kZL//ZGS//2RkwOpkZL+MYmK+JwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgP8CZWXBW2RkvtlkZL75ZGS//2VlwP9mZsX/aWnJ/2trzf+Kitj/3d3y//n5/f/////////////////////////////////9/f//ra3z/5+f8v/4+P7//////////////////////////////////v7+/+zs9/+np+D/bm7O/2lpyf9mZsX/ZWXA/2Rkv/9kZL/7ZGS+4GVlwGpVVdQGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICAgAJpaclka2vM9Gxs0P9vb9T/cXHY/3Jy2v9yctr/cnLa/5KS4v/r6/r///////////////////////////////////////7+///R0fj/hITu/4CA7v/Fxff//f3////////////////////////////////////////7+/7/s7Pr/3Z22/9yctr/cnLa/3Fx2P9vb9T/bGzQ/2pqzPhnZ8p0VVX/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG1tyA5qasyqcXHY/3Jy2v9yctr/cnLa/3Jy2v9yctr/jIzh/+vr+v///////////////////////////////////////////+/v/P+YmPH/fHzt/3x87f+Oju//5ub6/////////////////////////////////////////////Pz+/7Ky6/90dNr/cnLa/3Jy2v9yctr/cnLa/3Fx2f9qasu6Zma/FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNmZsO3cHDX/3Jy2v9yctr/cnLa/3Jy2v96etz/3Nz2/////////////////////////////////////////////////6+v8f9+fu3/fX3t/3197f99fe3/nZ3t//7+/v////////////////////////////////////////////Hx+/+WluP/cnLa/3Jy2v9yctr/cnLa/3Bw1/9lZcPHYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3bW3Q/3Jy2v9yctr/cnLa/3Nz2v+lpef/+Pj9////////////+vr+/9LS8/+amuT/jo7h/7Ky6v/r6/r//v7////////////////////////////////////////5+f3/0dHz/5mZ5P+Pj+H/sbHq/+zs+v/+/v/////////////IyPD/eHjb/3Jy2v9yctr/cnLa/21t0P9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3aGjG/3Jy2v9yctr/cnLa/3l53P/OzvL////////////8/P7/ubns/3V12/9yctr/cnLa/3Nz2v+Tk+P/7+/7//////////////////////////////////v7/v++vu7/eHjc/3Jy2v9yctr/cnLa/42N4f/m5vj////////////w8Pv/h4ff/3Jy2v9yctr/cnLa/2hoxv9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//3Bw1v9yctr/cnLa/4SE3//v7/r////////////k5Pj/goLe/3Jy2v9yctr/cnLa/3Jy2v+VleT/8vL8//////////////////////////////////Dw/P+Li+T/cnLa/3Jy2v9yctr/cnLa/5GR4v/t7fr////////////+/v//qanp/3Jy2v9yctr/cHDW/2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2try/9yctr/cnLa/5mZ5P/////////////////T0/T/e3vc/3Jy2v9yctr/dHTa/5mZ5P/p6fr/+vr+/////////////////////////////////+vr/P9+fuj/c3Pb/3Jy2v91ddv/nZ3l//Dw+//5+f3/////////////////09P0/3Jy2v9yctr/a2vL/2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2ZmxP9xcdj/cnLa/7i47P/////////////////f3/b/f3/d/3Jy2v9yctr/d3fb/6Oj7P+np/P/1dX5/////////////////////////////////+7u/f+Li+7/dXXg/3Jy2v98fNz/oKDm/6Gh5v/MzPH//v7/////////////8vL8/3Jy2v9xcdj/ZmbE/2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Vlwf9ubtL/cnLa/9DQ8//////////////////7+/7/n5/m/3Jy2v9yctr/c3Pb/3p66/+Li+//6Oj8//////////////////////////////////r6/v+ysvT/e3vr/3Nz2/9yctr/cnLa/35+3f/b2/X//////////////////v7//35+3f9ubtL/ZWXB/2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9ra8z/cnLa/+Dg9///////////////////////+Pj9/6Wl5/+Dg97/hITm/5SU8P/W1vn//v7////////////////////////////////////////z8/3/rKzz/4aG5/+AgN7/iYng/9HR8////////////////////////////46O4f9ra8z/ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9nZ8X/cXHY/+rq+f////////////////////////////39/v/q6vn/5OT6//X1/f///////////////////////////////////////////////////////v7//+rq+//j4/f/9fX8/////////////////////////////////5eX4v9nZ8X/ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZMD/dXXX//Hx+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////56e4f9lZcD/ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNkZL+3enrI/8vL6f/w8Pn//v7///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7+///z8/r/zc3q/3t7yf9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNxccS32dnv/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9nZ7/9xccTHYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBOHh8237u74/////////////////////////////////////////////////////////////v7///Pz/f/i4vv/0tL5/8LC9v+0tPT/p6fz/6Gh8v+pqfP/trb1/8bG9//X1/n/5+f7//j4/v///////////////////////////////////////////////////////////+7u+P+FhczHYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNtbcK30NDr//f3/P/39/z/8vL6/+7u+f/s7Pr/5ub4/9bW9P/Dw/H/tLT0/6Oj8v+Sku//gYHt/3x87f98fO3/fHzt/35+7f+AgO3/g4Pu/4SE7v+Cgu7/gIDt/3197f98fO3/fHzt/3197f+IiO//mprx/6ys8v+7u+//zs7y/+Li9//q6vn/7e34//Ly+v/29vv/9/f8/9DQ6/9sbMHHYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3cXHE/5qa1f+ZmdX/jIzQ/4GBzf99fdn/dHTa/3Jy2v93d+P/fX3s/4aG7v+QkO//m5vx/6Wl8/+vr/T/ubn1/8LC9//Kyvf/0tL5/9XV+f/Q0Pj/ycn3/8DA9v+2tvT/rKzz/6Gh8v+WlvD/i4vv/4GB7f92duP/cnLa/3Nz2v95edj/fn7L/4qKz/+YmNT/mZnV/3FxxP9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZL//ZGS//2RkwP9sbM//cnLa/6Oj5//V1ff/5+f8/+zs/P/w8P3/8/P9//f3/v/6+v7//f3////////////////////////////////////////8/P7/+fn+//X1/v/y8v3/7u79/+rq/P/d3fj/xsbw/3R02/9sbM//ZGTA/2Rkv/9kZL//ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZL//ZGS//2Rkv/9pacn/cXHZ/6Ki6//9/f//////////////////////////////////////////////////////////////////////////////////////////////////////////////////2dn2/3Fx2f9pacn/ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZL//ZGS//2Rkv/9mZsL/cnLb/4mJ7v/m5vv////////////////////////////////////////////////////////////////////////////////////////////////////////////7+/7/pKTy/3Jy2/9mZsP/ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//amrL/3Z23v+4uO3//Pz+///////////////////////////////////////////////////////////////////////////////////////////////////////b2/b/f3/g/2xszf9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL/HYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF5evBNjY7+3ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2trzP+Fhd7/6Oj5//////////////////////////////////////////////////////////////////////////////////////////////////j4/f+lpef/bGzP/2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZMDGYGC/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGJixA1kZMCmZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2VlwP9sbM//np7l//j4/f///////////////////////////////////////////////////////////////////////////////////////////8jI8P90dNL/ZWXB/2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9jY7+0Y2O4EgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wFkZMBZY2O+8WRkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/9lZcL/cHDT/6io6P/6+v7/////////////////////////////////////////////////////////////////////////////////1dX0/3h41/9lZcL/ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZGS//2Rkv/NjY75igID/AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYmK9RmRkvs1kZL/2ZGS//2Rkv/9kZL//ZGS//2Rkv/9kZL//ZWXB/3Nz1v+vr+r/8vL7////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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHFxxgllZb5Wa2vMoGxszqZlZcBlYGC/EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8BXV25C2JixA2AgP8CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "type": "apple-touch-icon",
+      "url": "https://owlbear.rodeo/logo192.png",
+      "sizes": null,
+      "dataUri": "data:image/png;base64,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"
+    },
+    {
+      "type": "og:image",
+      "url": "https://owlbear.rodeo/thumbnail.jpg",
+      "sizes": null
+    },
+    {
+      "type": "twitter:image",
+      "url": "https://owlbear.rodeo/thumbnail.jpg",
+      "sizes": null
+    }
+  ],
+  "manifest": {
+    "themeColor": "#222639"
+  },
+  "colors": {
+    "semantic": {
+      "primary": "rgb(187, 153, 255)",
+      "background": "rgb(30, 34, 49)",
+      "text": "rgb(255, 255, 255)",
+      "accent": "rgb(34, 38, 57)"
+    },
+    "semanticEvidence": {
+      "primary": {
+        "decision": "elected",
+        "rule": "class",
+        "reason": "an element class names it primary",
+        "tokens": [],
+        "alternates": [
+          {
+            "color": "#222639",
+            "count": 8,
+            "sources": []
+          },
+          {
+            "color": "#bf6464",
+            "count": 10,
+            "sources": [
+              "logo"
+            ]
+          },
+          {
+            "color": "#ed7c7c",
+            "count": 10,
+            "sources": [
+              "logo"
+            ]
+          },
+          {
+            "color": "#da7272",
+            "count": 10,
+            "sources": [
+              "logo"
+            ]
+          }
+        ]
+      }
+    },
+    "palette": [
+      {
+        "color": "rgb(255, 255, 255)",
+        "normalized": "#ffffff",
+        "count": 61,
+        "confidence": "high",
+        "sources": [
+          "logo",
+          "muitypography-root",
+          "muibuttonbase-root"
+        ],
+        "lch": "lch(100% 0.028 53.346)",
+        "oklch": "oklch(100% 0 0)",
+        "role": "surface",
+        "onColor": "#000000",
+        "hover": "#d9d9d9",
+        "contrastAgainst": [
+          {
+            "bg": "#0f1119",
+            "ratio": 18.84,
+            "aa": true
+          },
+          {
+            "bg": "#131620",
+            "ratio": 18.05,
+            "aa": true
+          },
+          {
+            "bg": "#1e2231",
+            "ratio": 15.81,
+            "aa": true
+          }
+        ]
+      },
+      {
+        "color": "rgb(34, 38, 57)",
+        "normalized": "#222639",
+        "count": 8,
+        "confidence": "high",
+        "sources": [
+          "manifest:theme_color"
+        ],
+        "lch": "lch(15.453% 13.215 280.809)",
+        "oklch": "oklch(27.3824% 0.03577 274.66)",
+        "role": "accent",
+        "onColor": "#ffffff",
+        "hover": "#292e44"
+      },
+      {
+        "color": "rgb(187, 153, 255)",
+        "normalized": "#bb99ff",
+        "count": 5,
+        "confidence": "high",
+        "sources": [
+          "muibuttonbase-root"
+        ],
+        "lch": "lch(69.437% 54.7 301.626)",
+        "oklch": "oklch(75.3566% 0.14636 298.17)",
+        "role": "accent",
+        "onColor": "#000000",
+        "hover": "#9f82d9",
+        "variantOf": "primary",
+        "contrastAgainst": [
+          {
+            "bg": "#181421",
+            "ratio": 7.85,
+            "aa": true
+          },
+          {
+            "bg": "#171a25",
+            "ratio": 7.53,
+            "aa": true
+          },
+          {
+            "bg": "#1e2231",
+            "ratio": 6.86,
+            "aa": true
+          }
+        ]
+      },
+      {
+        "color": "rgba(0, 0, 0, 0.87)",
+        "normalized": "#000000",
+        "count": 2,
+        "confidence": "medium",
+        "sources": [
+          "muibuttonbase-root"
+        ],
+        "lch": "lch(0% 0 0)",
+        "oklch": "oklch(0% 0 0)",
+        "role": "surface",
+        "onColor": "#ffffff",
+        "hover": "#000000",
+        "contrastAgainst": [
+          {
+            "bg": "#826bb2",
+            "ratio": 4.7,
+            "aa": true
+          }
+        ]
+      },
+      {
+        "color": "#bf6464",
+        "normalized": "#bf6464",
+        "count": 10,
+        "confidence": "high",
+        "sources": [
+          "logo"
+        ],
+        "lch": "lch(53.494% 41.089 25.152)",
+        "oklch": "oklch(60.9372% 0.11686 21.072)"
+      },
+      {
+        "color": "#ed7c7c",
+        "normalized": "#ed7c7c",
+        "count": 10,
+        "confidence": "high",
+        "sources": [
+          "logo"
+        ],
+        "lch": "lch(65.37% 49.085 25.288)",
+        "oklch": "oklch(71.3735% 0.13948 21.166)"
+      },
+      {
+        "color": "#da7272",
+        "normalized": "#da7272",
+        "count": 10,
+        "confidence": "high",
+        "sources": [
+          "logo"
+        ],
+        "lch": "lch(60.502% 45.868 25.246)",
+        "oklch": "oklch(67.0968% 0.13037 21.137)"
+      },
+      {
+        "color": "rgb(130, 107, 178)",
+        "normalized": "#826bb2",
+        "count": 1,
+        "confidence": "medium",
+        "sources": [
+          "hover/focus"
+        ],
+        "contrastAgainst": [
+          {
+            "bg": "#000000",
+            "ratio": 4.7,
+            "aa": true
+          }
+        ]
+      }
+    ],
+    "cssVariables": {},
+    "detected": [
+      {
+        "color": "rgb(255, 255, 255)",
+        "normalized": "#ffffff",
+        "count": 61,
+        "usageFrac": 0.6630434782608695,
+        "areaFrac": 0,
+        "confidence": "high",
+        "sources": [
+          "muitypography-root",
+          "muibuttonbase-root"
+        ],
+        "isToken": false
+      },
+      {
+        "color": "rgb(34, 38, 57)",
+        "normalized": "#222639",
+        "count": 8,
+        "usageFrac": 0.08695652173913043,
+        "areaFrac": 0.2579847583175235,
+        "confidence": "medium",
+        "sources": [],
+        "isToken": false
+      },
+      {
+        "color": "rgb(30, 34, 49)",
+        "normalized": "#1e2231",
+        "count": 6,
+        "usageFrac": 0.06521739130434782,
+        "areaFrac": 0.10264648567238373,
+        "confidence": "medium",
+        "sources": [
+          "muipaper-root"
+        ],
+        "isToken": false
+      },
+      {
+        "color": "rgb(187, 153, 255)",
+        "normalized": "#bb99ff",
+        "count": 5,
+        "usageFrac": 0.05434782608695652,
+        "areaFrac": 0.0005271244210782022,
+        "confidence": "high",
+        "sources": [
+          "muibuttonbase-root"
+        ],
+        "isToken": false
+      },
+      {
+        "color": "rgb(15, 17, 25)",
+        "normalized": "#0f1119",
+        "count": 4,
+        "usageFrac": 0.043478260869565216,
+        "areaFrac": 0.3184256414630611,
+        "confidence": "low",
+        "sources": [],
+        "isToken": false
+      },
+      {
+        "color": "rgb(19, 22, 32)",
+        "normalized": "#131620",
+        "count": 4,
+        "usageFrac": 0.043478260869565216,
+        "areaFrac": 0.3203500493455778,
+        "confidence": "low",
+        "sources": [],
+        "isToken": false
+      },
+      {
+        "color": "rgba(0, 0, 0, 0.87)",
+        "normalized": "#000000",
+        "count": 2,
+        "usageFrac": 0.021739130434782608,
+        "areaFrac": 0,
+        "confidence": "high",
+        "sources": [
+          "muibuttonbase-root"
+        ],
+        "isToken": false
+      },
+      {
+        "color": "rgb(26, 106, 255)",
+        "normalized": "#1a6aff",
+        "count": 1,
+        "usageFrac": 0.010869565217391304,
+        "areaFrac": 0.00003297039971602839,
+        "confidence": "low",
+        "sources": [],
+        "isToken": false
+      },
+      {
+        "color": "rgb(255, 77, 77)",
+        "normalized": "#ff4d4d",
+        "count": 1,
+        "usageFrac": 0.010869565217391304,
+        "areaFrac": 0.00003297038065965717,
+        "confidence": "low",
+        "sources": [],
+        "isToken": false
+      }
+    ],
+    "occurrences": [
+      {
+        "hex": "#ffffff",
+        "paints": "text",
+        "slot": "body",
+        "count": 35,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#ffffff",
+        "paints": "border",
+        "slot": "body",
+        "count": 13,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#222639",
+        "paints": "fill",
+        "slot": "body",
+        "count": 8,
+        "area": 5453532,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#ffffff",
+        "paints": "text",
+        "slot": "footer",
+        "count": 8,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#1e2231",
+        "paints": "fill",
+        "slot": "body",
+        "count": 6,
+        "area": 2169841,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#ffffff",
+        "paints": "text",
+        "slot": "header",
+        "count": 5,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#0f1119",
+        "paints": "fill",
+        "slot": "body",
+        "count": 4,
+        "area": 6731190,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#131620",
+        "paints": "fill",
+        "slot": "body",
+        "count": 4,
+        "area": 6771870,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#000000",
+        "paints": "text",
+        "slot": "body",
+        "count": 1,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#000000",
+        "paints": "text",
+        "slot": "header",
+        "count": 1,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#1a6aff",
+        "paints": "fill",
+        "slot": "body",
+        "count": 1,
+        "area": 697,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#bb99ff",
+        "paints": "border",
+        "slot": "body",
+        "count": 1,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#bb99ff",
+        "paints": "fill",
+        "slot": "body",
+        "count": 1,
+        "area": 7288,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#bb99ff",
+        "paints": "fill",
+        "slot": "header",
+        "count": 1,
+        "area": 3855,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#bb99ff",
+        "paints": "text",
+        "slot": "body",
+        "count": 1,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#bb99ff",
+        "paints": "text",
+        "slot": "header",
+        "count": 1,
+        "area": 0,
+        "cssVar": null,
+        "state": null
+      },
+      {
+        "hex": "#ff4d4d",
+        "paints": "fill",
+        "slot": "body",
+        "count": 1,
+        "area": 697,
+        "cssVar": null,
+        "state": null
+      }
+    ]
+  },
+  "typography": {
+    "styles": [
+      {
+        "context": "heading-5",
+        "count": 8,
+        "family": "Permanent Marker",
+        "fallbacks": null,
+        "size": "40px (2.50rem)",
+        "weight": 600,
+        "lineHeight": "1.33",
+        "spacing": null,
+        "transform": null
+      },
+      {
+        "context": "link",
+        "count": 1,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "24px (1.50rem)",
+        "weight": 400,
+        "lineHeight": "1.50",
+        "spacing": "0.15008px",
+        "transform": null
+      },
+      {
+        "context": "heading-5",
+        "count": 1,
+        "family": "Permanent Marker",
+        "fallbacks": null,
+        "size": "24px (1.50rem)",
+        "weight": 400,
+        "lineHeight": "1.33",
+        "spacing": null,
+        "transform": null
+      },
+      {
+        "context": "ui",
+        "count": 17,
+        "family": "Arial",
+        "fallbacks": null,
+        "size": "24px (1.50rem)",
+        "weight": 400,
+        "lineHeight": null,
+        "spacing": null,
+        "transform": null
+      },
+      {
+        "context": "heading-6",
+        "count": 8,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "20px (1.25rem)",
+        "weight": 500,
+        "lineHeight": "1.60",
+        "spacing": "0.15px",
+        "transform": null
+      },
+      {
+        "context": "body",
+        "count": 14,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "20px (1.25rem)",
+        "weight": 800,
+        "lineHeight": "1.60",
+        "spacing": "0.15px",
+        "transform": null
+      },
+      {
+        "context": "body",
+        "count": 1,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "18px (1.13rem)",
+        "weight": 700,
+        "lineHeight": "1.33",
+        "spacing": null,
+        "transform": null
+      },
+      {
+        "context": "ui",
+        "count": 3,
+        "family": "Arial",
+        "fallbacks": null,
+        "size": "18px (1.13rem)",
+        "weight": 400,
+        "lineHeight": null,
+        "spacing": null,
+        "transform": null
+      },
+      {
+        "context": "body",
+        "count": 16,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "16px (1.00rem)",
+        "weight": 400,
+        "lineHeight": "1.50",
+        "spacing": "0.15008px",
+        "transform": null
+      },
+      {
+        "context": "link",
+        "count": 1,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "16px (1.00rem)",
+        "weight": 400,
+        "lineHeight": "1.50",
+        "spacing": "0.15008px",
+        "transform": null
+      },
+      {
+        "context": "ui",
+        "count": 1,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "15px (0.94rem)",
+        "weight": 500,
+        "lineHeight": "1.75",
+        "spacing": "0.42855px",
+        "transform": "uppercase"
+      },
+      {
+        "context": "body",
+        "count": 1,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "15px (0.94rem)",
+        "weight": 500,
+        "lineHeight": "1.75",
+        "spacing": "0.42855px",
+        "transform": "uppercase"
+      },
+      {
+        "context": "link",
+        "count": 8,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "14px (0.88rem)",
+        "weight": 500,
+        "lineHeight": "1.75",
+        "spacing": "0.39998px",
+        "transform": "uppercase"
+      },
+      {
+        "context": "body",
+        "count": 2,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "14px (0.88rem)",
+        "weight": 400,
+        "lineHeight": "1.43",
+        "spacing": "0.14994px",
+        "transform": null
+      },
+      {
+        "context": "ui",
+        "count": 5,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "14px (0.88rem)",
+        "weight": 500,
+        "lineHeight": "1.75",
+        "spacing": "0.39998px",
+        "transform": "uppercase"
+      },
+      {
+        "context": "body",
+        "count": 2,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "14px (0.88rem)",
+        "weight": 500,
+        "lineHeight": "1.75",
+        "spacing": "0.39998px",
+        "transform": "uppercase"
+      },
+      {
+        "context": "link",
+        "count": 8,
+        "family": "Roboto",
+        "fallbacks": "Helvetica, Arial",
+        "size": "12px (0.75rem)",
+        "weight": 400,
+        "lineHeight": "1.66",
+        "spacing": "0.39996px",
+        "transform": null
+      }
+    ],
+    "sources": {
+      "googleFonts": [],
+      "adobeFonts": false,
+      "variableFonts": false,
+      "customFonts": [
+        "Courier Prime",
+        "Dancing Script",
+        "EB Garamond",
+        "Gotica",
+        "GoticaBastard",
+        "Lemon Tuesday",
+        "Noto Color Emoji",
+        "Noto Sans Arabic",
+        "Noto Sans HK",
+        "Noto Sans JP",
+        "Noto Sans KR",
+        "Noto Sans Old Italic",
+        "Noto Sans Runic",
+        "Noto Sans SC",
+        "Noto Sans Symbols 2",
+        "Noto Sans TC",
+        "Noto Sans Thai",
+        "Permanent Marker",
+        "Roboto"
+      ],
+      "urls": [
+        "https://www.owlbear.rodeo/assets/CourierPrime-Regular-BpSU6fVE.ttf",
+        "https://www.owlbear.rodeo/assets/DancingScript-Regular-BnSglwJo.ttf",
+        "https://www.owlbear.rodeo/assets/EBGaramond-Regular-BmtDXXvv.ttf",
+        "https://www.owlbear.rodeo/assets/Gotica-CvXWUd1n.ttf",
+        "https://www.owlbear.rodeo/assets/LemonTuesday-CAMO96Xj.ttf",
+        "https://www.owlbear.rodeo/assets/Noto-COLRv1-noflags-C7Zn3N-y.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansArabic-Regular-z_cVS098.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansHK-Regular-DSaU4Gk5.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansJP-Regular-BuIItb8O.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansKR-Regular-BYqwFKJa.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansOldItalic-Regular-BF2zZ2az.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansRunic-Regular-C7dUIWSo.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansSC-Regular-SnSw8baQ.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansSymbols2-Regular-D9qhEnNp.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansTC-Regular-D_KqNx5F.ttf",
+        "https://www.owlbear.rodeo/assets/NotoSansThai-Regular-Dw-n_jfe.ttf",
+        "https://www.owlbear.rodeo/assets/PermanentMarker-ClowKQab.ttf",
+        "https://www.owlbear.rodeo/assets/Roboto-Bold-BKtbn9Wi.ttf",
+        "https://www.owlbear.rodeo/assets/Roboto-Light-y85UWPYz.ttf",
+        "https://www.owlbear.rodeo/assets/Roboto-Medium-CFKDKRMh.ttf",
+        "https://www.owlbear.rodeo/assets/Roboto-Regular-BHeBnKzs.ttf"
+      ],
+      "selfHostedFonts": [
+        "PermanentMarker-ClowKQab.ttf",
+        "Roboto-Bold-BKtbn9Wi.ttf",
+        "Roboto-Medium-CFKDKRMh.ttf",
+        "Roboto-Regular-BHeBnKzs.ttf"
+      ]
+    }
+  },
+  "spacing": {
+    "scaleType": "8px",
+    "commonValues": [
+      {
+        "px": "2px",
+        "display": "2px",
+        "rem": "0.13rem",
+        "count": 4,
+        "numericValue": 2
+      },
+      {
+        "px": "4px",
+        "display": "4px",
+        "rem": "0.25rem",
+        "count": 16,
+        "numericValue": 4
+      },
+      {
+        "px": "5px",
+        "display": "5px",
+        "rem": "0.31rem",
+        "count": 6,
+        "numericValue": 5
+      },
+      {
+        "px": "6px",
+        "display": "6px",
+        "rem": "0.38rem",
+        "count": 16,
+        "numericValue": 6
+      },
+      {
+        "px": "7px",
+        "display": "7px",
+        "rem": "0.44rem",
+        "count": 2,
+        "numericValue": 7
+      },
+      {
+        "px": "8px",
+        "display": "8px",
+        "rem": "0.50rem",
+        "count": 48,
+        "numericValue": 8
+      },
+      {
+        "px": "14px",
+        "display": "14px",
+        "rem": "0.88rem",
+        "count": 8,
+        "numericValue": 14
+      },
+      {
+        "px": "16px",
+        "display": "16px",
+        "rem": "1.00rem",
+        "count": 21,
+        "numericValue": 16
+      },
+      {
+        "px": "24px",
+        "display": "24px",
+        "rem": "1.50rem",
+        "count": 2,
+        "numericValue": 24
+      },
+      {
+        "px": "32px",
+        "display": "32px",
+        "rem": "2.00rem",
+        "count": 2,
+        "numericValue": 32
+      },
+      {
+        "px": "48px",
+        "display": "48px",
+        "rem": "3.00rem",
+        "count": 2,
+        "numericValue": 48
+      },
+      {
+        "px": "64px",
+        "display": "64px",
+        "rem": "4.00rem",
+        "count": 16,
+        "numericValue": 64
+      }
+    ]
+  },
+  "borderRadius": {
+    "values": [
+      {
+        "value": "12px",
+        "count": 2,
+        "elements": [
+          "color"
+        ],
+        "confidence": "low",
+        "numericValue": 12
+      },
+      {
+        "value": "16px",
+        "count": 21,
+        "elements": [
+          "a",
+          "button",
+          "div",
+          "group"
+        ],
+        "confidence": "high",
+        "numericValue": 16
+      },
+      {
+        "value": "20px",
+        "count": 3,
+        "elements": [
+          "div"
+        ],
+        "confidence": "low",
+        "numericValue": 20
+      },
+      {
+        "value": "50%",
+        "count": 21,
+        "elements": [
+          "a",
+          "button",
+          "toggle color mode"
+        ],
+        "confidence": "high",
+        "numericValue": 50
+      }
+    ]
+  },
+  "borders": {
+    "combinations": [
+      {
+        "width": "0px 0px 1px",
+        "style": "solid",
+        "color": "rgba(255, 255, 255, 0.12)",
+        "count": 4,
+        "elements": [
+          "hr"
+        ],
+        "confidence": "medium"
+      },
+      {
+        "width": "0px 0px 0px 1px",
+        "style": "none none none solid",
+        "color": "rgb(255, 255, 255)",
+        "count": 4,
+        "elements": [
+          "button"
+        ],
+        "confidence": "medium"
+      },
+      {
+        "width": "0px 1px 0px 0px",
+        "style": "solid",
+        "color": "rgba(255, 255, 255, 0.12)",
+        "count": 2,
+        "elements": [
+          "hr"
+        ],
+        "confidence": "low"
+      },
+      {
+        "width": "1px",
+        "style": "solid",
+        "color": "rgba(187, 153, 255, 0.5)",
+        "count": 1,
+        "elements": [
+          "button"
+        ],
+        "confidence": "low"
+      },
+      {
+        "width": "3px",
+        "style": "solid",
+        "color": "rgba(255, 255, 255, 0.5)",
+        "count": 1,
+        "elements": [
+          "div"
+        ],
+        "confidence": "low"
+      }
+    ]
+  },
+  "shadows": [
+    {
+      "shadow": "rgba(0, 0, 0, 0.2) 0px 3px 5px -1px, rgba(0, 0, 0, 0.14) 0px 5px 8px 0px, rgba(0, 0, 0, 0.12) 0px 1px 14px 0px",
+      "count": 8,
+      "confidence": "high"
+    },
+    {
+      "shadow": "rgba(0, 0, 0, 0.2) 0px 2px 1px -1px, rgba(0, 0, 0, 0.14) 0px 1px 1px 0px, rgba(0, 0, 0, 0.12) 0px 1px 3px 0px",
+      "count": 5,
+      "confidence": "medium"
+    },
+    {
+      "shadow": "rgba(0, 0, 0, 0.2) 0px 3px 1px -2px, rgba(0, 0, 0, 0.14) 0px 2px 2px 0px, rgba(0, 0, 0, 0.12) 0px 1px 5px 0px",
+      "count": 2,
+      "confidence": "low"
+    },
+    {
+      "shadow": "rgba(255, 255, 255, 0.4) 0px 0px 0px 1px inset",
+      "count": 2,
+      "confidence": "low"
+    }
+  ],
+  "gradients": [
+    {
+      "gradient": "linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05))",
+      "type": "linear",
+      "stopColors": [
+        "rgba(255, 255, 255, 0.05)",
+        "rgba(255, 255, 255, 0.05)"
+      ],
+      "count": 5
+    },
+    {
+      "gradient": "linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0))",
+      "type": "linear",
+      "stopColors": [
+        "rgba(255, 255, 255, 0)",
+        "rgba(255, 255, 255, 0)"
+      ],
+      "count": 1
+    }
+  ],
+  "motion": {
+    "durations": [
+      {
+        "value": "0.15s",
+        "ms": 150,
+        "count": 21
+      },
+      {
+        "value": "0.2s",
+        "ms": 200,
+        "count": 27
+      },
+      {
+        "value": "0.25s",
+        "ms": 250,
+        "count": 35
+      },
+      {
+        "value": "0.3s",
+        "ms": 300,
+        "count": 14
+      },
+      {
+        "value": "0.375s",
+        "ms": 375,
+        "count": 40
+      }
+    ],
+    "easings": [
+      {
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "type": "custom",
+        "count": 137
+      }
+    ],
+    "animations": [],
+    "contexts": {
+      "link": {
+        "count": 9,
+        "durations": [
+          "0.25s",
+          "0.15s"
+        ],
+        "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "easingType": "custom",
+        "props": [
+          "background-color",
+          "box-shadow",
+          "border-color",
+          "color"
+        ]
+      },
+      "button": {
+        "count": 21,
+        "durations": [
+          "0.15s",
+          "0.25s"
+        ],
+        "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "easingType": "custom",
+        "props": [
+          "background-color",
+          "box-shadow",
+          "border-color",
+          "color"
+        ]
+      },
+      "card": {
+        "count": 5,
+        "durations": [
+          "0.3s"
+        ],
+        "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "easingType": "custom",
+        "props": [
+          "box-shadow"
+        ]
+      }
+    },
+    "interactiveDeltas": [
+      {
+        "tag": "a",
+        "text": "",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Overview",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(187, 153, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Docs",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Blog",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Extensions",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Pricing",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Sign In",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0)",
+            "to": "rgba(255, 255, 255, 0.08)"
+          }
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Play Free",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgb(187, 153, 255)",
+            "to": "rgb(130, 107, 178)"
+          }
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Play Trailer",
+        "pattern": "color-shift",
+        "delta": {
+          "background": {
+            "from": "rgba(0, 0, 0, 0.25)",
+            "to": "rgba(187, 153, 255, 0.08)"
+          }
+        }
+      }
+    ]
+  },
+  "components": {
+    "buttons": [
+      {
+        "states": {
+          "default": {
+            "backgroundColor": "rgba(0, 0, 0, 0.25)",
+            "color": "rgb(187, 153, 255)",
+            "padding": "7px 21px",
+            "borderRadius": "16px",
+            "border": "1px solid rgba(187, 153, 255, 0.5)",
+            "fontSize": "15px",
+            "fontWeight": "500"
+          }
+        },
+        "fontWeight": "500",
+        "fontSize": "15px",
+        "box": {
+          "height": 42,
+          "boxSizing": "border-box",
+          "lineHeight": "26.25px",
+          "minHeight": "0px",
+          "derivedHeight": 42
+        },
+        "text": "Play Trailer",
+        "confidence": "high"
+      },
+      {
+        "states": {
+          "default": {
+            "backgroundColor": "rgb(187, 153, 255)",
+            "color": "rgba(0, 0, 0, 0.87)",
+            "padding": "6px 16px",
+            "borderRadius": "16px",
+            "border": "0px none rgba(0, 0, 0, 0.87)",
+            "boxShadow": "rgba(0, 0, 0, 0.2) 0px 3px 1px -2px, rgba(0, 0, 0, 0.14) 0px 2px 2px 0px, rgba(0, 0, 0, 0.12) 0px 1px 5px 0px",
+            "fontSize": "14px",
+            "fontWeight": "500"
+          }
+        },
+        "fontWeight": "500",
+        "fontSize": "14px",
+        "box": {
+          "height": 37,
+          "boxSizing": "border-box",
+          "lineHeight": "24.5px",
+          "minHeight": "auto",
+          "derivedHeight": 37
+        },
+        "text": "Play Free",
+        "confidence": "high"
+      }
+    ],
+    "inputs": {
+      "text": [],
+      "checkbox": [],
+      "radio": [],
+      "select": []
+    },
+    "links": [
+      {
+        "color": "rgb(255, 255, 255)",
+        "textDecoration": "none",
+        "fontWeight": "400",
+        "states": {
+          "default": {
+            "color": "rgb(255, 255, 255)",
+            "textDecoration": "none"
+          },
+          "hover": {}
+        }
+      },
+      {
+        "color": "rgb(187, 153, 255)",
+        "textDecoration": "none",
+        "fontWeight": "500",
+        "states": {
+          "default": {
+            "color": "rgb(187, 153, 255)",
+            "textDecoration": "none"
+          },
+          "hover": {
+            "textDecoration": "none"
+          }
+        }
+      },
+      {
+        "color": "rgba(0, 0, 0, 0.87)",
+        "textDecoration": "none",
+        "fontWeight": "500",
+        "states": {
+          "default": {
+            "color": "rgba(0, 0, 0, 0.87)",
+            "textDecoration": "none"
+          },
+          "hover": {
+            "textDecoration": "none"
+          }
+        }
+      },
+      {
+        "color": "rgb(0, 0, 238)",
+        "textDecoration": "underline",
+        "fontWeight": "400",
+        "states": {
+          "default": {
+            "color": "rgb(0, 0, 238)",
+            "textDecoration": "underline"
+          },
+          "hover": null
+        }
+      }
+    ],
+    "badges": {
+      "all": [],
+      "byVariant": {
+        "error": [],
+        "warning": [],
+        "success": [],
+        "info": [],
+        "neutral": []
+      }
+    }
+  },
+  "breakpoints": [
+    {
+      "px": "0px"
+    },
+    {
+      "px": "95px"
+    },
+    {
+      "px": "500px"
+    },
+    {
+      "px": "560px"
+    },
+    {
+      "px": "600px"
+    },
+    {
+      "px": "900px"
+    },
+    {
+      "px": "1200px"
+    }
+  ],
+  "iconSystem": [
+    {
+      "name": "Material Icons",
+      "type": "svg"
+    }
+  ],
+  "frameworks": [
+    {
+      "name": "React",
+      "confidence": "high",
+      "evidence": "DOM property __reactContainer$, window.renderer:react-dom",
+      "category": "js-framework",
+      "version": "18.3.1",
+      "coverage": 0.99
+    },
+    {
+      "name": "React Router",
+      "confidence": "high",
+      "evidence": "window.__reactRouterVersion",
+      "category": "js-library",
+      "version": "6.27.0"
+    },
+    {
+      "name": "Material UI (MUI)",
+      "confidence": "high",
+      "evidence": "class MuiStack-root x511",
+      "category": "ui-library"
+    },
+    {
+      "name": "Emotion",
+      "confidence": "high",
+      "evidence": "attribute data-emotion x3",
+      "category": "css-in-js"
+    }
+  ],
+  "wcag": [
+    {
+      "fg": "#ffffff",
+      "bg": "#1e2231",
+      "ratio": 15.81,
+      "count": 13,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 12,
+      "fontWeight": 400
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "#131620",
+      "ratio": 18.05,
+      "count": 12,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": true,
+      "requiredAA": 3,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 20,
+      "fontWeight": 800
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "#0f1119",
+      "ratio": 18.84,
+      "count": 10,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": true,
+      "requiredAA": 3,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 20,
+      "fontWeight": 800
+    },
+    {
+      "fg": "#b7b8ba",
+      "bg": "#0f1119",
+      "ratio": 9.49,
+      "count": 4,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 20,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#b8b9bc",
+      "bg": "#131620",
+      "ratio": 9.2,
+      "count": 4,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 20,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#181421",
+      "bg": "#bb99ff",
+      "ratio": 7.85,
+      "count": 2,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 14,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#bb99ff",
+      "bg": "#1e2231",
+      "ratio": 6.86,
+      "count": 1,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": false,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": false,
+      "fontSize": 14,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#bb99ff",
+      "bg": "#171a25",
+      "ratio": 7.53,
+      "count": 1,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 15,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#dddee0",
+      "bg": "#1e2231",
+      "ratio": 11.74,
+      "count": 1,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "large": true,
+      "requiredAA": 3,
+      "passAA": true,
+      "passAAA": true,
+      "fontSize": 24,
+      "fontWeight": 400
+    },
+    {
+      "fg": "#000000",
+      "bg": "#826bb2",
+      "ratio": 4.7,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": false,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": false,
+      "state": "hover",
+      "tag": "a",
+      "source": "state",
+      "fontSize": 14,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#000000",
+      "bg": "#826bb2",
+      "ratio": 4.7,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": false,
+      "large": false,
+      "requiredAA": 4.5,
+      "passAA": true,
+      "passAAA": false,
+      "state": "focus",
+      "tag": "a",
+      "source": "state",
+      "fontSize": 14,
+      "fontWeight": 500
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "#1e2231",
+      "ratio": 15.81,
+      "aa": true,
+      "aaLarge": true,
+      "aaa": true,
+      "state": "disabled",
+      "tag": "button",
+      "source": "state"
+    }
+  ]
+}

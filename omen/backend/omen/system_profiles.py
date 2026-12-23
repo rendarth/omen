@@ -5,17 +5,17 @@ from omen.models import SynthesisAgent, SynthesisRole, SystemProfile, ToneConfig
 from omen.system_profile_mechanics import BUILTIN_PROFILE_MECHANICS, ProfileMechanics
 
 BASE_DARK_THEME: dict[str, str] = {
-    "--bg-canvas": "#111110",
-    "--bg-surface": "#181816",
-    "--bg-elevated": "#21201d",
-    "--border-subtle": "#2b2925",
-    "--border-strong": "#3f3c36",
-    "--text-primary": "#ece7dc",
-    "--text-secondary": "#b0a99c",
-    "--text-muted": "#7a7469",
-    "--accent-primary": "#c98a3a",
-    "--accent-hover": "#dca052",
-    "--accent-subtle": "rgba(201, 138, 58, 0.12)",
+    "--bg-canvas": "#16181f",
+    "--bg-surface": "#1d2029",
+    "--bg-elevated": "#252936",
+    "--border-subtle": "rgba(255, 255, 255, 0.12)",
+    "--border-strong": "rgba(255, 255, 255, 0.22)",
+    "--text-primary": "#f5f6f8",
+    "--text-secondary": "#cccccc",
+    "--text-muted": "#8a8f9e",
+    "--accent-primary": "#8a6c3c",
+    "--accent-hover": "#a6844d",
+    "--accent-subtle": "rgba(138, 108, 60, 0.16)",
     "--danger": "#c45c5c",
     "--danger-subtle": "rgba(196, 92, 92, 0.10)",
     "--bg-scrim": "rgba(0, 0, 0, 0.72)",
@@ -23,8 +23,33 @@ BASE_DARK_THEME: dict[str, str] = {
     "--spoiler-dm-border": "#b85454",
     "--spoiler-npc-bg": "rgba(116, 158, 132, 0.08)",
     "--spoiler-npc-border": "#6b947b",
-    "--radius-sm": "3px",
-    "--radius-md": "4px",
+    "--chrome-bg": "#1e2231",
+    "--chrome-surface": "#222639",
+    "--chrome-border": "rgba(255, 255, 255, 0.12)",
+    "--chrome-radius": "16px",
+    "--chrome-gap": "8px",
+    "--chrome-shadow": (
+        "0 3px 5px -1px rgba(0, 0, 0, 0.2), "
+        "0 5px 8px 0 rgba(0, 0, 0, 0.14), "
+        "0 1px 14px 0 rgba(0, 0, 0, 0.12)"
+    ),
+    "--chrome-shadow-sm": (
+        "0 2px 1px -1px rgba(0, 0, 0, 0.2), "
+        "0 1px 1px 0 rgba(0, 0, 0, 0.14), "
+        "0 1px 3px 0 rgba(0, 0, 0, 0.12)"
+    ),
+    "--sheet-pad": "12px",
+    "--sheet-gap": "8px",
+    "--stat-row-gap": "4px",
+    "--radius-stat": "3px",
+    "--leading-stat": "1.25",
+    "--leading-sheet-heading": "1.3",
+    "--stat-rule": "#5b160c",
+    "--stat-accent": "#c53131",
+    "--radius-sm": "4px",
+    "--radius-md": "8px",
+    "--radius-pill": "9999px",
+    "--shadow-elevated": "0 4px 16px rgba(0, 0, 0, 0.5)",
     "--font-display": '"Newsreader", Georgia, serif',
     "--font-body": '"Instrument Sans", system-ui, sans-serif',
     "--font-mono": '"JetBrains Mono", ui-monospace, monospace',

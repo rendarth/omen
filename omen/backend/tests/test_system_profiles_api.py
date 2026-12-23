@@ -18,9 +18,11 @@ def test_list_system_profiles_returns_builtin_profiles_with_resolved_themes(
     by_id = {p["id"]: p for p in profiles}
     generic = by_id["generic"]
     assert generic["theme_overrides"] == {}
-    assert generic["resolved_theme"]["--bg-canvas"] == "#111110"
-    assert generic["resolved_theme"]["--accent-primary"] == "#c98a3a"
-    assert generic["resolved_theme"]["--radius-md"] == "4px"
+    assert generic["resolved_theme"]["--bg-canvas"] == "#16181f"
+    assert generic["resolved_theme"]["--accent-primary"] == "#8a6c3c"
+    assert generic["resolved_theme"]["--radius-md"] == "8px"
+    assert generic["resolved_theme"]["--chrome-bg"] == "#1e2231"
+    assert generic["resolved_theme"]["--stat-rule"] == "#5b160c"
     assert "--font-display" in generic["resolved_theme"]
     assert "--spoiler-dm-border" in generic["resolved_theme"]
     assert "--spoiler-npc-border" in generic["resolved_theme"]

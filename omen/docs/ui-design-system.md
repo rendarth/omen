@@ -11,6 +11,14 @@ Omen is a local-first **DM** companion built on Markdown files (see [ADR-0001](.
 - **Restrained chrome**: Keep navigation quiet and content prominent. Generous whitespace on a fluid full-width workspace canvas (no narrow `max-w-3xl` cap) so multi-column reading and side-by-side DM notes breathe naturally.
 - **Dark-mode-first**: Default to dark polarity for dimly lit table/DM-screen use, while allowing individual **System Profiles** to declare either dark or light base polarity.
 
+### Design Reference Synthesis
+
+Omen's default visual tokens synthesize three tabletop reference benchmarks (extracted in `docs/design-references/*.tokens.json`):
+
+1. **Alchemy RPG (`alchemyrpg.com`) — Dark Palette & Atmosphere**: Deep obsidian-slate canvas (`#16181f`), tonal surface elevation (`#1d2029` / `#252936`), crisp high-contrast ink (`#f5f6f8` / `#cccccc`), burnished antique gold accent (`#8a6c3c`), and soft deep elevation shadow (`0 4px 16px rgba(0, 0, 0, 0.5)`).
+2. **Owlbear Rodeo (`owlbear.rodeo`) — Minimal Map & Toolbar Chrome**: Quiet, floating dark-slate toolbar chrome (`#1e2231` / `#222639`), subtle translucent white hairlines (`rgba(255, 255, 255, 0.12)`), compact `8px` control spacing, `16px` floating dock radius, and restrained multi-layer elevation shadows (`--chrome-shadow`, `--chrome-shadow-sm`) that keep map/canvas chrome out of the way.
+3. **D&D Beyond (`dndbeyond.com`) — Stat-Block & Sheet Density**: Tight, scannable sheet/stat-block rhythm (`4px`–`12px` spacing, `1.25` stat line-height, `1.3` compact heading leading, `3px` stat-box radius) and high-signal crimson/burgundy stat-block rules (`#5b160c` / `#c53131`) for rapid at-the-table lookup.
+
 ## 2. Explicit Anti-AI-Slop Rules
 
 Do **not** introduce any of the following patterns:
@@ -36,12 +44,14 @@ Omen is local-first and must render identically with zero network access.
 
 All styling must reference semantic CSS custom properties on `:root` (overridden by the active **System Profile**), never hardcoded palette hex values in components:
 
-- **Surfaces**: `--bg-canvas`, `--bg-surface`, `--bg-elevated`
-- **Borders**: `--border-subtle`, `--border-strong`
-- **Text**: `--text-primary`, `--text-secondary`, `--text-muted`
-- **Accents & Status**: `--accent-primary`, `--accent-hover`, `--accent-subtle`, `--danger`
+- **Surfaces (Alchemy dark atmosphere)**: `--bg-canvas` (`#16181f`), `--bg-surface` (`#1d2029`), `--bg-elevated` (`#252936`), `--bg-scrim`
+- **Borders (Owlbear hairline)**: `--border-subtle` (`rgba(255, 255, 255, 0.12)`), `--border-strong` (`rgba(255, 255, 255, 0.22)`)
+- **Text**: `--text-primary` (`#f5f6f8`), `--text-secondary` (`#cccccc`), `--text-muted` (`#8a8f9e`)
+- **Accents & Status**: `--accent-primary` (`#8a6c3c`), `--accent-hover` (`#a6844d`), `--accent-subtle`, `--danger`, `--danger-subtle`, `--success`, `--success-subtle`
 - **Spoiler Gate**: `--spoiler-dm-bg`, `--spoiler-dm-border`, `--spoiler-npc-bg`, `--spoiler-npc-border`
-- **Shape**: `--radius-sm`, `--radius-md` (allows profiles like `mork-borg` and `cy-borg` to enforce `0px` sharp corners)
+- **Map & Toolbar Chrome (Owlbear)**: `--chrome-bg` (`#1e2231`), `--chrome-surface` (`#222639`), `--chrome-border` (`rgba(255, 255, 255, 0.12)`), `--chrome-radius` (`16px`), `--chrome-gap` (`8px`), `--chrome-shadow`, `--chrome-shadow-sm`
+- **Stat-Block & Sheet Density (D&D Beyond)**: `--sheet-pad` (`12px`), `--sheet-gap` (`8px`), `--stat-row-gap` (`4px`), `--radius-stat` (`3px`), `--leading-stat` (`1.25`), `--leading-sheet-heading` (`1.3`), `--stat-rule` (`#5b160c`), `--stat-accent` (`#c53131`)
+- **Shape & Elevation**: `--radius-sm` (`4px`), `--radius-md` (`8px`), `--radius-pill` (`9999px`), `--shadow-elevated` (allows profiles like `mork-borg` and `cy-borg` to enforce `0px` sharp corners)
 - **Typography**: `--font-display`, `--font-body`, `--font-mono`
 
 ## 5. Built-in System Profile Identities
@@ -50,8 +60,8 @@ All **System Profiles** share one unified layout and component grammar, overridi
 
 | Profile | Visual Identity | Corner Radius | Typography Character |
 | --- | --- | --- | --- |
-| `generic` | Warm obsidian/charcoal, soft parchment text, muted amber ink | Subtle (`4px`) | Editorial serif display + clean sans body |
-| `dnd5e` | Deep leather/mahogany darks, warm ivory text, burnished gold/crimson accents, refined hairline rules | Subtle (`4px`) | Classic book serif headings + readable body |
+| `generic` | Alchemy obsidian-slate (`#16181f`), crisp off-white ink, antique gold (`#8a6c3c`), Owlbear minimal chrome | Subtle (`8px` / `4px`) | Editorial serif display + clean sans body |
+| `dnd5e` | Deep leather/mahogany darks, warm ivory text, burnished gold & D&D Beyond crimson stat rules, refined hairline rules | Subtle (`4px`) | Classic book serif headings + dense stat-block body |
 | `mork-borg` | Stark pitch-black, bone white, acid yellow, heavy/raw borders (zine feel) | Sharp (`0px`) | High-contrast display + stark monospace |
 | `cy-borg` | Void blue-black, crisp off-white, electric cyan/magenta accents | Sharp (`0px`) | Technical monospace-forward |
 
