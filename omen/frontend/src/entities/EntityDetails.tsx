@@ -19,6 +19,7 @@ import {
 import { RollTriggerButton } from "../dice/RollTriggerButton";
 import { SessionZeroPanel } from "./SessionZeroPanel";
 import { InlineProseSection } from "../workspace/InlineProseSection";
+import { LiveReferenceDesk } from "../workspace/LiveReferenceDesk";
 import type { DetailProps } from "./types";
 import { useTerms } from "../terminology";
 import {
@@ -154,40 +155,43 @@ export function SessionView({
         />
       </Card>
 
-      <DMOnlyCard notes={detail.dm_only_notes}>
-        {rightDrawer ? (
-          <button
-            type="button"
-            onClick={() => rightDrawer.openSynthesis(synthesisTarget)}
-            className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90"
-            style={{
-              borderColor: "var(--border-strong)",
-              backgroundColor: "var(--bg-elevated)",
-              color: "var(--text-primary)",
-              borderRadius: "var(--radius-sm)",
-            }}
-          >
-            <Sparkles
-              className="h-3.5 w-3.5"
-              strokeWidth={1.5}
-              style={{ color: "var(--accent-primary)" }}
-              aria-hidden="true"
+      <div className="space-y-4">
+        <LiveReferenceDesk campaignSlug={ctx.campaignSlug} />
+        <DMOnlyCard notes={detail.dm_only_notes}>
+          {rightDrawer ? (
+            <button
+              type="button"
+              onClick={() => rightDrawer.openSynthesis(synthesisTarget)}
+              className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90"
+              style={{
+                borderColor: "var(--border-strong)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--text-primary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <Sparkles
+                className="h-3.5 w-3.5"
+                strokeWidth={1.5}
+                style={{ color: "var(--accent-primary)" }}
+                aria-hidden="true"
+              />
+              <span>Open {terms.dm} Synthesis</span>
+            </button>
+          ) : (
+            <SynthesisBox
+              key={`session-${ctx.campaignSlug}-${detail.slug}`}
+              campaignSlug={ctx.campaignSlug}
+              entityType="session"
+              entitySlug={detail.slug}
+              agents={ctx.synthesisAgents}
+              campaignDefaultAgents={ctx.campaignDefaultAgents}
+              profileDefaultAgents={ctx.profileDefaultAgents}
+              onAppendToDmNotes={synthesisTarget.onAppendToDmNotes}
             />
-            <span>Open {terms.dm} Synthesis</span>
-          </button>
-        ) : (
-          <SynthesisBox
-            key={`session-${ctx.campaignSlug}-${detail.slug}`}
-            campaignSlug={ctx.campaignSlug}
-            entityType="session"
-            entitySlug={detail.slug}
-            agents={ctx.synthesisAgents}
-            campaignDefaultAgents={ctx.campaignDefaultAgents}
-            profileDefaultAgents={ctx.profileDefaultAgents}
-            onAppendToDmNotes={synthesisTarget.onAppendToDmNotes}
-          />
-        )}
-      </DMOnlyCard>
+          )}
+        </DMOnlyCard>
+      </div>
       </div>
     </div>
   );

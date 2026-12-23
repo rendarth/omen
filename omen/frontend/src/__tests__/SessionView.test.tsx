@@ -125,4 +125,21 @@ describe("SessionView", () => {
     ).not.toBeInTheDocument();
     expect(api.updateSession).not.toHaveBeenCalled();
   });
+
+  it("renders the tabbed Live Reference Desk alongside the session prose canvas", () => {
+    render(<SessionView detail={SESSION} ctx={ctx} />);
+
+    expect(
+      screen.getByRole("region", { name: /live reference desk/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /cues & cast/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /campaign brief/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /plot threads/i })
+    ).toBeInTheDocument();
+  });
 });

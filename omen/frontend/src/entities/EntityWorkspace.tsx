@@ -34,6 +34,8 @@ interface EntityWorkspaceProps<
   onGenerateNextSession?: (session: D) => void;
   /** Optional slug to select on initial load (e.g. Session 0 after campaign creation). */
   initialSelectedSlug?: string | null;
+  /** When true on Sessions, focuses the Tri-Pane Table Desk by collapsing the session list rail. */
+  liveMode?: boolean;
 }
 
 /**
@@ -46,8 +48,9 @@ export function EntityWorkspace<
   S extends { slug: string },
   D extends { slug: string; visibility?: string; markdown: string },
   F,
->({ kind, ctx, onGenerateNextSession, initialSelectedSlug }: EntityWorkspaceProps<S, D, F>) {
+>({ kind, ctx, onGenerateNextSession, initialSelectedSlug, liveMode }: EntityWorkspaceProps<S, D, F>) {
   const terms = useTerms();
+  const liveFocused = Boolean(liveMode && kind.tab === "sessions");
   const diceRoller = useOptionalDiceRoller();
   const { campaignSlug } = ctx;
   const tabLabels = entityLabels(terms)[kind.tab];
@@ -318,7 +321,15 @@ export function EntityWorkspace<
         </div>
       )}
 
-      <div className="grid min-h-[360px] md:grid-cols-[240px_minmax(0,1fr)]">
+      <div
+        data-live-focus={liveFocused ? "true" : "false"}
+        className={
+          liveFocused
+            ? "grid min-h-[360px] grid-cols-1"
+            : "grid min-h-[360px] md:grid-cols-[240px_minmax(0,1fr)]"
+        }
+      >
+        {!liveFocused && (
         <aside
           className="min-w-0 border-b p-3 md:border-r md:border-b-0"
           style={{ borderColor: "var(--border-subtle)" }}
@@ -352,6 +363,7 @@ export function EntityWorkspace<
             </div>
           )}
         </aside>
+        )}
 
         <div className="min-w-0 p-5">
           {mode !== "view" && form !== null ? (

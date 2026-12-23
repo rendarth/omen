@@ -20,6 +20,7 @@ interface CampaignEntitiesPanelProps {
   campaignDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
   profileDefaultAgents?: Partial<Record<SynthesisRole, string>> | null;
   defaultSynthesisAgents?: Partial<Record<SynthesisRole, string>>;
+  liveMode?: boolean;
 }
 
 const VOICE_PROVIDERS = ["local", "kokoro", "piper", "elevenlabs", "openai"];
@@ -33,6 +34,7 @@ export function CampaignEntitiesPanel({
   campaignDefaultAgents,
   profileDefaultAgents,
   defaultSynthesisAgents,
+  liveMode,
 }: CampaignEntitiesPanelProps) {
   const tab: EntityTab = controlledTab ?? "sessions";
   const [voiceProviders, setVoiceProviders] = useState<string[]>(VOICE_PROVIDERS);
@@ -73,6 +75,7 @@ export function CampaignEntitiesPanel({
       kind={sessionKind}
       ctx={ctx}
       initialSelectedSlug={initialSelectedSlug}
+      liveMode={liveMode}
     />
   );
 }

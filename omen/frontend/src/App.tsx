@@ -325,6 +325,7 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
           campaignDefaultAgents={activeCampaign.synthesis_agents}
           profileDefaultAgents={activeProfile?.default_synthesis_agents}
           defaultSynthesisAgents={activeCampaign.synthesis_agents}
+          liveMode={liveMode}
         />
       );
     }
