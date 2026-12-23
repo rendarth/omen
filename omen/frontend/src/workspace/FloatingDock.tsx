@@ -14,6 +14,7 @@ import {
 import type { DieRoll } from "../api";
 import { useAudioDock } from "../audio/AudioDockContext";
 import { useDiceRoller } from "../dice/DiceRollerContext";
+import { useViewportTier } from "../hooks/useViewportTier";
 import { useTerms } from "../terminology";
 
 const QUICK_DICE = ["1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "1d100"] as const;
@@ -55,6 +56,8 @@ function dieBadgeStyle(die: DieRoll): React.CSSProperties {
 
 export function FloatingDock() {
   const terms = useTerms();
+  const tier = useViewportTier();
+  const isCompact = tier === "tablet-2";
   const {
     isOpen: diceOpen,
     toggle: toggleDice,
@@ -162,15 +165,20 @@ export function FloatingDock() {
 
   return (
     <>
-      {/* Owlbear-style quiet bottom-right floating dock */}
+      {/* Owlbear-style quiet bottom-right floating dock (compact pill on Tablet Tier 2) */}
       <div
         role="region"
         aria-label="Tabletop Dock"
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 border px-3 py-2"
+        data-dock-mode={isCompact ? "compact" : "full"}
+        className={
+          isCompact
+            ? "fixed bottom-4 right-4 z-40 flex items-center gap-1 border px-2 py-1.5"
+            : "fixed bottom-5 right-5 z-40 flex items-center gap-2 border px-3 py-2"
+        }
         style={{
           backgroundColor: "var(--chrome-bg)",
           borderColor: "var(--chrome-border)",
-          borderRadius: "var(--chrome-radius)",
+          borderRadius: isCompact ? "var(--radius-pill)" : "var(--chrome-radius)",
           boxShadow: "var(--chrome-shadow)",
           color: "var(--text-primary)",
         }}
@@ -180,21 +188,29 @@ export function FloatingDock() {
           onClick={handleToggleDice}
           aria-label={diceOpen ? "Close Dice Roller" : "Open Dice Roller"}
           aria-expanded={diceOpen}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs transition-colors hover:opacity-90"
+          className={
+            isCompact
+              ? "inline-flex items-center gap-1 px-2 py-1 text-xs transition-colors hover:opacity-90"
+              : "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs transition-colors hover:opacity-90"
+          }
           style={{
             fontFamily: "var(--font-mono)",
-            borderRadius: "var(--radius-sm)",
+            borderRadius: isCompact ? "var(--radius-pill)" : "var(--radius-sm)",
             backgroundColor: diceOpen ? "var(--accent-subtle)" : "transparent",
             color: diceOpen ? "var(--text-primary)" : "var(--text-secondary)",
           }}
         >
           <Dices
-            className="h-3.5 w-3.5"
+            className="h-4 w-4"
             strokeWidth={1.5}
             style={{ color: "var(--accent-primary)" }}
             aria-hidden="true"
           />
-          <span>{diceLabel}</span>
+          {isCompact ? (
+            latestRoll && <span>{latestRoll.result.total}</span>
+          ) : (
+            <span>{diceLabel}</span>
+          )}
         </button>
 
         <span
@@ -208,10 +224,14 @@ export function FloatingDock() {
           onClick={handleToggleAudio}
           aria-label="Audio Controls"
           aria-expanded={audioOpen}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs transition-colors hover:opacity-90"
+          className={
+            isCompact
+              ? "inline-flex items-center gap-1 px-2 py-1 text-xs transition-colors hover:opacity-90"
+              : "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs transition-colors hover:opacity-90"
+          }
           style={{
             fontFamily: "var(--font-mono)",
-            borderRadius: "var(--radius-sm)",
+            borderRadius: isCompact ? "var(--radius-pill)" : "var(--radius-sm)",
             backgroundColor: audioOpen ? "var(--accent-subtle)" : "transparent",
             color: audio.isPlaying
               ? "var(--accent-hover)"
@@ -219,11 +239,11 @@ export function FloatingDock() {
           }}
         >
           {audio.muted ? (
-            <VolumeX className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            <VolumeX className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           )}
-          <span>{audioLabel}</span>
+          {!isCompact && <span>{audioLabel}</span>}
         </button>
       </div>
 

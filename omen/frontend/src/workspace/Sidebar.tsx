@@ -10,6 +10,7 @@ import {
   GitBranch,
   HelpCircle,
   Map,
+  PanelLeftClose,
   Radio,
   Settings,
   Shield,
@@ -19,6 +20,7 @@ import {
   Swords,
   Users,
 } from "lucide-react";
+import { useViewportTier } from "../hooks/useViewportTier";
 import { useTerms } from "../terminology";
 import { CampaignSwitcher } from "./CampaignSwitcher";
 import type { CampaignWorkspace, WorkspaceSection } from "./useCampaignWorkspace";
@@ -34,12 +36,38 @@ function SidebarNavButton({
   item,
   isActive,
   onSelect,
+  compact = false,
 }: {
   item: NavItem;
   isActive: boolean;
   onSelect: (id: WorkspaceSection) => void;
+  compact?: boolean;
 }) {
   const Icon = item.icon;
+  if (compact) {
+    return (
+      <button
+        type="button"
+        aria-label={item.label}
+        title={item.label}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => {
+          onSelect(item.id);
+        }}
+        className="flex h-10 w-10 cursor-pointer items-center justify-center transition-colors"
+        style={{
+          borderRadius: "var(--radius-sm)",
+          backgroundColor: isActive ? "var(--accent-subtle)" : "transparent",
+          color: isActive ? "var(--accent-primary)" : "var(--text-secondary)",
+          borderLeft: isActive
+            ? "2px solid var(--accent-primary)"
+            : "2px solid transparent",
+        }}
+      >
+        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -97,6 +125,8 @@ export function Sidebar({
   onOpenShortcuts?: () => void;
 }) {
   const terms = useTerms();
+  const tier = useViewportTier();
+  const isRail = tier !== "desktop";
   const campaignLabel = terms.campaign;
   const { activeCampaign, creating, section, liveMode } = ws;
   const [worldExpanded, setWorldExpanded] = useState(false);
@@ -122,8 +152,131 @@ export function Sidebar({
     { id: "profile", label: "System Profile", icon: SlidersHorizontal },
   ];
 
+  if (isRail) {
+    const railNavItems: NavItem[] = activeCampaign
+      ? [...playItems, ...worldItems, ...referenceItems]
+      : SIDEBAR_GLOBAL_ITEMS;
+
+    return (
+      <aside
+        data-testid="workspace-sidebar"
+        data-sidebar-mode="rail"
+        aria-label={`${campaignLabel} rail`}
+        className="flex w-14 shrink-0 flex-col items-center border-r"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-subtle)",
+        }}
+      >
+        <div
+          className="flex w-full flex-col items-center gap-2 border-b py-2.5"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <button
+            type="button"
+            onClick={ws.toggleSidebar}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar (⌘\\)"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center transition-colors hover:bg-white/5"
+            style={{
+              color: "var(--text-muted)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Toggle Live Mode"
+            aria-pressed={liveMode}
+            title={`Live Mode: ${liveMode ? "ON" : "PREP"} (⌘⇧L)`}
+            onClick={ws.toggleLiveMode}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center border transition-colors"
+            style={{
+              backgroundColor: liveMode
+                ? "var(--accent-subtle)"
+                : "var(--bg-elevated)",
+              borderColor: liveMode
+                ? "var(--accent-primary)"
+                : "var(--border-subtle)",
+              color: liveMode ? "var(--accent-primary)" : "var(--text-muted)",
+              borderRadius: "var(--radius-sm)",
+            }}
+          >
+            <Radio className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
+
+        <nav
+          aria-label={`${campaignLabel} sections`}
+          className="flex flex-1 flex-col items-center gap-1 overflow-y-auto py-2"
+        >
+          {railNavItems.map((item) => (
+            <SidebarNavButton
+              key={item.id}
+              item={item}
+              isActive={!creating && section === item.id}
+              onSelect={ws.openSection}
+              compact
+            />
+          ))}
+        </nav>
+
+        <nav
+          aria-label="Settings"
+          className="flex w-full flex-col items-center gap-1 border-t py-2"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <SidebarNavButton
+            item={SETTINGS_NAV_ITEM}
+            isActive={!creating && section === SETTINGS_NAV_ITEM.id}
+            onSelect={ws.openSection}
+            compact
+          />
+          {onOpenPalette && (
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              aria-label="Open Command Palette"
+              title="Command Palette (⌘K)"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center border text-[10px] transition-colors"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-strong)",
+                color: "var(--text-secondary)",
+                borderRadius: "var(--radius-sm)",
+                fontFamily: "var(--font-mono)",
+              }}
+            >
+              ⌘K
+            </button>
+          )}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              aria-label="Keyboard Shortcuts"
+              title="Keyboard Shortcuts (⌘/)"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center border transition-colors"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-strong)",
+                color: "var(--text-secondary)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <HelpCircle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          )}
+        </nav>
+      </aside>
+    );
+  }
+
   return (
     <aside
+      data-testid="workspace-sidebar"
+      data-sidebar-mode="expanded"
       className="flex w-60 shrink-0 flex-col border-r"
       style={{
         backgroundColor: "var(--bg-surface)",

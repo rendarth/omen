@@ -8,6 +8,7 @@ import {
   createSession,
 } from "../api";
 import { SynthesisBox } from "../SynthesisBox";
+import { useViewportTier } from "../hooks/useViewportTier";
 import { useTerms } from "../terminology";
 import {
   useRightDrawer,
@@ -39,6 +40,8 @@ export function RightDrawer({
   profileName,
 }: RightDrawerProps) {
   const terms = useTerms();
+  const tier = useViewportTier();
+  const isOverlay = tier !== "desktop";
   const {
     isOpen,
     activeTab,
@@ -163,15 +166,31 @@ export function RightDrawer({
   ];
 
   return (
-    <aside
-      aria-label="Right Drawer"
-      className="flex w-80 shrink-0 flex-col border-l sm:w-96"
-      style={{
-        backgroundColor: "var(--bg-surface)",
-        borderColor: "var(--border-subtle)",
-        color: "var(--text-primary)",
-      }}
-    >
+    <>
+      {isOverlay && (
+        <div
+          data-testid="right-drawer-backdrop"
+          aria-hidden="true"
+          onClick={close}
+          className="fixed inset-0 z-40"
+          style={{ backgroundColor: "var(--bg-scrim)" }}
+        />
+      )}
+      <aside
+        aria-label="Right Drawer"
+        data-drawer-mode={isOverlay ? "overlay" : "docked"}
+        className={
+          isOverlay
+            ? "fixed inset-y-0 right-0 z-50 flex w-80 max-w-[calc(100vw-3.5rem)] flex-col border-l shadow-xl sm:w-96"
+            : "flex w-80 shrink-0 flex-col border-l sm:w-96"
+        }
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-subtle)",
+          color: "var(--text-primary)",
+          ...(isOverlay ? { boxShadow: "var(--shadow-elevated)" } : {}),
+        }}
+      >
       {/* Header & mode switcher */}
       <div
         className="flex items-center justify-between border-b px-4 py-3"
@@ -515,5 +534,6 @@ export function RightDrawer({
         )}
       </div>
     </aside>
+    </>
   );
 }

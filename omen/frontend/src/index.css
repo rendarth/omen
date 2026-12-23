@@ -82,3 +82,24 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Touch hardening: 44px minimum touch targets on coarse-pointer devices (tablet/touch) */
+@media (pointer: coarse) {
+  button,
+  a,
+  select,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"] {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
