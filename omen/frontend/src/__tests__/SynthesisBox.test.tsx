@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SynthesisBox } from "../SynthesisBox";
-import { SessionView, ThreadView } from "../entities/EntityDetails";
+import { SessionView } from "../entities/SessionFolio";
 import * as api from "../api";
 
 vi.mock("../api", async () => {
@@ -42,20 +42,6 @@ const SESSION_DETAIL: api.SessionDetail = {
   recap: "The gate holds, but at a cost.",
   dm_only_notes: "The captain is a spy.",
   markdown: "# Winter Watch",
-};
-
-const THREAD_DETAIL: api.PlotThreadDetail = {
-  slug: "hollow-crown",
-  title: "Hollow Crown",
-  status: "active",
-  visibility: "public",
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-  what_happened: "The crown vanished from the vault.",
-  active_tensions: "The council blames the guild.",
-  what_might_happen: "A midnight raid on the docks.",
-  dm_only_notes: "The steward hid it in the crypt.",
-  markdown: "# Hollow Crown",
 };
 
 describe("SynthesisBox", () => {
@@ -230,32 +216,6 @@ describe("SynthesisBox", () => {
     expect(screen.getByText("The gate holds.")).toBeInTheDocument();
   });
 
-  it("groups DM-only notes and DM Synthesis inside a dedicated DM-only card in ThreadView", () => {
-    render(<ThreadView detail={THREAD_DETAIL} ctx={CTX} />);
-
-    const dmCard = screen.getByRole("complementary", { name: /dm-only/i });
-    expect(
-      within(dmCard).getByText("The steward hid it in the crypt.")
-    ).toBeInTheDocument();
-    expect(within(dmCard).getByText("DM Synthesis")).toBeInTheDocument();
-    expect(
-      within(dmCard).getByLabelText(/steering instructions/i)
-    ).toBeInTheDocument();
-    expect(
-      within(dmCard).getByRole("button", {
-        name: /synthesize next developments/i,
-      })
-    ).toBeInTheDocument();
-
-    // Player-visible content lives outside the DM-only card
-    expect(
-      within(dmCard).queryByText("The crown vanished from the vault.")
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("The crown vanished from the vault.")
-    ).toBeInTheDocument();
-  });
-
   it("appends a synthesis draft to Session DM-Only Notes while preserving visibility and player-visible fields", async () => {
     const user = userEvent.setup();
     const updatedSession: api.SessionDetail = {
@@ -293,50 +253,6 @@ describe("SynthesisBox", () => {
       dm_only_notes: "The captain is a spy.\n\nDrafted prep notes.",
     });
     expect(onDetailUpdated).toHaveBeenCalledWith(updatedSession);
-    expect(
-      await within(dmCard).findByRole("button", { name: /appended/i })
-    ).toBeInTheDocument();
-  });
-
-  it("appends a synthesis draft to Plot Thread DM-Only Notes while preserving visibility and player-visible fields", async () => {
-    const user = userEvent.setup();
-    const updatedThread: api.PlotThreadDetail = {
-      ...THREAD_DETAIL,
-      dm_only_notes: `${THREAD_DETAIL.dm_only_notes}\n\nThe guild retaliates.`,
-    };
-    vi.mocked(api.updatePlotThread).mockResolvedValue(updatedThread);
-    const onDetailUpdated = vi.fn();
-
-    render(
-      <ThreadView
-        detail={THREAD_DETAIL}
-        ctx={CTX}
-        onDetailUpdated={onDetailUpdated}
-      />
-    );
-
-    const dmCard = screen.getByRole("complementary", { name: /dm-only/i });
-    await user.click(
-      within(dmCard).getByRole("button", {
-        name: /synthesize next developments/i,
-      })
-    );
-    await within(dmCard).findByText("The guild retaliates.");
-
-    await user.click(
-      within(dmCard).getByRole("button", { name: /append to dm notes/i })
-    );
-
-    expect(api.updatePlotThread).toHaveBeenCalledWith("ironlands", "hollow-crown", {
-      title: THREAD_DETAIL.title,
-      status: THREAD_DETAIL.status,
-      visibility: THREAD_DETAIL.visibility,
-      what_happened: THREAD_DETAIL.what_happened,
-      active_tensions: THREAD_DETAIL.active_tensions,
-      what_might_happen: THREAD_DETAIL.what_might_happen,
-      dm_only_notes: "The steward hid it in the crypt.\n\nThe guild retaliates.",
-    });
-    expect(onDetailUpdated).toHaveBeenCalledWith(updatedThread);
     expect(
       await within(dmCard).findByRole("button", { name: /appended/i })
     ).toBeInTheDocument();

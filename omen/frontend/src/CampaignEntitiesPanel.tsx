@@ -5,10 +5,11 @@ import {
   type SynthesisRole,
   listTTSProviders,
 } from "./api";
-import { EntityWorkspace } from "./entities/EntityWorkspace";
-import { questKind, sessionKind, threadKind } from "./entities/entityKinds";
 import { NpcFolioWorkspace } from "./entities/NpcFolio";
 import { PcFolioWorkspace } from "./entities/PcFolio";
+import { PlotThreadFolioWorkspace } from "./entities/PlotThreadFolio";
+import { QuestFolioWorkspace } from "./entities/QuestFolio";
+import { SessionFolioWorkspace } from "./entities/SessionFolio";
 import type { EntityContext, EntityTab } from "./entities/types";
 
 interface CampaignEntitiesPanelProps {
@@ -64,15 +65,14 @@ export function CampaignEntitiesPanel({
   if (tab === "pcs") return <PcFolioWorkspace key={key} ctx={ctx} />;
   if (tab === "npcs") return <NpcFolioWorkspace key={key} ctx={ctx} />;
   if (tab === "plot-threads") {
-    return <EntityWorkspace key={key} kind={threadKind} ctx={ctx} />;
+    return <PlotThreadFolioWorkspace key={key} ctx={ctx} />;
   }
   if (tab === "quests") {
-    return <EntityWorkspace key={key} kind={questKind} ctx={ctx} />;
+    return <QuestFolioWorkspace key={key} ctx={ctx} />;
   }
   return (
-    <EntityWorkspace
+    <SessionFolioWorkspace
       key={key}
-      kind={sessionKind}
       ctx={ctx}
       initialSelectedSlug={initialSelectedSlug}
       liveMode={liveMode}

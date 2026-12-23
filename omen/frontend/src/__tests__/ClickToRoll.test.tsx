@@ -5,9 +5,8 @@ import * as api from "../api";
 import { DiceRollerProvider } from "../dice/DiceRollerContext";
 import { formatStatRollExpression } from "../dice/RollTriggerButton";
 import { PCView } from "../entities/PCCharacterSheet";
-import { NpcView } from "../entities/EntityDetails";
-import { BestiaryPanel } from "../bestiary/BestiaryPanel";
-import { EncounterPanel } from "../encounters/EncounterPanel";
+import { BestiaryFolio } from "../bestiary/BestiaryFolio";
+import { EncounterFolio } from "../encounters/EncounterFolio";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -135,54 +134,7 @@ describe("Click-to-Roll Sheet Integration", () => {
     });
   });
 
-  it("rolls an NPC social stat from EntityDetails with '<NPC Name> — <Stat>'", async () => {
-    const user = userEvent.setup();
-    const npc: api.NPCDetail = {
-      slug: "mira",
-      name: "Mira the Fence",
-      role: "Informant",
-      disposition: "wary",
-      resistance: "moderate",
-      visibility: "dm_only",
-      relationships: [],
-      social_stats: { persuasion_dc: 14, insight: 4 },
-      roleplay_posture: "",
-      public_knowledge: "",
-      dm_only_notes: "",
-      voice: { provider: "none", voice_id: "" },
-      markdown: "",
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-01T00:00:00Z",
-    };
-
-    render(
-      <DiceRollerProvider>
-        <NpcView
-          detail={npc}
-          ctx={{
-            campaignSlug: "camp-1",
-            voiceProviders: [],
-            statSchema: [],
-          }}
-        />
-      </DiceRollerProvider>
-    );
-
-    await user.click(
-      screen.getByRole("button", { name: /Roll Mira the Fence — insight/i })
-    );
-
-    await waitFor(() => {
-      expect(mockRollDice).toHaveBeenCalledWith(
-        expect.objectContaining({
-          expression: "1d20+4",
-          label: "Mira the Fence — insight",
-        })
-      );
-    });
-  });
-
-  it("rolls a monster stat and attack from BestiaryPanel with '<Monster Name> — <Stat/Attack>'", async () => {
+  it("rolls a monster stat and attack from BestiaryFolio with '<Monster Name> — <Stat/Attack>'", async () => {
     const user = userEvent.setup();
     vi.mocked(api.listBestiary).mockResolvedValue([
       {
@@ -205,7 +157,7 @@ describe("Click-to-Roll Sheet Integration", () => {
 
     render(
       <DiceRollerProvider>
-        <BestiaryPanel campaignSlug="camp-1" />
+        <BestiaryFolio campaignSlug="camp-1" />
       </DiceRollerProvider>
     );
 
@@ -286,7 +238,7 @@ describe("Click-to-Roll Sheet Integration", () => {
 
     render(
       <DiceRollerProvider>
-        <EncounterPanel campaignSlug="camp-1" />
+        <EncounterFolio campaignSlug="camp-1" />
       </DiceRollerProvider>
     );
 

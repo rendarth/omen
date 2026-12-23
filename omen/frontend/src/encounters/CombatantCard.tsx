@@ -61,7 +61,7 @@ export function CombatantCard({
             rollLabel={`${c.label} — Initiative`}
             className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-0.5 text-xs hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
           >
-            <Dices className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Dices className="w-3.5 h-3.5" strokeWidth={1.5} />
             Roll Init
           </RollTriggerButton>
 
@@ -86,7 +86,7 @@ export function CombatantCard({
             onClick={onDuplicate}
             className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-1 text-xs hover:bg-[var(--bg-surface)]"
           >
-            <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
 
           <button
@@ -95,7 +95,7 @@ export function CombatantCard({
             onClick={onRemove}
             className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-1 text-xs text-red-400 hover:bg-[var(--bg-surface)]"
           >
-            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
       </div>

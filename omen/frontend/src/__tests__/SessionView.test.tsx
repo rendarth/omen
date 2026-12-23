@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SessionView } from "../entities/EntityDetails";
+import { SessionView } from "../entities/SessionFolio";
 import * as api from "../api";
 
 vi.mock("../api", async () => {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdHocPanel } from "./adhoc/AdHocPanel";
 import { AdventureRailPanel } from "./AdventureRailPanel";
-import { BestiaryPanel } from "./bestiary/BestiaryPanel";
+import { BestiaryFolio } from "./bestiary/BestiaryFolio";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { PageHeader } from "./components/PageHeader";
-import { EncounterPanel } from "./encounters/EncounterPanel";
+import { EncounterFolio } from "./encounters/EncounterFolio";
 import { AudioDockProvider } from "./audio/AudioDockContext";
 import { CampaignEntitiesPanel } from "./CampaignEntitiesPanel";
 import { DiceRollerProvider, useDiceRoller } from "./dice/DiceRollerContext";
@@ -292,10 +292,10 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
       );
     }
     if (section === "bestiary") {
-      return <BestiaryPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+      return <BestiaryFolio key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (section === "encounters") {
-      return <EncounterPanel key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
+      return <EncounterFolio key={activeCampaign.slug} campaignSlug={activeCampaign.slug} />;
     }
     if (section === "rail") {
       return (
