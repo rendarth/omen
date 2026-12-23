@@ -18,6 +18,7 @@ import {
 } from "./ui";
 import { RollTriggerButton } from "../dice/RollTriggerButton";
 import { SessionZeroPanel } from "./SessionZeroPanel";
+import { InlineProseSection } from "../workspace/InlineProseSection";
 import type { DetailProps } from "./types";
 import { useTerms } from "../terminology";
 import {
@@ -100,20 +101,56 @@ export function SessionView({
       )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
       <Card variant="elevated" bodyClassName="space-y-5">
-        <EditorialSection
+        <InlineProseSection
           heading={`Pre-${label} Prep`}
           content={detail.prep}
           emptyLabel="No prep notes recorded."
+          onSave={async (nextPrep) => {
+            const updated = await updateSession(ctx.campaignSlug, detail.slug, {
+              title: detail.title,
+              session_number: detail.session_number,
+              visibility: detail.visibility,
+              prep: nextPrep,
+              play_log: detail.play_log,
+              recap: detail.recap,
+              dm_only_notes: detail.dm_only_notes,
+            });
+            onDetailUpdated?.(updated);
+          }}
         />
-        <EditorialSection
+        <InlineProseSection
           heading="Live Play Log"
           content={detail.play_log}
           emptyLabel="No play log entries yet."
+          onSave={async (nextPlayLog) => {
+            const updated = await updateSession(ctx.campaignSlug, detail.slug, {
+              title: detail.title,
+              session_number: detail.session_number,
+              visibility: detail.visibility,
+              prep: detail.prep,
+              play_log: nextPlayLog,
+              recap: detail.recap,
+              dm_only_notes: detail.dm_only_notes,
+            });
+            onDetailUpdated?.(updated);
+          }}
         />
-        <EditorialSection
+        <InlineProseSection
           heading={`Post-${label} Recap`}
           content={detail.recap}
           emptyLabel="No recap written yet."
+          onSave={async (nextRecap) => {
+            const updated = await updateSession(ctx.campaignSlug, detail.slug, {
+              title: detail.title,
+              session_number: detail.session_number,
+              visibility: detail.visibility,
+              prep: detail.prep,
+              play_log: detail.play_log,
+              recap: nextRecap,
+              dm_only_notes: detail.dm_only_notes,
+            });
+            onDetailUpdated?.(updated);
+          }}
         />
       </Card>
 

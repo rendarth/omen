@@ -5,6 +5,7 @@ import { DocumentViewToggle } from "../DocumentViewToggle";
 import { useOptionalDiceRoller } from "../dice/DiceRollerContext";
 import type { EntityKind } from "./entityKinds";
 import { GenerateNextSessionPanel } from "./GenerateNextSessionPanel";
+import { AdventureRailRibbon } from "../workspace/AdventureRailRibbon";
 import { useTerms } from "../terminology";
 import { entityLabels } from "./types";
 import type { EntityContext } from "./types";
@@ -281,6 +282,17 @@ export function EntityWorkspace<
           </button>
         </div>
       </div>
+
+      {kind.tab === "sessions" && (
+        <AdventureRailRibbon
+          campaignSlug={campaignSlug}
+          previousSessionSlug={previousSessionSlug}
+          onOpenGenerateNextSession={() => setGenerateOpen((open) => !open)}
+          onSessionGenerated={(created) =>
+            handleGenerateNextSession(created as unknown as D)
+          }
+        />
+      )}
 
       {kind.tab === "sessions" && generateOpen && previousSessionSlug && (
         <GenerateNextSessionPanel
