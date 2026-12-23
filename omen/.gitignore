@@ -10,5 +10,7 @@ __pycache__/
 node_modules
 dist/
 
-# Local runtime workspace
+# Local runtime workspace & screenshots
 /workspace/
+/backend/workspace/
+/screenshots/

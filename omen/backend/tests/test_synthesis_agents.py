@@ -205,3 +205,57 @@ def test_resolve_effective_tone_layering_and_precedence() -> None:
     assert "tense" in resolved_session
     assert "Claustrophobic dungeon crawl" in resolved_session
     assert "Gallows humor" not in resolved_session
+
+
+def test_synthesis_inherits_campaign_tone_and_agents_and_respects_session_override(
+    tmp_path: Path,
+) -> None:
+    client, fake_llm = _make_app_with_fake_llm(tmp_path)
+
+    client.post(
+        "/api/campaigns",
+        json={
+            "name": "Misty Peaks",
+            "system_profile": "dnd5e",
+            "default_tone": {
+                "tags": ["noir", "grim"],
+                "vibe_note": "Rain-slicked cobblestones.",
+            },
+            "synthesis_agents": {
+                "session_synthesis": "tavern-bard",
+            },
+        },
+    )
+
+    # 1. Synthesize Session 0 (no tone_override) -> inherits Campaign default_tone & tavern-bard
+    res_inherited = client.post(
+        "/api/campaigns/misty-peaks/sessions/session-0/synthesize",
+        json={"target": "prep"},
+    )
+    assert res_inherited.status_code == 200
+    assert res_inherited.json()["agent_id"] == "tavern-bard"
+    system_prompt_1 = fake_llm.calls[-1].messages[0]["content"]
+    assert "Rain-slicked cobblestones." in system_prompt_1
+    assert "noir" in system_prompt_1
+
+    # 2. Create Session 1 with tone_override -> overrides Campaign default_tone
+    s1 = client.post(
+        "/api/campaigns/misty-peaks/sessions",
+        json={
+            "title": "Festival Day",
+            "session_number": 1,
+            "tone_override": {
+                "tags": ["funny"],
+                "vibe_note": "Slapstick pie-eating contest.",
+            },
+        },
+    ).json()
+    res_override = client.post(
+        f"/api/campaigns/misty-peaks/sessions/{s1['slug']}/synthesize",
+        json={"target": "prep", "agent_id": "lorekeeper"},
+    )
+    assert res_override.status_code == 200
+    assert res_override.json()["agent_id"] == "lorekeeper"
+    system_prompt_2 = fake_llm.calls[-1].messages[0]["content"]
+    assert "Slapstick pie-eating contest." in system_prompt_2
+    assert "Rain-slicked cobblestones." not in system_prompt_2
