@@ -7,6 +7,7 @@ import {
   detachSourcebookFromProfile,
   listCampaignSourcebooks,
   listSourcebooks,
+  resyncSourcebook,
   searchCampaignSourcebooks,
   searchSourcebooks,
   updateSourcebookTags,
@@ -61,7 +62,9 @@ export function SourcebookLibraryPanel({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resyncingId, setResyncingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const hasCampaignContext = Boolean(campaignSlug && profileId);
   const [query, setQuery] = useState("");
@@ -106,9 +109,22 @@ export function SourcebookLibraryPanel({
     if (!file) return;
     setUploading(true);
     setError(null);
+    setStatusMessage(null);
     try {
-      const created = await uploadSourcebook(file, uploadTags);
+      const created = campaignSlug
+        ? await uploadSourcebook(file, uploadTags, campaignSlug)
+        : await uploadSourcebook(file, uploadTags);
       setLibrary((prev) => [created, ...prev]);
+      if (campaignSlug) {
+        setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
+      }
+      if (created.parse_warning) {
+        setError(created.parse_warning);
+      } else if (created.bestiary_entries_synced && created.bestiary_entries_synced > 0) {
+        setStatusMessage(
+          `Indexed ${created.filename} and populated ${created.bestiary_entries_synced} ${terms.bestiary} ${created.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
+        );
+      }
       setUploadTags([]);
     } catch (err) {
       setError(
@@ -160,7 +176,14 @@ export function SourcebookLibraryPanel({
       } else if (attached) {
         await detachSourcebookFromCampaign(campaignSlug, book.id);
       } else {
-        await attachSourcebookToCampaign(campaignSlug, book.id);
+        const synced = await attachSourcebookToCampaign(campaignSlug, book.id);
+        if (synced.parse_warning) {
+          setError(synced.parse_warning);
+        } else if (synced.bestiary_entries_synced && synced.bestiary_entries_synced > 0) {
+          setStatusMessage(
+            `Attached ${book.filename} and populated ${synced.bestiary_entries_synced} ${terms.bestiary} ${synced.bestiary_entries_synced === 1 ? "entry" : "entries"}.`
+          );
+        }
       }
       setCampaignBooks(await listCampaignSourcebooks(campaignSlug));
     } catch (err) {
@@ -169,6 +192,35 @@ export function SourcebookLibraryPanel({
       );
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleResync = async (book: SourcebookSummary) => {
+    setBusyId(book.id);
+    setResyncingId(book.id);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await resyncSourcebook(book.id, campaignSlug);
+      setLibrary((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
+      if (updated.parse_warning) {
+        setError(updated.parse_warning);
+      } else {
+        const bestiaryNote =
+          updated.bestiary_entries_synced && updated.bestiary_entries_synced > 0
+            ? `, ${updated.bestiary_entries_synced} ${terms.bestiary} ${updated.bestiary_entries_synced === 1 ? "entry" : "entries"}`
+            : "";
+        setStatusMessage(
+          `Resynced ${updated.filename} (${updated.chunk_count} ${updated.chunk_count === 1 ? "chunk" : "chunks"}${bestiaryNote}).`
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to resync Sourcebook."
+      );
+    } finally {
+      setBusyId(null);
+      setResyncingId(null);
     }
   };
 
@@ -222,6 +274,20 @@ export function SourcebookLibraryPanel({
           }}
         >
           {error}
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="border px-3 py-2 text-sm"
+          style={{
+            borderColor: "var(--accent-primary)",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--text-primary)",
+          }}
+        >
+          {statusMessage}
         </div>
       )}
 
@@ -373,6 +439,18 @@ export function SourcebookLibraryPanel({
                         </button>
                       </>
                     )}
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void handleResync(book)}
+                      className="border px-2 py-1 disabled:opacity-50"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      {resyncingId === book.id ? "Resyncing..." : "Force Resync"}
+                    </button>
                     <button
                       type="button"
                       disabled={disabled}

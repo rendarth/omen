@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from omen.adhoc import register_adhoc_routes
 from omen.adventure_rail import AdventureRailStore, gather_synthesis_context
-from omen.bestiary import build_bestiary_router
+from omen.bestiary import BestiaryStore, build_bestiary_router
 from omen.campaign_routes import build_campaign_router
 from omen.campaigns import CampaignNotFoundError, CampaignStore
 from omen.credentials import CredentialsStore
@@ -278,6 +278,7 @@ def create_app(
             sourcebooks=sourcebooks,
             require_profile=_require_profile,
             campaigns=store,
+            bestiary=BestiaryStore(store, profiles),
         )
     )
 

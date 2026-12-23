@@ -4,7 +4,9 @@ import pytest
 from fakes import FakeLLMProvider
 from fastapi.testclient import TestClient
 
+from omen.llm import LLMConfigStore
 from omen.main import create_app
+from omen.models import LLMConfigUpdate
 
 
 def test_llm_recommended_presets_and_overrides(tmp_path: Path) -> None:
@@ -403,3 +405,40 @@ def test_ollama_base_url_gui_over_env_precedence_and_clear(
     monkeypatch.delenv("OMEN_OLLAMA_BASE_URL", raising=False)
     assert client.get("/api/llm/config").json()["ollama_base_url"] == "http://localhost:11434"
     assert client.get("/api/llm/config/effective").json()["api_base"] == "http://localhost:11434"
+
+
+def test_llm_config_store_respects_container_env_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_LLM_MODE", "local")
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://ollama:11434")
+    monkeypatch.setenv("OMEN_DEFAULT_NPC_DIALOGUE_MODEL", "ollama/rocinante-12b")
+    monkeypatch.setenv("OMEN_DEFAULT_SYNTHESIS_MODEL", "ollama/rocinante-12b")
+
+    store = LLMConfigStore(tmp_path)
+    effective = store.resolve("dnd5e")
+
+    assert effective.mode == "local"
+    assert effective.api_base == "http://ollama:11434"
+    assert effective.npc_dialogue == "ollama/rocinante-12b"
+    assert effective.synthesis == "ollama/rocinante-12b"
+
+
+def test_llm_config_store_saved_overrides_beat_env_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_LLM_MODE", "local")
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://ollama:11434")
+    monkeypatch.setenv("OMEN_DEFAULT_NPC_DIALOGUE_MODEL", "ollama/rocinante-12b")
+
+    store = LLMConfigStore(tmp_path)
+    store.update(
+        LLMConfigUpdate(
+            api_base="http://custom-ollama:11434",
+            global_overrides={"npc_dialogue": "ollama/llama3.1:8b"},
+        )
+    )
+    effective = store.resolve("dnd5e")
+
+    assert effective.api_base == "http://custom-ollama:11434"
+    assert effective.npc_dialogue == "ollama/llama3.1:8b"

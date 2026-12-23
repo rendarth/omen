@@ -12,12 +12,16 @@ export async function listSourcebooks(): Promise<SourcebookSummary[]> {
 
 export async function uploadSourcebook(
   file: File,
-  tags: string[] = []
+  tags: string[] = [],
+  campaignSlug?: string
 ): Promise<SourcebookSummary> {
   const form = new FormData();
   form.append("file", file);
   for (const tag of tags) {
     form.append("tags", tag);
+  }
+  if (campaignSlug) {
+    form.append("campaign_slug", campaignSlug);
   }
   const res = await fetch("/api/sourcebooks", {
     method: "POST",
@@ -37,6 +41,20 @@ export async function updateSourcebookTags(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tags }),
     }
+  );
+  return handleResponse<SourcebookSummary>(res);
+}
+
+export async function resyncSourcebook(
+  sourcebookId: string,
+  campaignSlug?: string
+): Promise<SourcebookSummary> {
+  const params = campaignSlug
+    ? `?campaign_slug=${encodeURIComponent(campaignSlug)}`
+    : "";
+  const res = await fetch(
+    `/api/sourcebooks/${encodeURIComponent(sourcebookId)}/resync${params}`,
+    { method: "POST" }
   );
   return handleResponse<SourcebookSummary>(res);
 }

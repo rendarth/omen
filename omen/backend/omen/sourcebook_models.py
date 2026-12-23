@@ -11,6 +11,8 @@ class SourcebookSummary(BaseModel):
     tags: list[str] = Field(default_factory=list)
     visibility: str = DM_ONLY
     created_at: str
+    bestiary_entries_synced: int = 0
+    parse_warning: str | None = None
 
 
 class CampaignSourcebookSummary(SourcebookSummary):

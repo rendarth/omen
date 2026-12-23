@@ -1,7 +1,5 @@
 import type { CampaignDetail, SystemProfile } from "../api";
 import { Card } from "../components/Card";
-import { SourcebookLibraryPanel } from "../SourcebookLibraryPanel";
-import { useTerms } from "../terminology";
 
 interface SystemProfileSelectProps {
   ariaLabel: string;
@@ -53,7 +51,6 @@ export function ProfileSection({
   systemProfiles,
   onRequestSwitch,
 }: ProfileSectionProps) {
-  const { rulebooks: rulebooksLabel } = useTerms();
   return (
   <div className="space-y-8">
     <header
@@ -73,7 +70,7 @@ export function ProfileSection({
         className="mt-1 text-3xl font-medium"
         style={{ fontFamily: "var(--font-display)" }}
       >
-        System Profile & {rulebooksLabel}
+        System Profile
       </h1>
     </header>
 
@@ -100,14 +97,6 @@ export function ProfileSection({
         />
       </div>
     </Card>
-
-    <SourcebookLibraryPanel
-      key={`${campaign.slug}-${campaign.system_profile}`}
-      profileId={campaign.system_profile}
-      profileName={activeProfile?.name ?? campaign.system_profile}
-      campaignSlug={campaign.slug}
-      campaignName={campaign.name}
-    />
   </div>
   );
 }

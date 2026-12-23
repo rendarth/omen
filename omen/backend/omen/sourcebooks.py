@@ -18,6 +18,7 @@ from omen.models import (
 )
 from omen.sourcebook_extract import (
     EmbeddingProvider,
+    ExtractedChunk,
     HashEmbeddingProvider,
     InvalidSourcebookTagError,
     SourcebookNotFoundError,
@@ -142,6 +143,30 @@ class SourcebookStore:
             created_at=row["created_at"],
         )
 
+    @staticmethod
+    def _insert_chunks(
+        conn: sqlite3.Connection,
+        sourcebook_id: str,
+        filename: str,
+        chunks: list[ExtractedChunk],
+        embeddings: list[list[float]],
+    ) -> None:
+        for chunk, embedding in zip(chunks, embeddings, strict=True):
+            cursor = conn.execute(
+                "INSERT INTO sourcebook_chunks (sourcebook_id, filename, page, chunk_index, content)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (sourcebook_id, filename, chunk.page, chunk.chunk_index, chunk.content),
+            )
+            chunk_id = cursor.lastrowid
+            conn.execute(
+                "INSERT INTO sourcebook_chunks_fts(rowid, content) VALUES (?, ?)",
+                (chunk_id, chunk.content),
+            )
+            conn.execute(
+                "INSERT INTO sourcebook_chunks_vec(chunk_id, embedding) VALUES (?, ?)",
+                (chunk_id, _serialize_f32(embedding)),
+            )
+
     def ingest(
         self,
         filename: str,
@@ -180,21 +205,7 @@ class SourcebookStore:
                         "INSERT INTO sourcebook_attachments VALUES (?, 'system_profile', ?)",
                         (sourcebook_id, attach_system_profile),
                     )
-                for chunk, embedding in zip(chunks, embeddings, strict=True):
-                    cursor = conn.execute(
-                        "INSERT INTO sourcebook_chunks (sourcebook_id, filename, page, chunk_index, content)"
-                        " VALUES (?, ?, ?, ?, ?)",
-                        (sourcebook_id, filename, chunk.page, chunk.chunk_index, chunk.content),
-                    )
-                    chunk_id = cursor.lastrowid
-                    conn.execute(
-                        "INSERT INTO sourcebook_chunks_fts(rowid, content) VALUES (?, ?)",
-                        (chunk_id, chunk.content),
-                    )
-                    conn.execute(
-                        "INSERT INTO sourcebook_chunks_vec(chunk_id, embedding) VALUES (?, ?)",
-                        (chunk_id, _serialize_f32(embedding)),
-                    )
+                self._insert_chunks(conn, sourcebook_id, filename, chunks, embeddings)
 
         return SourcebookSummary(
             id=sourcebook_id,
@@ -498,3 +509,78 @@ class SourcebookStore:
                 }
                 for row in rows
             ]
+
+    def get_full_text(self, sourcebook_id: str) -> tuple[str, str]:
+        """Return ``(filename, full_text)`` for a sourcebook, joined from its chunks."""
+        if not self._db_path.exists():
+            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT filename FROM sourcebooks WHERE id = ?",
+                (sourcebook_id,),
+            ).fetchone()
+            if row is None:
+                raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+            filename = str(row["filename"])
+            chunk_rows = conn.execute(
+                "SELECT content FROM sourcebook_chunks WHERE sourcebook_id = ? ORDER BY chunk_index",
+                (sourcebook_id,),
+            ).fetchall()
+        full_text = "\n\n".join(str(r["content"]) for r in chunk_rows)
+        return filename, full_text
+
+    def resync(self, sourcebook_id: str) -> SourcebookSummary:
+        """Re-extract and re-index a sourcebook from its persisted file on disk."""
+        if not self._db_path.exists():
+            raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT id, filename, content_type, chunk_count, tags, created_at"
+                " FROM sourcebooks WHERE id = ?",
+                (sourcebook_id,),
+            ).fetchone()
+            if row is None:
+                raise SourcebookNotFoundError(f"Sourcebook '{sourcebook_id}' not found.")
+            filename = str(row["filename"])
+            content_type = str(row["content_type"])
+            tags = list(json.loads(row["tags"])) if row["tags"] else []
+            created_at = str(row["created_at"])
+
+            source_path = self._source_file_path(sourcebook_id, filename)
+            if not source_path.is_file():
+                raise UnsupportedSourcebookError(
+                    f"Source file for '{filename}' is missing on disk and cannot be resynced."
+                )
+            data = source_path.read_bytes()
+            chunks = extract_sourcebook_chunks(filename, data)
+            embeddings = self._embedder.embed([c.content for c in chunks])
+
+            with conn:
+                old_chunk_ids = [
+                    r["id"]
+                    for r in conn.execute(
+                        "SELECT id FROM sourcebook_chunks WHERE sourcebook_id = ?",
+                        (sourcebook_id,),
+                    ).fetchall()
+                ]
+                for cid in old_chunk_ids:
+                    conn.execute("DELETE FROM sourcebook_chunks_fts WHERE rowid = ?", (cid,))
+                    conn.execute("DELETE FROM sourcebook_chunks_vec WHERE chunk_id = ?", (cid,))
+                conn.execute(
+                    "DELETE FROM sourcebook_chunks WHERE sourcebook_id = ?",
+                    (sourcebook_id,),
+                )
+                self._insert_chunks(conn, sourcebook_id, filename, chunks, embeddings)
+                conn.execute(
+                    "UPDATE sourcebooks SET chunk_count = ? WHERE id = ?",
+                    (len(chunks), sourcebook_id),
+                )
+
+        return SourcebookSummary(
+            id=sourcebook_id,
+            filename=filename,
+            content_type=content_type,
+            chunk_count=len(chunks),
+            tags=tags,
+            created_at=created_at,
+        )

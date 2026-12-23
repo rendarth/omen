@@ -238,3 +238,164 @@ def test_generate_next_session_422_for_invalid_payload(client: TestClient) -> No
         json={},
     )
     assert res.status_code == 422
+
+
+def test_create_campaign_persists_tone_seeds_agents_and_creates_session_0(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    res = client.post(
+        "/api/campaigns",
+        json={
+            "name": "Curse of Ravenloft",
+            "description": "Gothic horror in the mists.",
+            "system_profile": "dnd5e",
+            "default_tone": {
+                "tags": ["serious", "grim"],
+                "vibe_note": "Candlelit dread with dry gallows humor.",
+            },
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["slug"] == "curse-of-ravenloft"
+    assert body["system_profile"] == "dnd5e"
+    assert body["default_tone"] == {
+        "tags": ["serious", "grim"],
+        "vibe_note": "Candlelit dread with dry gallows humor.",
+    }
+    assert body["synthesis_agents"] == {
+        "session_synthesis": "lorekeeper",
+        "hook_synthesis": "tavern-bard",
+        "quest_thread_builder": "guildmaster",
+    }
+    assert body["initial_session_slug"] == "session-0"
+
+    campaign_md = (workspace_dir / "curse-of-ravenloft" / "campaign.md").read_text(encoding="utf-8")
+    assert "Candlelit dread with dry gallows humor." in campaign_md
+    assert "lorekeeper" in campaign_md
+
+    get_res = client.get("/api/campaigns/curse-of-ravenloft")
+    assert get_res.status_code == 200
+    assert get_res.json()["default_tone"] == body["default_tone"]
+    assert get_res.json()["synthesis_agents"] == body["synthesis_agents"]
+
+    list_res = client.get("/api/campaigns")
+    assert list_res.status_code == 200
+    assert list_res.json()[0]["default_tone"] == body["default_tone"]
+    assert list_res.json()[0]["synthesis_agents"] == body["synthesis_agents"]
+
+    sessions_res = client.get("/api/campaigns/curse-of-ravenloft/sessions")
+    assert sessions_res.status_code == 200
+    sessions = sessions_res.json()
+    assert len(sessions) == 1
+    assert sessions[0]["slug"] == "session-0"
+    assert sessions[0]["title"] == "Session 0"
+    assert sessions[0]["session_number"] == 0
+    assert (workspace_dir / "curse-of-ravenloft" / "sessions" / "session-0.md").is_file()
+
+
+def test_update_campaign_tone_and_agents_preserves_hand_edited_markdown(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    client.post(
+        "/api/campaigns",
+        json={"name": "Ashen Vale", "description": "Initial desc.", "system_profile": "dnd5e"},
+    )
+
+    campaign_md_path = workspace_dir / "ashen-vale" / "campaign.md"
+    raw = campaign_md_path.read_text(encoding="utf-8")
+    raw = raw.replace("created_at:", "custom_table_rule: gritty-rest\ncreated_at:", 1)
+    raw = raw + "\n## House Rules\n\nNo flanking.\n"
+    campaign_md_path.write_text(raw, encoding="utf-8")
+
+    patch_res = client.patch(
+        "/api/campaigns/ashen-vale",
+        json={
+            "default_tone": {
+                "tags": ["funny", "outlandish"],
+                "vibe_note": "Monty Python meets dungeon crawl.",
+            },
+            "synthesis_agents": {
+                "session_synthesis": "tavern-bard",
+                "hook_synthesis": "lorekeeper",
+            },
+        },
+    )
+    assert patch_res.status_code == 200
+    updated = patch_res.json()
+    assert updated["default_tone"] == {
+        "tags": ["funny", "outlandish"],
+        "vibe_note": "Monty Python meets dungeon crawl.",
+    }
+    assert updated["synthesis_agents"] == {
+        "session_synthesis": "tavern-bard",
+        "hook_synthesis": "lorekeeper",
+        "quest_thread_builder": "guildmaster",
+    }
+
+    updated_md = campaign_md_path.read_text(encoding="utf-8")
+    assert "custom_table_rule: gritty-rest" in updated_md
+    assert "## House Rules" in updated_md
+    assert "No flanking." in updated_md
+
+    bad_agent = client.patch(
+        "/api/campaigns/ashen-vale",
+        json={"synthesis_agents": {"session_synthesis": "nonexistent-agent"}},
+    )
+    assert bad_agent.status_code == 400
+
+    missing = client.patch(
+        "/api/campaigns/does-not-exist",
+        json={"default_tone": {"tags": ["serious"], "vibe_note": ""}},
+    )
+    assert missing.status_code == 404
+
+
+def test_session_tone_override_round_trip_and_clear(
+    client: TestClient, workspace_dir: Path
+) -> None:
+    client.post("/api/campaigns", json={"name": "Tone Test", "system_profile": "dnd5e"})
+
+    create_res = client.post(
+        "/api/campaigns/tone-test/sessions",
+        json={
+            "title": "The Carnival Heist",
+            "session_number": 1,
+            "tone_override": {
+                "tags": ["funny", "whimsical"],
+                "vibe_note": "Lighthearted caper.",
+            },
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["tone_override"] == {
+        "tags": ["funny", "whimsical"],
+        "vibe_note": "Lighthearted caper.",
+    }
+
+    session_md_path = workspace_dir / "tone-test" / "sessions" / f"{created['slug']}.md"
+    raw = session_md_path.read_text(encoding="utf-8")
+    assert "Lighthearted caper." in raw
+
+    list_res = client.get("/api/campaigns/tone-test/sessions")
+    by_slug = {s["slug"]: s for s in list_res.json()}
+    assert by_slug[created["slug"]]["tone_override"] == created["tone_override"]
+    assert by_slug["session-0"]["tone_override"] is None
+
+    session_md_path.write_text(raw + "\n## Custom Props\n\n- Juggling pins\n", encoding="utf-8")
+    clear_res = client.put(
+        f"/api/campaigns/tone-test/sessions/{created['slug']}",
+        json={
+            "title": "The Carnival Heist",
+            "session_number": 1,
+            "tone_override": None,
+        },
+    )
+    assert clear_res.status_code == 200
+    assert clear_res.json()["tone_override"] is None
+
+    updated_raw = session_md_path.read_text(encoding="utf-8")
+    assert "tone_override" not in updated_raw
+    assert "## Custom Props" in updated_raw
+    assert "- Juggling pins" in updated_raw
