@@ -15,6 +15,7 @@ Every item is a **blocking** finding unless marked otherwise.
 
 ### Reuse
 - Before adding a helper, constant table, or UI primitive, search for one that does the same job in different words (frontmatter parsing, section lists, CRUD, guards, response handling, HTTP/LLM call setup, form fields). `jscpd` catches textual clones; the reviewer catches paraphrased ones and single-use wrapper aliases. Extend the original.
+- When introducing a shared layout shell (e.g. `SplitLedgerFolio`), export its shared CRUD hook and menu/banner primitives in the same commit so parallel feature slices reuse them instead of duplicating handlers across sibling views.
 - When a refactor introduces a replacement (a context like `useTerms()`, a shared module, a new hook), remove the superseded prop-threading, dead constants, and single-use escape hatches in the same diff.
 
 ### Routes
@@ -29,6 +30,7 @@ Every item is a **blocking** finding unless marked otherwise.
 
 ### Frontend
 - UI follows `docs/ui-design-system.md`. Interactive widgets use the correct complete ARIA pattern or native elements; partial patterns (tabs without tabpanel/keyboard) are findings.
+- Solid accent/danger buttons use `PRIMARY_BTN_STYLE` (`color: "var(--bg-canvas)"`), never `#ffffff` with `// color-ok` (bright System Profile accents like `mork-borg`, `cy-borg`, and `dnd5e` fail contrast against white).
 - State that resets on a key change uses a `key` prop or derived state, not an effect. The existing `eslint-disable` sites are debt: touching one means removing it.
 - Mechanical checks in `scripts/check_standards.py` enforce that every `var(--...)` CSS token is declared in `frontend/src/index.css` and that `frontend/src/` uses `OMEN_`-prefixed env-var names (`OMEN_OLLAMA_BASE_URL`, `OMEN_LOCAL_TTS_URL`, `OMEN_PIPER_MODEL`).
 

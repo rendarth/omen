@@ -45,9 +45,9 @@ run frontend/node_modules/.bin/jscpd --config .jscpd.json
   run npm run -s typecheck
   if [ "$FAST" -eq 0 ]; then
     if [ -t 1 ]; then
-      run npm test --silent
+      run timeout 60 npm test --silent
     else
-      run npm test --silent -- --reporter=dot
+      run timeout 60 npm test --silent -- --reporter=dot
     fi
   fi )
 echo "check: all green"
