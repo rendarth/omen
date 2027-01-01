@@ -41,7 +41,10 @@ NOQA_RE = re.compile(r"#\s*noqa\b(?P<rest>.*)$")
 S101_RE = re.compile(r"\bS101\b")
 EFFECT_DISABLE_RE = re.compile(r"eslint-disable.*react-hooks/set-state-in-effect")
 STRING_RE = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`")
-JSX_TEXT_RE = re.compile(r">([^<>{}\n]+)<|>([^<>{}\n]+)$|^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*)$")
+JSX_TEXT_RE = re.compile(
+    r">([^<>{}\n]+)<|>([^<>{}\n]+)$|"
+    r"^\s*([A-Za-z][^<>{}=;()\"'`?:,\n]*(?:\s+\([^<>{}=;()\"'`?:,\n]*\)[^<>{}=;()\"'`?:,\n]*)*)$"
+)
 HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b")
 CSS_TOKEN_DECL_RE = re.compile(r"(--[a-z0-9-]+)\s*:")
 CSS_TOKEN_REF_RE = re.compile(r"var\(\s*(--[a-z0-9-]+)\b")
@@ -121,7 +124,8 @@ def literals(line: str, *, is_tsx: bool) -> list[str]:
     for raw in STRING_RE.findall(code):
         found.append(INTERP_RE.sub("", raw) if raw.startswith("`") else raw)
     if is_tsx:
-        for m in JSX_TEXT_RE.finditer(re.sub(r"\{[^{}]*\}", " ", code)):
+        jsx_code = re.sub(r"=>|>=|->", "  ", re.sub(r"\{[^{}]*\}", " ", code))
+        for m in JSX_TEXT_RE.finditer(jsx_code):
             found.append(m.group(1) or m.group(2) or m.group(3) or "")
     return found
 

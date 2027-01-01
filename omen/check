@@ -5,9 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 FAST=0
-if [ "${1:-}" = "--fast" ]; then
-  FAST=1
-fi
+KEEP_GOING=0
+for arg in "$@"; do
+  case "$arg" in
+    --fast) FAST=1 ;;
+    --keep-going) KEEP_GOING=1 ;;
+    *) echo "error: unknown flag: $arg" >&2; exit 2 ;;
+  esac
+done
 
 # Worktrees symlink backend/.venv from the main checkout, whose editable install
 # still maps `omen` to the main tree. Prepend this tree's backend/ so pytest, mypy
@@ -17,7 +22,15 @@ export PYTHONPATH="$(pwd)/backend${PYTHONPATH:+:$PYTHONPATH}"
 
 PY="backend/.venv/bin"
 [ -x "$PY/ruff" ] || PY=""   # fall back to PATH (CI)
-run() { echo "==> $*"; "$@"; }
+FAILED=0
+run() {
+  echo "==> $*"
+  if [ "$KEEP_GOING" -eq 1 ]; then
+    "$@" || FAILED=1
+  else
+    "$@"
+  fi
+}
 
 PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
 run "$PYBIN" scripts/check_standards.py
@@ -39,15 +52,17 @@ run frontend/node_modules/.bin/jscpd --config .jscpd.json
   run ${PY:+../$PY/}mypy
   if [ "$FAST" -eq 0 ]; then
     run ${PY:+../$PY/}pytest -q
-  fi )
+  fi
+  exit "$FAILED" ) || FAILED=1
 ( cd frontend
   run npm run -s lint
   run npm run -s typecheck
   if [ "$FAST" -eq 0 ]; then
-    if [ -t 1 ]; then
-      run timeout 60 npm test --silent
-    else
-      run timeout 60 npm test --silent -- --reporter=dot
-    fi
-  fi )
+    run timeout 60 npm test --silent -- --reporter=dot
+  fi
+  exit "$FAILED" ) || FAILED=1
+if [ "$FAILED" -ne 0 ]; then
+  echo "check: FAILED" >&2
+  exit 1
+fi
 echo "check: all green"

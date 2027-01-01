@@ -3,6 +3,21 @@ from urllib.parse import urlparse
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from omen.bestiary_models import (
+    BestiaryDraftRequest as BestiaryDraftRequest,
+)
+from omen.bestiary_models import (
+    BestiaryDraftResponse as BestiaryDraftResponse,
+)
+from omen.bestiary_models import (
+    BestiaryEntryDetail as BestiaryEntryDetail,
+)
+from omen.bestiary_models import (
+    BestiaryEntryWrite as BestiaryEntryWrite,
+)
+from omen.bestiary_models import (
+    BestiarySource as BestiarySource,
+)
 from omen.off_script import OffScriptDetection
 from omen.sourcebook_models import (
     CampaignSourcebookSummary as CampaignSourcebookSummary,
@@ -17,17 +32,9 @@ from omen.sourcebook_models import (
     SourcebookTagsUpdate as SourcebookTagsUpdate,
 )
 from omen.spoiler_gate import validate_visibility
+from omen.validation import NonBlankStr as NonBlankStr
 
 VisibilityTag = Annotated[str, AfterValidator(validate_visibility)]
-
-
-def _require_non_blank(value: str) -> str:
-    if not value.strip():
-        raise ValueError("value must not be blank")
-    return value
-
-
-NonBlankStr = Annotated[str, AfterValidator(_require_non_blank)]
 
 
 def _validate_api_base(value: str | None) -> str | None:
@@ -471,6 +478,23 @@ class StarterContentRequest(BaseModel):
     include_plot_threads: bool = True
 
 
+class PCCloneRequest(BaseModel):
+    source_campaign_slug: str = Field(min_length=1, max_length=120)
+    source_pc_slug: str = Field(min_length=1, max_length=120)
+
+
+class PCImportRequest(BaseModel):
+    filename: str = Field(default="", max_length=255)
+    content: str = Field(min_length=1, max_length=200000)
+
+
+class PCImportResponse(BaseModel):
+    pc: PCDetail
+    profile_mismatch: bool = False
+    source_profile: str | None = None
+    target_profile: str | None = None
+
+
 class StarterContentResponse(BaseModel):
     npcs: list[NPCWrite] = Field(default_factory=list)
     quests: list[QuestWrite] = Field(default_factory=list)
@@ -539,51 +563,6 @@ class TTSConfigResponse(BaseModel):
     piper_model: str | None = None
     local_tts_url_source: TTSSettingSource = "unset"
     piper_model_source: TTSSettingSource = "unset"
-
-
-BestiarySource = Literal["system_profile", "override", "campaign"]
-
-
-class BestiaryEntryWrite(BaseModel):
-    slug: str | None = None
-    name: NonBlankStr = Field(..., min_length=1, max_length=200)
-    role: str = Field(default="", max_length=120)
-    threat_value: float = Field(default=1.0, ge=0.0)
-    max_hp: int = Field(..., ge=1)
-    hp_dice: str | None = None
-    defense: str | int | None = None
-    attacks: list[str] = Field(default_factory=list)
-    stats: dict[str, Any] = Field(default_factory=dict)
-    tags: list[str] = Field(default_factory=list)
-    notes: str = ""
-
-
-class BestiaryEntryDetail(BaseModel):
-    id: str
-    slug: str
-    name: str
-    role: str = ""
-    threat_value: float = 1.0
-    max_hp: int
-    hp_dice: str | None = None
-    defense: str | int | None = None
-    attacks: list[str] = Field(default_factory=list)
-    stats: dict[str, Any] = Field(default_factory=dict)
-    tags: list[str] = Field(default_factory=list)
-    notes: str = ""
-    source: BestiarySource
-    markdown: str = ""
-
-
-class BestiaryDraftRequest(BaseModel):
-    prompt: NonBlankStr = Field(..., min_length=1, max_length=2000)
-    use_rulebooks: bool = True
-    model: str | None = None
-
-
-class BestiaryDraftResponse(BaseModel):
-    draft: BestiaryEntryWrite
-    rulebook_citations: list[str] = Field(default_factory=list)
 
 
 class TTSConfigUpdate(BaseModel):

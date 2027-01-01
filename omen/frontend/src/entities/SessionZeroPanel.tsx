@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  createPC,
-  listPCs,
-  promoteAdHocCharacter,
-  rollAdHocCharacter,
+  getNPC,
+  listNPCs,
   synthesizeSessionZeroHooks,
+  updateNPC,
   updateSession,
-  type AdHocCharacterResponse,
-  type PCSummary,
+  type NPCDetail,
+  type NPCSummary,
   type SessionDetail,
 } from "../api";
+import { SessionZeroPcSection } from "./SessionZeroPcSection";
 import { StarterContentCards } from "./StarterContentCards";
 import type { EntityContext } from "./types";
 import { useTerms } from "../terminology";
@@ -50,22 +50,17 @@ export function SessionZeroPanel({
   const [hookError, setHookError] = useState<string | null>(null);
   const [hookSuccess, setHookSuccess] = useState<string | null>(null);
 
-  // Starting Party (PCs) state
-  const [pcs, setPcs] = useState<PCSummary[]>([]);
-  const [pcName, setPcName] = useState("");
-  const [pcLevel, setPcLevel] = useState("1");
-  const [pcHpMax, setPcHpMax] = useState("10");
-  const [creatingPc, setCreatingPc] = useState(false);
-  const [rollingPc, setRollingPc] = useState(false);
-  const [savingRolledPc, setSavingRolledPc] = useState(false);
-  const [rolledPc, setRolledPc] = useState<AdHocCharacterResponse | null>(null);
-  const [pcError, setPcError] = useState<string | null>(null);
+  // Starter NPCs quick-tweak before Session 1
+  const [npcs, setNpcs] = useState<NPCSummary[]>([]);
+  const [editingNpc, setEditingNpc] = useState<NPCDetail | null>(null);
+  const [savingNpc, setSavingNpc] = useState(false);
+  const [npcError, setNpcError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void listPCs(ctx.campaignSlug)
+    void listNPCs(ctx.campaignSlug)
       .then((list) => {
-        if (!cancelled) setPcs(list);
+        if (!cancelled) setNpcs(list);
       })
       .catch(() => {
         // Ignore initial load errors
@@ -74,72 +69,6 @@ export function SessionZeroPanel({
       cancelled = true;
     };
   }, [ctx.campaignSlug]);
-
-  async function handleCreatePc(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = pcName.trim();
-    if (!trimmed) return;
-    setCreatingPc(true);
-    setPcError(null);
-    const parsedLevel = Number.parseInt(pcLevel, 10);
-    const parsedHp = Number.parseInt(pcHpMax, 10);
-    try {
-      const created = await createPC(ctx.campaignSlug, {
-        name: trimmed,
-        active: true,
-        level: Number.isNaN(parsedLevel) ? null : parsedLevel,
-        hp_max: Number.isNaN(parsedHp) ? null : parsedHp,
-        hp_current: Number.isNaN(parsedHp) ? null : parsedHp,
-      });
-      setPcs((prev) => [...prev, created]);
-      setPcName("");
-    } catch (err) {
-      setPcError(err instanceof Error ? err.message : `Failed to create ${terms.pc}.`);
-    } finally {
-      setCreatingPc(false);
-    }
-  }
-
-  async function handleRollPc() {
-    setRollingPc(true);
-    setPcError(null);
-    try {
-      const rolled = await rollAdHocCharacter(ctx.campaignSlug, {
-        kind: "pc",
-      });
-      setRolledPc(rolled);
-    } catch (err) {
-      setPcError(err instanceof Error ? err.message : `Failed to roll ${terms.pc}.`);
-    } finally {
-      setRollingPc(false);
-    }
-  }
-
-  async function handleSaveRolledPc() {
-    if (!rolledPc) return;
-    setSavingRolledPc(true);
-    setPcError(null);
-    try {
-      const promoted = await promoteAdHocCharacter(ctx.campaignSlug, {
-        kind: "pc",
-        name: rolledPc.name,
-        hp_current: rolledPc.hp_current,
-        hp_max: rolledPc.hp_max,
-        stats: rolledPc.stats,
-        traits: rolledPc.traits,
-        statuses: rolledPc.statuses,
-      });
-      const promotedPc = promoted.pc;
-      if (promotedPc) {
-        setPcs((prev) => [...prev, promotedPc]);
-      }
-      setRolledPc(null);
-    } catch (err) {
-      setPcError(err instanceof Error ? err.message : `Failed to save rolled ${terms.pc}.`);
-    } finally {
-      setSavingRolledPc(false);
-    }
-  }
 
   async function handleSynthesizeHooks() {
     setSynthesizingHooks(true);
@@ -182,6 +111,50 @@ export function SessionZeroPanel({
       );
     } finally {
       setAppendingPrep(false);
+    }
+  }
+
+  async function handleOpenNpcTweak(slug: string) {
+    setNpcError(null);
+    try {
+      const npc = await getNPC(ctx.campaignSlug, slug);
+      setEditingNpc(npc);
+    } catch (err) {
+      setNpcError(err instanceof Error ? err.message : `Failed to load ${terms.npc}.`);
+    }
+  }
+
+  async function handleSaveNpcTweak(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingNpc) return;
+    setSavingNpc(true);
+    setNpcError(null);
+    try {
+      const updated = await updateNPC(ctx.campaignSlug, editingNpc.slug, {
+        name: editingNpc.name,
+        role: editingNpc.role,
+        visibility: editingNpc.visibility,
+        voice: editingNpc.voice,
+        relationships: editingNpc.relationships,
+        public_knowledge: editingNpc.public_knowledge,
+        dm_only_notes: editingNpc.dm_only_notes,
+        disposition: editingNpc.disposition,
+        resistance: editingNpc.resistance,
+        social_stats: editingNpc.social_stats,
+        roleplay_posture: editingNpc.roleplay_posture,
+      });
+      setNpcs((prev) =>
+        prev.map((item) =>
+          item.slug === updated.slug
+            ? { ...item, name: updated.name, role: updated.role }
+            : item
+        )
+      );
+      setEditingNpc(null);
+    } catch (err) {
+      setNpcError(err instanceof Error ? err.message : `Failed to update ${terms.npc}.`);
+    } finally {
+      setSavingNpc(false);
     }
   }
 
@@ -310,155 +283,163 @@ export function SessionZeroPanel({
       />
 
       {/* Section 3: Starting Party (PCs) */}
+      <SessionZeroPcSection campaignSlug={ctx.campaignSlug} />
+
+      {/* Section 4: Starter NPCs — Tweak Before Session 1 */}
       <div
         className="space-y-3 border-t pt-4"
         style={{ borderColor: "var(--border-subtle)" }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold">Starting Party ({terms.pcs})</h4>
-          <button
-            type="button"
-            onClick={() => void handleRollPc()}
-            disabled={rollingPc}
-            className="rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium"
-            style={{
-              borderColor: "var(--border-subtle)",
-              backgroundColor: "var(--bg-surface)",
-            }}
-          >
-            {rollingPc ? "Rolling..." : `Roll Random ${terms.pc}`}
-          </button>
-        </div>
-
-        <form onSubmit={(e) => void handleCreatePc(e)} className="flex flex-wrap items-end gap-2">
-          <label className="min-w-[160px] flex-1 space-y-1 text-xs">
-            <span style={{ color: "var(--text-secondary)" }}>{terms.pc} Name</span>
-            <input
-              type="text"
-              aria-label={`${terms.pc} Name`}
-              value={pcName}
-              onChange={(e) => setPcName(e.target.value)}
-              placeholder="Character name"
-              className="w-full rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            />
-          </label>
-          <label className="w-20 space-y-1 text-xs">
-            <span style={{ color: "var(--text-secondary)" }}>Level</span>
-            <input
-              type="number"
-              aria-label="Level"
-              value={pcLevel}
-              onChange={(e) => setPcLevel(e.target.value)}
-              className="w-full rounded-[var(--radius-sm)] border px-2 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            />
-          </label>
-          <label className="w-24 space-y-1 text-xs">
-            <span style={{ color: "var(--text-secondary)" }}>Max HP</span>
-            <input
-              type="number"
-              aria-label="Max HP"
-              value={pcHpMax}
-              onChange={(e) => setPcHpMax(e.target.value)}
-              className="w-full rounded-[var(--radius-sm)] border px-2 py-1.5 text-sm"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={creatingPc || !pcName.trim()}
-            className="rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium"
-            style={ACCENT_BTN_STYLE}
-          >
-            {creatingPc ? "Adding..." : `Add ${terms.pc}`}
-          </button>
-        </form>
-
-        {pcError && (
+        <h4 className="text-sm font-semibold">
+          Starter {terms.npcs} (Tweak Before {terms.session} 1)
+        </h4>
+        {npcError && (
           <p role="alert" className="text-xs text-red-400">
-            {pcError}
+            {npcError}
           </p>
         )}
-
-        {rolledPc && (
-          <div
+        {editingNpc && (
+          <form
+            onSubmit={(e) => void handleSaveNpcTweak(e)}
             className="space-y-2 rounded-[var(--radius-sm)] border p-3 text-xs"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{rolledPc.name}</span>
-              {rolledPc.hp_max != null && (
-                <span style={{ color: "var(--text-secondary)" }}>
-                  HP {rolledPc.hp_current ?? rolledPc.hp_max}/{rolledPc.hp_max}
-                </span>
-              )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                aria-label={`Edit ${terms.npc} Name`}
+                value={editingNpc.name}
+                onChange={(e) =>
+                  setEditingNpc({ ...editingNpc, name: e.target.value })
+                }
+                className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              />
+              <input
+                type="text"
+                aria-label={`Edit ${terms.npc} Role`}
+                value={editingNpc.role}
+                onChange={(e) =>
+                  setEditingNpc({ ...editingNpc, role: e.target.value })
+                }
+                className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              />
             </div>
-            {Object.keys(rolledPc.stats).length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(rolledPc.stats).map(([k, v]) => (
-                  <span key={k} className="font-mono">
-                    {k}: {String(v)}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                aria-label={`Edit ${terms.npc} Disposition`}
+                value={editingNpc.disposition ?? ""}
+                placeholder="Disposition"
+                onChange={(e) =>
+                  setEditingNpc({
+                    ...editingNpc,
+                    disposition: e.target.value || null,
+                  })
+                }
+                className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              />
+              <input
+                type="text"
+                aria-label={`Edit ${terms.npc} Resistance`}
+                value={editingNpc.resistance ?? ""}
+                placeholder="Resistance"
+                onChange={(e) =>
+                  setEditingNpc({
+                    ...editingNpc,
+                    resistance: e.target.value || null,
+                  })
+                }
+                className="w-full rounded-[var(--radius-sm)] border px-2 py-1 text-xs"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              />
+            </div>
+            <textarea
+              rows={2}
+              aria-label={`Edit ${terms.npc} Public Knowledge`}
+              value={editingNpc.public_knowledge}
+              onChange={(e) =>
+                setEditingNpc({ ...editingNpc, public_knowledge: e.target.value })
+              }
+              className="w-full rounded-[var(--radius-sm)] border p-2 text-xs"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+              }}
+            />
             <div className="flex gap-2">
               <button
-                type="button"
-                disabled={savingRolledPc}
-                onClick={() => void handleSaveRolledPc()}
+                type="submit"
+                disabled={savingNpc}
                 className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium"
                 style={ACCENT_BTN_STYLE}
               >
-                {savingRolledPc ? "Saving..." : `Save Rolled ${terms.pc}`}
+                {savingNpc ? "Saving..." : `Save ${terms.npc}`}
               </button>
               <button
                 type="button"
-                onClick={() => setRolledPc(null)}
+                onClick={() => setEditingNpc(null)}
                 className="rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs"
                 style={{ borderColor: "var(--border-subtle)" }}
               >
-                Discard Roll
+                Cancel
               </button>
             </div>
-          </div>
+          </form>
         )}
-
-        {pcs.length > 0 ? (
+        {npcs.length > 0 ? (
           <ul className="grid gap-2 sm:grid-cols-2">
-            {pcs.map((pc) => (
+            {npcs.map((npc) => (
               <li
-                key={pc.slug}
+                key={npc.slug}
                 className="flex items-center justify-between rounded-[var(--radius-sm)] border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
-                <span className="font-medium">{pc.name}</span>
-                <span style={{ color: "var(--text-secondary)" }}>
-                  {pc.level != null ? `Lv ${pc.level}` : ""}
-                  {pc.hp_max != null ? ` · HP ${pc.hp_current ?? pc.hp_max}/${pc.hp_max}` : ""}
-                </span>
+                <div>
+                  <span className="font-medium">{npc.name}</span>
+                  {npc.role && (
+                    <span
+                      className="ml-2"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {npc.role}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleOpenNpcTweak(npc.slug)}
+                  className="rounded-[var(--radius-sm)] border px-2 py-0.5 text-xs"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  Tweak
+                </button>
               </li>
             ))}
           </ul>
         ) : (
           <p className="text-xs italic" style={{ color: "var(--text-muted)" }}>
-            No {terms.pcs} in the starting party yet.
+            No {terms.npcs} saved yet — generate and save starter {terms.npcs} above to tweak them here.
           </p>
         )}
       </div>

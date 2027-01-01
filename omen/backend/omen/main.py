@@ -390,7 +390,7 @@ def create_app(
         update=entities.update_quest,
         delete=entities.delete_quest,
     )
-    register_pc_routes(app, entities)
+    register_pc_routes(app, entities, store=store)
     register_adhoc_routes(app, store, entities, profiles, dice_rng=dice_rng)
 
     @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")

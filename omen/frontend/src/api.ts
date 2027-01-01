@@ -286,6 +286,43 @@ export const getPC = pcClient.get;
 export const updatePC = pcClient.update;
 export const deletePC = pcClient.remove;
 
+export interface PCImportResponse {
+  pc: PCDetail;
+  profile_mismatch: boolean;
+  source_profile: string | null;
+  target_profile: string | null;
+}
+
+export async function clonePC(
+  campaignSlug: string,
+  payload: { source_campaign_slug: string; source_pc_slug: string }
+): Promise<PCImportResponse> {
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/pcs/clone`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleResponse<PCImportResponse>(resp);
+}
+
+export async function importPC(
+  campaignSlug: string,
+  payload: { filename?: string; content: string }
+): Promise<PCImportResponse> {
+  const resp = await fetch(
+    `/api/campaigns/${encodeURIComponent(campaignSlug)}/pcs/import`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleResponse<PCImportResponse>(resp);
+}
+
 export async function rollAdHocCharacter(
   campaignSlug: string,
   payload: import("./api/types").AdHocCharacterRequest
