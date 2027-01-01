@@ -1,0 +1,568 @@
+import json
+import os
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TypeVar
+
+from fastapi import FastAPI, HTTPException, Query, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+
+from omen.adhoc import register_adhoc_routes
+from omen.adventure_rail import AdventureRailStore, gather_synthesis_context
+from omen.bestiary import BestiaryStore, build_bestiary_router
+from omen.campaign_routes import build_campaign_router
+from omen.campaigns import CampaignNotFoundError, CampaignStore
+from omen.credentials import CredentialsStore
+from omen.dice import DiceRng
+from omen.dice_routes import build_dice_router
+from omen.encounter_routes import build_encounter_router
+from omen.entities import (
+    EntityAlreadyExistsError,
+    EntityNotFoundError,
+    EntityStore,
+)
+from omen.llm import (
+    LiteLLMProvider,
+    LLMConfigStore,
+    LLMProvider,
+    LLMProviderError,
+)
+from omen.models import (
+    EffectiveLLMConfig,
+    GenerateNextSessionRequest,
+    LLMConfigResponse,
+    LLMConfigUpdate,
+    NPCDetail,
+    NPCDialogueRequest,
+    NPCSummary,
+    NPCWrite,
+    PlotThreadDetail,
+    PlotThreadSummary,
+    PlotThreadWrite,
+    QuestDetail,
+    QuestSummary,
+    QuestThreadBuilderRequest,
+    QuestThreadBuilderResponse,
+    QuestWrite,
+    SessionDetail,
+    SessionSummary,
+    SessionWrite,
+    SynthesisRequest,
+    SynthesisResponse,
+    SystemProfile,
+)
+from omen.npc_difficulty import apply_npc_difficulty, register_npc_difficulty_routes
+from omen.npc_turn import (
+    AudioErrorEvent,
+    AudioEvent,
+    DoneEvent,
+    ErrorEvent,
+    SpoilerGateError,
+    TokenEvent,
+    TurnEvent,
+    start_npc_turn,
+)
+from omen.pc_routes import register_pc_routes
+from omen.quest_thread_builder import run_quest_thread_builder
+from omen.routes_settings import build_settings_router
+from omen.session_generation import generate_next_session as run_generate_next_session
+from omen.session_zero import register_session_zero_routes
+from omen.sourcebook_routes import build_sourcebook_router
+from omen.sourcebooks import (
+    EmbeddingProvider,
+    SourcebookStore,
+)
+from omen.synthesis_turn import (
+    run_plot_thread_synthesis,
+    run_session_synthesis,
+)
+from omen.system_profiles import (
+    SynthesisAgentNotFoundError,
+    SystemProfileNotFoundError,
+    SystemProfileRegistry,
+)
+from omen.tts import TTSConfigStore, TTSProvider, TTSProviderRegistry
+
+
+def _event_payload(event: TurnEvent) -> dict[str, object]:
+    """Wire format of one NPC turn event (the frontend's ``streamNPCDialogue`` decodes it)."""
+    match event:
+        case TokenEvent(token):
+            return {"token": token}
+        case AudioEvent():
+            return {
+                "audio": {
+                    "seq": event.seq,
+                    "text": event.text,
+                    "media_type": event.media_type,
+                    "data_base64": event.data_base64,
+                    "provider": event.provider,
+                    "voice_id": event.voice_id,
+                }
+            }
+        case AudioErrorEvent(message):
+            return {"audio_error": message}
+        case DoneEvent(model):
+            return {"done": True, "model": model}
+        case ErrorEvent(message):
+            return {"error": message}
+
+
+def _sse(events: Iterator[TurnEvent]) -> Iterator[str]:
+    for event in events:
+        yield f"data: {json.dumps(_event_payload(event))}\n\n"
+
+
+_S = TypeVar("_S")
+_D = TypeVar("_D")
+_W = TypeVar("_W")
+
+
+@contextmanager
+def _unprocessable() -> Iterator[None]:
+    """Report a ``ValueError`` from the store as a 422 response."""
+    try:
+        yield
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+def _register_entity_routes(
+    app: FastAPI,
+    *,
+    path: str,
+    summary: type[_S],
+    detail: type[_D],
+    write: type[_W],
+    list_: Callable[[str], list[_S]],
+    create: Callable[[str, _W], _D],
+    get: Callable[[str, str], _D],
+    update: Callable[[str, str, _W], _D],
+    delete: Callable[[str, str], None],
+) -> None:
+    """Register list/create/get/update/delete routes for one Entity kind."""
+    base = f"/api/campaigns/{{slug}}/{path}"
+    item = f"{base}/{{item_slug}}"
+
+    def list_route(slug: str) -> list[_S]:
+        return list_(slug)
+
+    def create_route(slug: str, payload: _W) -> _D:
+        with _unprocessable():
+            return create(slug, payload)
+
+    def get_route(slug: str, item_slug: str) -> _D:
+        return get(slug, item_slug)
+
+    def update_route(slug: str, item_slug: str, payload: _W) -> _D:
+        with _unprocessable():
+            return update(slug, item_slug, payload)
+
+    def delete_route(slug: str, item_slug: str) -> None:
+        delete(slug, item_slug)
+
+    # FastAPI reads the payload type from annotations; set it per kind.
+    create_route.__annotations__["payload"] = write
+    update_route.__annotations__["payload"] = write
+
+    app.get(base, response_model=list[summary])(list_route)  # type: ignore[valid-type]  # model chosen per Entity kind
+    app.post(base, response_model=detail, status_code=status.HTTP_201_CREATED)(create_route)
+    app.get(item, response_model=detail)(get_route)
+    app.put(item, response_model=detail)(update_route)
+    app.delete(item, status_code=status.HTTP_204_NO_CONTENT)(delete_route)
+
+
+def create_app(
+    workspace_dir: Path | None = None,
+    embedding_provider: EmbeddingProvider | None = None,
+    llm_provider: LLMProvider | None = None,
+    tts_provider: TTSProvider | TTSProviderRegistry | None = None,
+    dice_rng: DiceRng | None = None,
+    profile_registry: SystemProfileRegistry | None = None,
+) -> FastAPI:
+    resolved_workspace = (
+        workspace_dir
+        if workspace_dir is not None
+        else Path(os.environ.get("OMEN_WORKSPACE_DIR", "./workspace"))
+    )
+    store = CampaignStore(resolved_workspace)
+    entities = EntityStore(store)
+    adventure_rail = AdventureRailStore(store)
+    profiles = profile_registry if profile_registry is not None else SystemProfileRegistry()
+    llm_config = LLMConfigStore(resolved_workspace)
+    tts_config = TTSConfigStore(resolved_workspace)
+    credentials = CredentialsStore(resolved_workspace)
+    # Promote stored keys into the process environment so LiteLLM and cloud TTS
+    # adapters (which read env vars as fallback) pick them up. Stored keys never
+    # overwrite an existing out-of-band env var.
+    credentials.sync_to_env()
+    resolved_llm: LLMProvider = llm_provider if llm_provider is not None else LiteLLMProvider()
+    if isinstance(tts_provider, TTSProviderRegistry):
+        resolved_tts = tts_provider
+    elif tts_provider is not None:
+        resolved_tts = TTSProviderRegistry(providers={"local": tts_provider})
+    else:
+        resolved_tts = TTSProviderRegistry(tts_config=tts_config)
+    sourcebooks = SourcebookStore(
+        db_path=resolved_workspace / "rulebooks.db",
+        embedding_provider=embedding_provider,
+    )
+
+    app = FastAPI(title="Omen", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://10.10.1.65:5173",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    app.include_router(build_dice_router(entities=entities, dice_rng=dice_rng))
+
+    @app.get("/api/tts/providers")
+    def list_tts_providers() -> dict[str, list[str]]:
+        return {"providers": resolved_tts.available_providers()}
+
+    @app.get("/api/llm/config", response_model=LLMConfigResponse)
+    def get_llm_config() -> LLMConfigResponse:
+        return llm_config.get()
+
+    @app.put("/api/llm/config", response_model=LLMConfigResponse)
+    def update_llm_config(payload: LLMConfigUpdate) -> LLMConfigResponse:
+        if payload.profile_overrides:
+            for profile_id in payload.profile_overrides:
+                _require_profile(profile_id)
+        return llm_config.update(payload)
+
+    @app.get("/api/llm/config/effective", response_model=EffectiveLLMConfig)
+    def get_effective_llm_config(
+        system_profile: str = Query(default="generic", min_length=1),
+    ) -> EffectiveLLMConfig:
+        _require_profile(system_profile)
+        return llm_config.resolve(system_profile)
+
+    app.include_router(build_settings_router(credentials, llm_config, tts_config))
+
+    @app.get("/api/system-profiles", response_model=list[SystemProfile])
+    def list_system_profiles() -> list[SystemProfile]:
+        return profiles.list_all()
+
+    def _require_profile(profile_id: str) -> SystemProfile:
+        try:
+            return profiles.get(profile_id)
+        except SystemProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @app.get("/api/system-profiles/{profile_id}", response_model=SystemProfile)
+    def get_system_profile(profile_id: str) -> SystemProfile:
+        return _require_profile(profile_id)
+
+    app.include_router(
+        build_sourcebook_router(
+            sourcebooks=sourcebooks,
+            require_profile=_require_profile,
+            campaigns=store,
+            bestiary=BestiaryStore(store, profiles),
+        )
+    )
+
+    app.include_router(
+        build_campaign_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            rulebooks=sourcebooks,
+            adventure_rail=adventure_rail,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
+
+    @app.exception_handler(CampaignNotFoundError)
+    @app.exception_handler(EntityNotFoundError)
+    @app.exception_handler(SystemProfileNotFoundError)
+    def _handle_not_found(_request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(EntityAlreadyExistsError)
+    def _handle_entity_conflict(_request: Request, exc: EntityAlreadyExistsError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(SynthesisAgentNotFoundError)
+    def _handle_synthesis_agent_not_found(
+        _request: Request, exc: SynthesisAgentNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(SpoilerGateError)
+    def _handle_spoiler_gate(_request: Request, exc: SpoilerGateError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(LLMProviderError)
+    def _handle_llm_provider_error(_request: Request, exc: LLMProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            content={"detail": str(exc)},
+        )
+
+    _register_entity_routes(
+        app,
+        path="sessions",
+        summary=SessionSummary,
+        detail=SessionDetail,
+        write=SessionWrite,
+        list_=entities.list_sessions,
+        create=entities.create_session,
+        get=entities.get_session,
+        update=entities.update_session,
+        delete=entities.delete_session,
+    )
+    register_npc_difficulty_routes(app, store=store, profiles=profiles)
+
+    def _npc_profile(slug: str) -> SystemProfile:
+        return profiles.get(store.get(slug).system_profile)
+
+    _register_entity_routes(
+        app,
+        path="npcs",
+        summary=NPCSummary,
+        detail=NPCDetail,
+        write=NPCWrite,
+        list_=entities.list_npcs,
+        create=lambda slug, payload: entities.create_npc(
+            slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
+        get=entities.get_npc,
+        update=lambda slug, npc_slug, payload: entities.update_npc(
+            slug, npc_slug, apply_npc_difficulty(payload, _npc_profile(slug))
+        ),
+        delete=entities.delete_npc,
+    )
+    _register_entity_routes(
+        app,
+        path="plot-threads",
+        summary=PlotThreadSummary,
+        detail=PlotThreadDetail,
+        write=PlotThreadWrite,
+        list_=entities.list_plot_threads,
+        create=entities.create_plot_thread,
+        get=entities.get_plot_thread,
+        update=entities.update_plot_thread,
+        delete=entities.delete_plot_thread,
+    )
+    _register_entity_routes(
+        app,
+        path="quests",
+        summary=QuestSummary,
+        detail=QuestDetail,
+        write=QuestWrite,
+        list_=entities.list_quests,
+        create=entities.create_quest,
+        get=entities.get_quest,
+        update=entities.update_quest,
+        delete=entities.delete_quest,
+    )
+    register_pc_routes(app, entities)
+    register_adhoc_routes(app, store, entities, profiles, dice_rng=dice_rng)
+
+    @app.post("/api/campaigns/{slug}/npcs/{npc_slug}/dialogue")
+    def stream_npc_dialogue(
+        slug: str,
+        npc_slug: str,
+        payload: NPCDialogueRequest,
+    ) -> StreamingResponse:
+        turn = start_npc_turn(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            tts=resolved_tts,
+            campaign_slug=slug,
+            npc_slug=npc_slug,
+            request=payload,
+        )
+        return StreamingResponse(_sse(turn), media_type="text/event-stream")
+
+    @app.post(
+        "/api/campaigns/{slug}/sessions/{session_slug}/synthesize",
+        response_model=SynthesisResponse,
+    )
+    def synthesize_session(
+        slug: str,
+        session_slug: str,
+        payload: SynthesisRequest,
+    ) -> SynthesisResponse:
+        sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
+            campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
+        )
+        return run_session_synthesis(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            sourcebook_chunks=sourcebook_chunks,
+            adventure_rail=adventure_rail_ctx,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            session_slug=session_slug,
+            request=payload,
+        )
+
+    @app.post(
+        "/api/campaigns/{slug}/plot-threads/{thread_slug}/synthesize",
+        response_model=SynthesisResponse,
+    )
+    def synthesize_plot_thread(
+        slug: str,
+        thread_slug: str,
+        payload: SynthesisRequest,
+    ) -> SynthesisResponse:
+        return run_plot_thread_synthesis(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            thread_slug=thread_slug,
+            request=payload,
+        )
+
+    @app.post(
+        "/api/campaigns/{slug}/synthesis/builder",
+        response_model=QuestThreadBuilderResponse,
+    )
+    def synthesize_quest_or_plot_thread(
+        slug: str,
+        payload: QuestThreadBuilderRequest,
+    ) -> QuestThreadBuilderResponse:
+        return run_quest_thread_builder(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            campaign_slug=slug,
+            request=payload,
+        )
+
+    @app.post(
+        "/api/campaigns/{slug}/sessions/generate-next-session",
+        response_model=SessionDetail,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def generate_next_session(
+        slug: str,
+        payload: GenerateNextSessionRequest,
+    ) -> SessionDetail:
+        try:
+            sourcebook_chunks, adventure_rail_ctx = gather_synthesis_context(
+                campaign=store.get(slug), rulebooks=sourcebooks, adventure_rail=adventure_rail
+            )
+            return run_generate_next_session(
+                store=store,
+                entities=entities,
+                profiles=profiles,
+                sourcebook_chunks=sourcebook_chunks,
+                adventure_rail=adventure_rail_ctx,
+                adventure_rail_store=adventure_rail,
+                llm_config=llm_config,
+                llm=resolved_llm,
+                campaign_slug=slug,
+                request=payload,
+            )
+        except SystemProfileNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except LLMProviderError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+    app.include_router(
+        build_bestiary_router(
+            store=store,
+            profiles=profiles,
+            sourcebooks=sourcebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+        )
+    )
+    app.include_router(
+        build_encounter_router(
+            store=store,
+            entities=entities,
+            profiles=profiles,
+            sourcebooks=sourcebooks,
+            llm_config=llm_config,
+            llm=resolved_llm,
+            dice_rng=dice_rng,
+        )
+    )
+    register_session_zero_routes(
+        app,
+        store=store,
+        entities=entities,
+        profiles=profiles,
+        llm_config=llm_config,
+        llm=resolved_llm,
+    )
+
+    static_env = os.environ.get("OMEN_STATIC_DIR")
+    if static_env:
+        _mount_spa(app, Path(static_env))
+
+    return app
+
+
+def _mount_spa(app: FastAPI, static_dir: Path) -> None:
+    """Serve the built React SPA from static_dir when running in all-in-one container mode."""
+    resolved_root = static_dir.resolve()
+    index_file = resolved_root / "index.html"
+    if not index_file.is_file():
+        return
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+        if full_path:
+            candidate = (resolved_root / full_path).resolve()
+            if candidate.is_relative_to(resolved_root) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(index_file)
+
+
+app = create_app()

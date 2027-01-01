@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Single quality gate: lint, typecheck, test, duplication and house-rule checks.
+# Run before handing work back. Pre-commit and CI run the same script.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+FAST=0
+if [ "${1:-}" = "--fast" ]; then
+  FAST=1
+fi
+
+# Worktrees symlink backend/.venv from the main checkout, whose editable install
+# still maps `omen` to the main tree. Prepend this tree's backend/ so pytest, mypy
+# and anything else importing `omen` resolves the tree being checked, not a stale
+# copy; without .venv (CI) this is simply where the package already lives.
+export PYTHONPATH="$(pwd)/backend${PYTHONPATH:+:$PYTHONPATH}"
+
+PY="backend/.venv/bin"
+[ -x "$PY/ruff" ] || PY=""   # fall back to PATH (CI)
+run() { echo "==> $*"; "$@"; }
+
+PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
+run "$PYBIN" scripts/check_standards.py
+if [ ! -x frontend/node_modules/.bin/jscpd ]; then
+  echo "error: omen/frontend/node_modules is missing. In a worktree, symlink it from the main repo or run: (cd omen/frontend && npm ci)" >&2
+  exit 1
+fi
+run frontend/node_modules/.bin/jscpd --config .jscpd.json
+( cd backend
+  if [ -d .venv ] && [ -f uv.lock ] && { [ uv.lock -nt .venv ] || { [ -f .venv/pyvenv.cfg ] && [ uv.lock -nt .venv/pyvenv.cfg ]; }; }; then
+    if command -v uv >/dev/null 2>&1; then
+      run uv sync --extra dev --frozen --quiet
+    else
+      echo "warning: backend/uv.lock is newer than backend/.venv and uv is not on PATH; dependencies may be stale" >&2
+    fi
+  fi
+  run ${PY:+../$PY/}ruff check . ../scripts/check_standards.py
+  run ${PY:+../$PY/}ruff format --check . ../scripts/check_standards.py
+  run ${PY:+../$PY/}mypy
+  if [ "$FAST" -eq 0 ]; then
+    run ${PY:+../$PY/}pytest -q
+  fi )
+( cd frontend
+  run npm run -s lint
+  run npm run -s typecheck
+  if [ "$FAST" -eq 0 ]; then
+    if [ -t 1 ]; then
+      run timeout 60 npm test --silent
+    else
+      run timeout 60 npm test --silent -- --reporter=dot
+    fi
+  fi )
+echo "check: all green"

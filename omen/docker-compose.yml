@@ -1,0 +1,71 @@
+# Omen + Ollama all-in-one Docker Compose stack (CPU fallback by default).
+#
+# Usage (pre-built GHCR image):
+#   CPU (default): docker compose up -d
+#   NVIDIA GPU:    docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
+#   AMD ROCm GPU:  docker compose -f docker-compose.yml -f docker-compose.rocm.yml up -d
+#
+# Local build from source:
+#   docker compose up --build
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - omen-net
+
+  ollama-init:
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - OMEN_RP_MODEL=${OMEN_RP_MODEL:-rocinante-12b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Pulling default RP model: $${OMEN_RP_MODEL}..."
+        ollama pull "$${OMEN_RP_MODEL}"
+    networks:
+      - omen-net
+
+  omen:
+    image: ghcr.io/rendarth/omen:${OMEN_VERSION:-0.1.0}
+    build:
+      context: .
+      dockerfile: Containerfile
+    ports:
+      - "${OMEN_PORT:-8000}:8000"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OMEN_WORKSPACE_DIR=/data/workspace
+      - OMEN_LLM_MODE=local
+      - OMEN_OLLAMA_BASE_URL=http://ollama:11434
+      - OMEN_DEFAULT_NPC_DIALOGUE_MODEL=${OMEN_DEFAULT_NPC_DIALOGUE_MODEL:-ollama/rocinante-12b}
+      - OMEN_DEFAULT_SYNTHESIS_MODEL=${OMEN_DEFAULT_SYNTHESIS_MODEL:-ollama/rocinante-12b}
+    volumes:
+      - omen_workspace:/data/workspace
+    networks:
+      - omen-net
+
+volumes:
+  ollama_data:
+  omen_workspace:
+
+networks:
+  omen-net:
+    driver: bridge

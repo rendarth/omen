@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+exec "$HOOK_DIR/check-commits.sh" --subject "$(head -n 1 "$1")"

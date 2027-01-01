@@ -1,0 +1,11 @@
+[Unit]
+Description=Run voyager weekly maintenance Fridays 05:30
+
+[Timer]
+OnCalendar=Fri *-*-* 05:30:00
+Persistent=true
+WakeSystem=false
+Unit=weekly-maintenance.service
+
+[Install]
+WantedBy=timers.target

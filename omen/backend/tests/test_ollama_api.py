@@ -1,0 +1,336 @@
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from omen.main import create_app
+
+
+class FakeResponse:
+    def __init__(self, data, status=200):
+        self._data = data
+        self.status = status
+        self.closed = False
+
+    def read(self):
+        import json
+
+        return json.dumps(self._data).encode("utf-8")
+
+    def __iter__(self):
+        import json
+
+        items = self._data if isinstance(self._data, list) else [self._data]
+        for item in items:
+            yield (json.dumps(item) + "\n").encode("utf-8")
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+class FakeURLOpener:
+    def __init__(self, sequences):
+        self._sequences = sequences
+        self.calls = []
+
+    def __call__(self, req, timeout=None):
+        self.calls.append((req.full_url, req.method, req.data, timeout))
+        seq = self._sequences.pop(0)
+        if isinstance(seq, Exception):
+            raise seq
+        return FakeResponse(seq)
+
+
+def test_list_ollama_models(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener(
+        [
+            {
+                "models": [
+                    {"name": "rocinante-12b:latest", "size": 7393878016, "digest": "sha256:abc"},
+                    {"name": "qwen2.5:14b"},
+                ]
+            }
+        ]
+    )
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.get("/api/ollama/models")
+    assert res.status_code == 200
+    models = res.json()
+    assert len(models) == 2
+    assert models[0]["name"] == "rocinante-12b:latest"
+    assert models[0]["size"] == 7393878016
+    assert models[1]["name"] == "qwen2.5:14b"
+    assert opener.calls[0][0].endswith("/api/tags")
+    assert opener.calls[0][1] == "GET"
+
+
+def test_list_ollama_models_returns_502_when_unreachable(tmp_path: Path) -> None:
+    from urllib.error import URLError
+
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([URLError("connection refused")])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.get("/api/ollama/models")
+    assert res.status_code == 502
+
+
+def _parse_sse(body: str) -> list[dict]:
+    import json
+
+    events = []
+    for block in body.strip().split("\n\n"):
+        for line in block.splitlines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[6:]))
+    return events
+
+
+def test_pull_ollama_model(tmp_path: Path) -> None:
+    import json
+
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener(
+        [
+            [
+                {"status": "pulling manifest"},
+                {
+                    "status": "downloading sha256:abc",
+                    "digest": "sha256:abc",
+                    "total": 1000,
+                    "completed": 250,
+                },
+                {
+                    "status": "downloading sha256:abc",
+                    "digest": "sha256:abc",
+                    "total": 1000,
+                    "completed": 1000,
+                },
+                {"status": "success"},
+            ]
+        ]
+    )
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.post("/api/ollama/models/pull", json={"model": "rocinante-12b"})
+    assert res.status_code == 200
+    assert "text/event-stream" in res.headers["content-type"]
+    events = _parse_sse(res.text)
+    assert events[0]["status"] == "pulling manifest"
+    assert events[1]["completed"] == 250
+    assert events[1]["total"] == 1000
+    assert events[1]["percent"] == 25
+    assert events[2]["percent"] == 100
+    assert events[-1]["status"] == "success"
+    assert events[-1]["done"] is True
+    assert events[-1]["model"] == "rocinante-12b"
+    assert opener.calls[0][1] == "POST"
+    assert opener.calls[0][0].endswith("/api/pull")
+    assert json.loads(opener.calls[0][2]) == {"name": "rocinante-12b", "stream": True}
+
+
+def test_pull_ollama_model_streams_upstream_error(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener(
+        [
+            [
+                {"status": "pulling manifest"},
+                {"error": "pull model manifest: file does not exist"},
+            ]
+        ]
+    )
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.post("/api/ollama/models/pull", json={"model": "missing-model"})
+    assert res.status_code == 200
+    assert "text/event-stream" in res.headers["content-type"]
+    events = _parse_sse(res.text)
+    assert events[0]["status"] == "pulling manifest"
+    assert events[-1]["error"] == "pull model manifest: file does not exist"
+    assert not any(ev.get("done") for ev in events)
+
+
+def test_delete_ollama_model(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([None])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.delete("/api/ollama/models/qwen2.5:14b")
+    assert res.status_code == 204
+    assert opener.calls[0][1] == "DELETE"
+    assert opener.calls[0][0].endswith("/api/delete")
+    import json
+
+    assert json.loads(opener.calls[0][2]) == {"name": "qwen2.5:14b"}
+
+
+def test_delete_ollama_model_rejects_blank_and_overlong_names(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        blank_res = client.delete("/api/ollama/models/%20%20%20")
+        long_res = client.delete(f"/api/ollama/models/{'a' * 201}")
+    assert blank_res.status_code == 422
+    assert long_res.status_code == 422
+    assert opener.calls == []
+
+
+def test_ollama_status_reports_unavailable_when_down(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    from urllib.error import URLError
+
+    opener = FakeURLOpener([URLError("connection refused")])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.get("/api/ollama/status")
+    assert res.status_code == 200
+    assert res.json()["available"] is False
+    assert "localhost:11434" in res.json()["base_url"]
+
+
+def test_ollama_status_reports_available_when_up(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([{"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.get("/api/ollama/status")
+    assert res.status_code == 200
+    assert res.json()["available"] is True
+
+
+def test_assign_ollama_tier_updates_profile_overrides(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([{"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "rocinante-12b"},
+        )
+    assert res.status_code == 200
+    config = res.json()
+    assert config["mode"] == "local"
+    assert config["api_base"] == "http://localhost:11434"
+    assert config["profile_overrides"]["generic"]["npc_dialogue"] == "rocinante-12b"
+
+
+def test_assign_ollama_tier_uses_configured_base_url(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://ollama:11434/")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([{"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "rocinante-12b"},
+        )
+    assert res.status_code == 200
+    assert res.json()["api_base"] == "http://ollama:11434"
+
+
+def test_assign_ollama_tier_returns_502_when_unreachable(tmp_path: Path) -> None:
+    from urllib.error import URLError
+
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([URLError("connection refused")])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "rocinante-12b"},
+        )
+    assert res.status_code == 502
+
+
+def test_assign_ollama_tier_validation_failures(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    blank_res = client.put(
+        "/api/ollama/tier/npc_dialogue",
+        json={"tier": "npc_dialogue", "model": "   "},
+    )
+    assert blank_res.status_code == 422
+
+    mismatched_res = client.put(
+        "/api/ollama/tier/npc_dialogue",
+        json={"tier": "synthesis", "model": "rocinante-12b"},
+    )
+    assert mismatched_res.status_code == 400
+
+    unknown_res = client.put(
+        "/api/ollama/tier/not_a_tier",
+        json={"tier": "not_a_tier", "model": "rocinante-12b"},
+    )
+    assert unknown_res.status_code == 422
+
+
+def test_pull_ollama_model_validation_and_502(tmp_path: Path) -> None:
+    from urllib.error import URLError
+
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    blank_res = client.post("/api/ollama/models/pull", json={"model": "   "})
+    assert blank_res.status_code == 422
+
+    opener = FakeURLOpener([URLError("connection refused")])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        res = client.post("/api/ollama/models/pull", json={"model": "rocinante-12b"})
+    assert res.status_code == 502
+
+
+def test_ollama_routes_use_gui_base_url_over_env_and_fallback_on_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMEN_OLLAMA_BASE_URL", "http://env-ollama:11434")
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+
+    # Save GUI-configured Ollama base URL
+    assert (
+        client.put(
+            "/api/llm/config", json={"ollama_base_url": "http://gui-ollama:11434"}
+        ).status_code
+        == 200
+    )
+
+    opener = FakeURLOpener(
+        [
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/status
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/models
+            [{"status": "success"}],  # /api/ollama/models/pull
+            None,  # /api/ollama/models/{name}
+            {"models": [{"name": "llama3.1:8b"}]},  # /api/ollama/tier/{tier}
+        ]
+    )
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        status_res = client.get("/api/ollama/status")
+        assert status_res.status_code == 200
+        assert status_res.json() == {"available": True, "base_url": "http://gui-ollama:11434"}
+
+        assert client.get("/api/ollama/models").status_code == 200
+        assert (
+            client.post("/api/ollama/models/pull", json={"model": "llama3.1:8b"}).status_code == 200
+        )
+        assert client.delete("/api/ollama/models/llama3.1:8b").status_code == 204
+        tier_res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "ollama/llama3.1:8b"},
+        )
+        assert tier_res.status_code == 200
+        assert tier_res.json()["api_base"] == "http://gui-ollama:11434"
+
+    assert [call[0] for call in opener.calls] == [
+        "http://gui-ollama:11434/api/tags",
+        "http://gui-ollama:11434/api/tags",
+        "http://gui-ollama:11434/api/pull",
+        "http://gui-ollama:11434/api/delete",
+        "http://gui-ollama:11434/api/tags",
+    ]
+
+    # Clear GUI-saved ollama_base_url -> falls back to env var
+    assert client.put("/api/llm/config", json={"ollama_base_url": None}).status_code == 200
+    fallback_opener = FakeURLOpener([{"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", fallback_opener):
+        status_res = client.get("/api/ollama/status")
+    assert status_res.status_code == 200
+    assert status_res.json() == {"available": True, "base_url": "http://env-ollama:11434"}
+    assert fallback_opener.calls[0][0] == "http://env-ollama:11434/api/tags"

@@ -1,0 +1,9 @@
+{
+  "path": ["backend/omen", "frontend/src"],
+  "ignore": ["**/__tests__/**", "**/__pycache__/**"],
+  "minLines": 8,
+  "minTokens": 70,
+  "threshold": 0,
+  "reporters": ["consoleFull"],
+  "gitignore": true
+}

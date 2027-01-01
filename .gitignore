@@ -1,0 +1,7 @@
+# Per-issue git worktrees
+.worktrees/
+
+# Node / TypeScript build artifacts (no trailing slash so worktree symlinks are ignored too)
+node_modules
+*.tsbuildinfo
+
