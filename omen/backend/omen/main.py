@@ -538,6 +538,7 @@ def create_app(
         profiles=profiles,
         llm_config=llm_config,
         llm=resolved_llm,
+        sourcebooks=sourcebooks,
     )
 
     static_env = os.environ.get("OMEN_STATIC_DIR")

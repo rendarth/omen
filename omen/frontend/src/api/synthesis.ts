@@ -55,6 +55,9 @@ export interface SessionZeroHooksRequest {
   prompt?: string;
   agent_id?: string | null;
   tone_override?: ToneConfig | null;
+  player_count?: number | null;
+  quest_giver_name?: string;
+  use_sourcebook?: boolean;
 }
 
 export interface SessionZeroHooksResponse {
@@ -70,6 +73,11 @@ export interface StarterContentRequest {
   include_npcs?: boolean;
   include_quests?: boolean;
   include_plot_threads?: boolean;
+  player_count?: number | null;
+  quest_giver_name?: string;
+  npc_disposition?: string | null;
+  npc_resistance?: string | null;
+  use_sourcebook?: boolean;
 }
 
 export interface StarterContentResponse {

@@ -25,6 +25,12 @@ export const PRIMARY_BTN_STYLE: CSSProperties = {
   borderRadius: "var(--radius-sm)",
 };
 
+export const SECONDARY_BTN_STYLE: CSSProperties = {
+  borderColor: "var(--border-subtle)",
+  color: "var(--text-secondary)",
+  borderRadius: "var(--radius-sm)",
+};
+
 export function DMOnlyPill({ label = "DM Only" }: { label?: string }) {
   return (
     <span

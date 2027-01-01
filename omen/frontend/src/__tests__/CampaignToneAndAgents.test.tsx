@@ -126,6 +126,8 @@ describe("Campaign creation with tone and Session 0 navigation", () => {
 
     await user.type(screen.getByLabelText(/^name$/i), "Ashen Vale");
     await user.type(screen.getByLabelText(/^description$/i), "Grim borderlands");
+    await user.click(screen.getByRole("button", { name: /next: tone & vibe/i }));
+
     await user.click(screen.getByRole("button", { name: "gritty" }));
     await user.click(screen.getByRole("button", { name: "mysterious" }));
     await user.type(screen.getByLabelText(/vibe note/i), "Low magic");
@@ -144,6 +146,10 @@ describe("Campaign creation with tone and Session 0 navigation", () => {
         })
       );
     });
+
+    await user.click(
+      await screen.findByRole("button", { name: /continue to session 0/i })
+    );
 
     await waitFor(() => {
       expect(getSession).toHaveBeenCalledWith("ashen-vale", "session-00-session-0");

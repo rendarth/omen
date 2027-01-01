@@ -269,8 +269,12 @@ function AppShell({ ws }: { ws: ReturnType<typeof useCampaignWorkspace> }) {
       return (
         <NewCampaignForm
           onCreate={ws.create}
+          onCreateDraft={ws.createCampaignDraft}
+          onCompleteWizard={ws.finishCampaignWizard}
           onCancel={() => ws.setCreating(false)}
           onError={ws.reportError}
+          systemProfiles={ws.systemProfiles}
+          defaultSystemProfileId={defaultProfile?.id}
           agents={defaultProfile?.synthesis_agents ?? []}
           profileDefaults={defaultProfile?.default_synthesis_agents}
         />

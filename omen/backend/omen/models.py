@@ -450,10 +450,17 @@ class GenerateNextSessionRequest(BaseModel):
     tangent_mode: Literal["auto", "confirm_tangent", "override_on_rail"] | None = None
 
 
-class SessionZeroHooksRequest(BaseModel):
+class SessionZeroRequestBase(BaseModel):
     prompt: str = Field(default="", max_length=4000)
     agent_id: str | None = None
     tone_override: ToneConfig | None = None
+    player_count: int | None = Field(default=None, ge=1, le=20)
+    quest_giver_name: str = Field(default="", max_length=120)
+    use_sourcebook: bool = False
+
+
+class SessionZeroHooksRequest(SessionZeroRequestBase):
+    pass
 
 
 class SessionZeroHooksResponse(BaseModel):
@@ -462,13 +469,12 @@ class SessionZeroHooksResponse(BaseModel):
     agent_id: str
 
 
-class StarterContentRequest(BaseModel):
-    prompt: str = Field(default="", max_length=4000)
-    agent_id: str | None = None
-    tone_override: ToneConfig | None = None
+class StarterContentRequest(SessionZeroRequestBase):
     include_npcs: bool = True
     include_quests: bool = True
     include_plot_threads: bool = True
+    npc_disposition: str | None = Field(default=None, max_length=60)
+    npc_resistance: str | None = Field(default=None, max_length=60)
 
 
 class StarterContentResponse(BaseModel):

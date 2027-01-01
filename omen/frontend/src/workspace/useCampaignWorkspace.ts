@@ -240,6 +240,35 @@ export function useCampaignWorkspace() {
     }
   }
 
+  /** Creates a campaign + Session 0 on disk while keeping the wizard open for Step 3. */
+  async function createCampaignDraft(
+    input: CampaignCreateInput
+  ): Promise<CampaignDetail | null> {
+    setError(null);
+    try {
+      const created = await createCampaign(input);
+      return created;
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Failed to create ${terms.campaign}`
+      );
+      return null;
+    }
+  }
+
+  /** Completes the wizard and hands off directly to Session 0. */
+  async function finishCampaignWizard(created: CampaignDetail): Promise<void> {
+    setCreating(false);
+    if (created.initial_session_slug) {
+      setInitialSessionSlug(created.initial_session_slug);
+      setSection("sessions");
+    } else {
+      setInitialSessionSlug(null);
+      setSection("overview");
+    }
+    await refreshCampaigns(created.slug);
+  }
+
   async function updateActiveCampaign(
     patch: CampaignUpdateInput
   ): Promise<CampaignDetail | null> {
@@ -374,6 +403,8 @@ export function useCampaignWorkspace() {
     openSection,
     selectCampaign,
     create,
+    createCampaignDraft,
+    finishCampaignWizard,
     updateActiveCampaign,
     requestProfileSwitch,
     cancelProfileSwitch,

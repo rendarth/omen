@@ -23,6 +23,7 @@ from omen.models import (
     SystemProfile,
     ToneConfig,
 )
+from omen.sourcebooks import SourcebookStore
 from omen.synthesis_turn import (
     extract_json_object,
     format_editorial_system_prompt,
@@ -69,6 +70,33 @@ def _resolve_session_zero_tone(
     )
 
 
+def _gather_sourcebook_excerpts(
+    sourcebooks: SourcebookStore | None,
+    *,
+    campaign: CampaignDetail,
+    query: str,
+    limit: int = 6,
+) -> str:
+    if sourcebooks is None:
+        return ""
+    search_query = (
+        query.strip() or f"{campaign.name} {campaign.description} opening hook npcs quests"
+    )
+    results = sourcebooks.search(
+        search_query,
+        limit=limit,
+        system_profile=campaign.system_profile,
+        campaign_slug=campaign.slug,
+    )
+    if not results:
+        return ""
+    lines = []
+    for item in results:
+        page_label = f" (p. {item.page})" if item.page is not None else ""
+        lines.append(f"[{item.filename}{page_label}]\n{item.content.strip()}")
+    return "\n\n---\n\n".join(lines)
+
+
 def _build_hooks_messages(
     *,
     campaign: CampaignDetail,
@@ -76,6 +104,9 @@ def _build_hooks_messages(
     effective_tone: str,
     agent: SynthesisAgent | None,
     prompt: str,
+    player_count: int | None = None,
+    quest_giver_name: str = "",
+    sourcebook_context: str = "",
 ) -> list[LLMMessage]:
     system_prompt = format_editorial_system_prompt(
         campaign=campaign,
@@ -91,6 +122,15 @@ def _build_hooks_messages(
         f"Campaign: {campaign.name}",
         f"Campaign Description: {campaign.description or '(none)'}",
     ]
+    if player_count is not None:
+        user_parts.append(f"Expected Party Size: {player_count} players")
+    if quest_giver_name.strip():
+        user_parts.append(f"Featured Quest Giver: {quest_giver_name.strip()}")
+    if sourcebook_context.strip():
+        user_parts.append(
+            "Ground the opening hooks in these attached Sourcebook excerpts:\n"
+            f"{sourcebook_context.strip()}"
+        )
     if prompt.strip():
         user_parts.append(f"DM Prompt:\n{prompt.strip()}")
     return [
@@ -99,16 +139,15 @@ def _build_hooks_messages(
     ]
 
 
-def run_session_zero_hooks(
+def _prepare_session_zero_context(
     *,
     store: CampaignStore,
     entities: EntityStore,
     profiles: SystemProfileRegistry,
-    llm_config: LLMConfigStore,
-    llm: LLMProvider,
     campaign_slug: str,
-    request: SessionZeroHooksRequest,
-) -> SessionZeroHooksResponse:
+    request: SessionZeroHooksRequest | StarterContentRequest,
+    sourcebooks: SourcebookStore | None,
+) -> tuple[CampaignDetail, SystemProfile, SynthesisAgent | None, str, str]:
     campaign = store.get(campaign_slug)
     profile = profiles.get(campaign.system_profile)
     agent = resolve_synthesis_agent(
@@ -123,12 +162,46 @@ def run_session_zero_hooks(
         profile=profile,
         request_tone=request.tone_override,
     )
+    sourcebook_context = (
+        _gather_sourcebook_excerpts(
+            sourcebooks,
+            campaign=campaign,
+            query=f"{request.prompt} {request.quest_giver_name}",
+        )
+        if request.use_sourcebook
+        else ""
+    )
+    return campaign, profile, agent, effective_tone, sourcebook_context
+
+
+def run_session_zero_hooks(
+    *,
+    store: CampaignStore,
+    entities: EntityStore,
+    profiles: SystemProfileRegistry,
+    llm_config: LLMConfigStore,
+    llm: LLMProvider,
+    campaign_slug: str,
+    request: SessionZeroHooksRequest,
+    sourcebooks: SourcebookStore | None = None,
+) -> SessionZeroHooksResponse:
+    campaign, profile, agent, effective_tone, sourcebook_context = _prepare_session_zero_context(
+        store=store,
+        entities=entities,
+        profiles=profiles,
+        campaign_slug=campaign_slug,
+        request=request,
+        sourcebooks=sourcebooks,
+    )
     messages = _build_hooks_messages(
         campaign=campaign,
         profile=profile,
         effective_tone=effective_tone,
         agent=agent,
         prompt=request.prompt,
+        player_count=request.player_count,
+        quest_giver_name=request.quest_giver_name,
+        sourcebook_context=sourcebook_context,
     )
     model_to_use, api_base = resolve_synthesis_model(
         llm_config,
@@ -150,11 +223,12 @@ def _build_starter_content_messages(
     effective_tone: str,
     agent: SynthesisAgent | None,
     request: StarterContentRequest,
+    sourcebook_context: str = "",
 ) -> list[LLMMessage]:
     requested_sections: list[str] = []
     if request.include_npcs:
         requested_sections.append(
-            '"npcs": [{"name": "...", "role": "...", "public_knowledge": "...", "dm_only_notes": "..."}]'
+            '"npcs": [{"name": "...", "role": "...", "disposition": "...", "resistance": "...", "public_knowledge": "...", "dm_only_notes": "..."}]'
         )
     if request.include_quests:
         requested_sections.append(
@@ -180,6 +254,25 @@ def _build_starter_content_messages(
         f"Generate Session 0 starter content drafts for '{campaign.name}'.",
         f"Campaign Description: {campaign.description or '(none)'}",
     ]
+    if request.player_count is not None:
+        user_parts.append(f"Expected Party Size: {request.player_count} players")
+    if request.quest_giver_name.strip():
+        user_parts.append(
+            f"Seed Quest Giver Name: {request.quest_giver_name.strip()} "
+            "(include this character among starter NPCs and reference them as quest_giver)"
+        )
+    if request.npc_disposition or request.npc_resistance:
+        bias_parts = []
+        if request.npc_disposition:
+            bias_parts.append(f"disposition={request.npc_disposition}")
+        if request.npc_resistance:
+            bias_parts.append(f"resistance={request.npc_resistance}")
+        user_parts.append("Default starter NPC social difficulty bias: " + ", ".join(bias_parts))
+    if sourcebook_context.strip():
+        user_parts.append(
+            "Extract and ground the starter NPCs, Quests, and Plot Threads in these attached Sourcebook excerpts:\n"
+            f"{sourcebook_context.strip()}"
+        )
     if request.prompt.strip():
         user_parts.append(f"DM Prompt:\n{request.prompt.strip()}")
     return [
@@ -197,20 +290,15 @@ def run_session_zero_starter_content(
     llm: LLMProvider,
     campaign_slug: str,
     request: StarterContentRequest,
+    sourcebooks: SourcebookStore | None = None,
 ) -> StarterContentResponse:
-    campaign = store.get(campaign_slug)
-    profile = profiles.get(campaign.system_profile)
-    agent = resolve_synthesis_agent(
-        profile,
-        "hook_synthesis",
-        agent_override=request.agent_id,
-        campaign_defaults=campaign.synthesis_agents,
-    )
-    effective_tone = _resolve_session_zero_tone(
+    campaign, profile, agent, effective_tone, sourcebook_context = _prepare_session_zero_context(
+        store=store,
         entities=entities,
-        campaign=campaign,
-        profile=profile,
-        request_tone=request.tone_override,
+        profiles=profiles,
+        campaign_slug=campaign_slug,
+        request=request,
+        sourcebooks=sourcebooks,
     )
     messages = _build_starter_content_messages(
         campaign=campaign,
@@ -218,6 +306,7 @@ def run_session_zero_starter_content(
         effective_tone=effective_tone,
         agent=agent,
         request=request,
+        sourcebook_context=sourcebook_context,
     )
     model_to_use, api_base = resolve_synthesis_model(
         llm_config,
@@ -268,6 +357,7 @@ def register_session_zero_routes(
     profiles: SystemProfileRegistry,
     llm_config: LLMConfigStore,
     llm: LLMProvider,
+    sourcebooks: SourcebookStore | None = None,
 ) -> None:
     @app.post(
         "/api/campaigns/{slug}/session-zero/hooks",
@@ -285,6 +375,7 @@ def register_session_zero_routes(
             llm=llm,
             campaign_slug=slug,
             request=payload,
+            sourcebooks=sourcebooks,
         )
 
     @app.post(
@@ -303,4 +394,5 @@ def register_session_zero_routes(
             llm=llm,
             campaign_slug=slug,
             request=payload,
+            sourcebooks=sourcebooks,
         )
