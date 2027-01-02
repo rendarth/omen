@@ -22,20 +22,19 @@ from omen.models import (
 )
 from omen.ollama import (
     OllamaError,
+    OllamaPullManager,
     assign_tier,
     delete_model,
     is_available,
-    iter_pull_progress,
     list_models,
-    pull_model_stream,
 )
 from omen.tts import TTSConfigStore
 
 _KNOWN_PROVIDERS: frozenset[str] = frozenset(PROVIDERS)
 
 
-def _sse_pull(model: str, stream: Iterator[dict[str, object]]) -> Iterator[str]:
-    for payload in iter_pull_progress(model, stream):
+def _sse_events(events: Iterator[dict[str, object]]) -> Iterator[str]:
+    for payload in events:
         yield f"data: {json.dumps(payload)}\n\n"
 
 
@@ -46,6 +45,7 @@ def build_settings_router(
 ) -> APIRouter:
     """Build router for API credential and Ollama management endpoints."""
     router = APIRouter()
+    pull_manager = OllamaPullManager()
 
     def _require_provider(provider: str) -> None:
         if provider not in _KNOWN_PROVIDERS:
@@ -117,18 +117,26 @@ def build_settings_router(
                 detail=str(exc),
             ) from exc
 
+    @router.get("/api/ollama/models/pulls")
+    def list_ollama_pulls() -> list[dict[str, object]]:
+        """List currently active background Ollama model pulls."""
+        return pull_manager.active_pulls()
+
     @router.post("/api/ollama/models/pull")
     def pull_ollama_model(payload: OllamaPullRequest) -> StreamingResponse:
-        """Stream Ollama model pull progress as Server-Sent Events."""
+        """Start or attach to a background Ollama model pull, streaming SSE progress."""
         try:
-            stream = pull_model_stream(payload.model, base_url=llm_config.ollama_base_url())
+            job, sub = pull_manager.start_or_attach(
+                payload.model,
+                base_url=llm_config.ollama_base_url(),
+            )
         except OllamaError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
         return StreamingResponse(
-            _sse_pull(payload.model, stream),
+            _sse_events(pull_manager.subscribe(job, sub)),
             media_type="text/event-stream",
         )
 

@@ -11,6 +11,7 @@ import {
   deleteOllamaModel,
   getOllamaStatus,
   listOllamaModels,
+  listOllamaPulls,
   pullOllamaModel,
 } from "./api";
 import type { OllamaModel, OllamaPullProgress } from "./api";
@@ -54,6 +55,13 @@ export function OllamaModelManager() {
   const [newModel, setNewModel] = useState("");
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const pullAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pullAbortRef.current?.abort();
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -66,6 +74,49 @@ export function OllamaModelManager() {
     }
   }, []);
 
+  const handlePull = useCallback(
+    async (model: string, initialProgress?: OllamaPullProgress) => {
+      pullAbortRef.current?.abort();
+      const controller = new AbortController();
+      pullAbortRef.current = controller;
+
+      setPulling(model);
+      setPullProgress(initialProgress ?? { status: "Starting pull…" });
+      setError(null);
+      try {
+        await pullOllamaModel(
+          model,
+          (progress) => {
+            if (!controller.signal.aborted) {
+              setPullProgress(progress);
+            }
+          },
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setNewModel("");
+          await refresh();
+        }
+      } catch (err) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setError(
+          err instanceof Error ? err.message : `Failed to pull ${model}.`
+        );
+      } finally {
+        if (pullAbortRef.current === controller) {
+          pullAbortRef.current = null;
+        }
+        if (!controller.signal.aborted) {
+          setPulling(null);
+          setPullProgress(null);
+        }
+      }
+    },
+    [refresh]
+  );
+
   useEffect(() => {
     let cancelled = false;
     void getOllamaStatus()
@@ -74,6 +125,17 @@ export function OllamaModelManager() {
           setStatus(s);
           if (s.available) {
             void refresh();
+            void listOllamaPulls()
+              .then((pulls) => {
+                if (cancelled) return;
+                const active = pulls.find((p) => p.model);
+                if (active?.model) {
+                  void handlePull(active.model, active);
+                }
+              })
+              .catch(() => {
+                // Non-fatal: active pulls endpoint may be unavailable during startup
+              });
           }
         }
       })
@@ -83,27 +145,7 @@ export function OllamaModelManager() {
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
-
-  const handlePull = useCallback(async (model: string) => {
-    setPulling(model);
-    setPullProgress({ status: "Starting pull…" });
-    setError(null);
-    try {
-      await pullOllamaModel(model, (progress) => {
-        setPullProgress(progress);
-      });
-      setNewModel("");
-      await refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : `Failed to pull ${model}.`
-      );
-    } finally {
-      setPulling(null);
-      setPullProgress(null);
-    }
-  }, [refresh]);
+  }, [refresh, handlePull]);
 
   const handleDelete = useCallback(async (model: string) => {
     setDeleting(model);
@@ -216,7 +258,7 @@ export function OllamaModelManager() {
                 ) : (
                   <Sparkles className="h-3.5 w-3.5 mr-1.5" strokeWidth={1.5} />
                 )}
-                {pulling ? `Pulling ${newModel}…` : "Pull model"}
+                {pulling ? `Pulling ${pulling}…` : "Pull model"}
               </button>
             </div>
             <button

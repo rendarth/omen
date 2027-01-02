@@ -156,6 +156,71 @@ def test_pull_ollama_model_streams_upstream_error(tmp_path: Path) -> None:
     assert not any(ev.get("done") for ev in events)
 
 
+def test_pull_ollama_model_persists_across_disconnect_and_reattaches(tmp_path: Path) -> None:
+    import json
+    import threading
+
+    from omen.ollama import OllamaPullManager
+
+    allow_finish = threading.Event()
+    started = threading.Event()
+
+    class BlockingResponse:
+        def __iter__(self):
+            yield (json.dumps({"status": "pulling manifest"}) + "\n").encode("utf-8")
+            yield (
+                json.dumps(
+                    {
+                        "status": "downloading sha256:abc",
+                        "digest": "sha256:abc",
+                        "total": 1000,
+                        "completed": 400,
+                    }
+                )
+                + "\n"
+            ).encode("utf-8")
+            started.set()
+            allow_finish.wait(timeout=5.0)
+            yield (json.dumps({"status": "success"}) + "\n").encode("utf-8")
+
+        def close(self):
+            pass
+
+    calls = []
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req.full_url)
+        return BlockingResponse()
+
+    manager = OllamaPullManager()
+    with patch("omen.ollama.urllib.request.urlopen", fake_urlopen):
+        job1, sub1 = manager.start_or_attach("rocinante-12b", base_url="http://localhost:11434")
+        gen1 = manager.subscribe(job1, sub1)
+        first = next(gen1)
+        second = next(gen1)
+        assert first["status"] == "pulling manifest"
+        assert second["percent"] == 40
+        # Simulate client navigating away / closing SSE stream
+        gen1.close()
+
+        assert started.wait(timeout=2.0)
+        active = manager.active_pulls()
+        assert len(active) == 1
+        assert active[0]["model"] == "rocinante-12b"
+        assert active[0]["percent"] == 40
+
+        # Reattaching should reuse the in-flight job without calling Ollama again
+        job2, sub2 = manager.start_or_attach("rocinante-12b", base_url="http://localhost:11434")
+        assert job2 is job1
+        assert len(calls) == 1
+
+        allow_finish.set()
+        reattached_events = list(manager.subscribe(job2, sub2))
+        assert reattached_events[0]["percent"] == 40
+        assert reattached_events[-1]["done"] is True
+        assert manager.active_pulls() == []
+
+
 def test_delete_ollama_model(tmp_path: Path) -> None:
     client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
     opener = FakeURLOpener([None])

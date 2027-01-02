@@ -10,6 +10,7 @@ vi.mock("../api", async () => {
     ...actual,
     getOllamaStatus: vi.fn(),
     listOllamaModels: vi.fn(),
+    listOllamaPulls: vi.fn(),
     pullOllamaModel: vi.fn(),
     deleteOllamaModel: vi.fn(),
     assignOllamaTier: vi.fn(),
@@ -42,6 +43,7 @@ describe("OllamaModelManager", () => {
       base_url: "http://localhost:11434",
     });
     vi.mocked(api.listOllamaModels).mockResolvedValue([MODEL]);
+    vi.mocked(api.listOllamaPulls).mockResolvedValue([]);
     vi.mocked(api.pullOllamaModel).mockResolvedValue(undefined);
     vi.mocked(api.deleteOllamaModel).mockResolvedValue(undefined);
     vi.mocked(api.assignOllamaTier).mockResolvedValue({
@@ -76,9 +78,57 @@ describe("OllamaModelManager", () => {
     await waitFor(() =>
       expect(api.pullOllamaModel).toHaveBeenCalledWith(
         "qwen2.5:14b",
-        expect.any(Function)
+        expect.any(Function),
+        expect.any(AbortSignal)
       )
     );
+  });
+
+  it("reattaches to an active background pull on mount", async () => {
+    let resolvePull!: () => void;
+    let emitProgress: ((event: api.OllamaPullProgress) => void) | undefined;
+
+    vi.mocked(api.listOllamaModels)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([MODEL]);
+    vi.mocked(api.listOllamaPulls).mockResolvedValue([
+      {
+        model: MODEL.name,
+        status: "downloading sha256:abc",
+        completed: 256 * 1024 * 1024,
+        total: 1024 * 1024 * 1024,
+        percent: 25,
+      },
+    ]);
+    vi.mocked(api.pullOllamaModel).mockImplementation(
+      (_model, onProgress) =>
+        new Promise<void>((resolve) => {
+          emitProgress = onProgress;
+          resolvePull = resolve;
+        })
+    );
+
+    renderManager();
+
+    await waitFor(() => {
+      expect(screen.getByText(/downloading sha256:abc/i)).toBeTruthy();
+      expect(screen.getByText(/25%/)).toBeTruthy();
+    });
+    expect(api.pullOllamaModel).toHaveBeenCalledWith(
+      MODEL.name,
+      expect.any(Function),
+      expect.any(AbortSignal)
+    );
+
+    act(() => {
+      emitProgress?.({ status: "success", done: true, model: MODEL.name });
+      resolvePull();
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("progressbar")).toBeNull()
+    );
+    expect(modelArticle()).not.toBeNull();
   });
 
   it("displays live pull progress and refreshes installed models on completion", async () => {
@@ -163,7 +213,8 @@ describe("OllamaModelManager", () => {
     await waitFor(() =>
       expect(api.pullOllamaModel).toHaveBeenCalledWith(
         "HammerAI/rocinante-v1.1:latest",
-        expect.any(Function)
+        expect.any(Function),
+        expect.any(AbortSignal)
       )
     );
   });

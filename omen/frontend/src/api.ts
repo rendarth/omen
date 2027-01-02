@@ -496,14 +496,21 @@ export async function listOllamaModels(): Promise<OllamaModel[]> {
   return handleResponse<OllamaModel[]>(res);
 }
 
+export async function listOllamaPulls(): Promise<OllamaPullProgress[]> {
+  const res = await fetch("/api/ollama/models/pulls");
+  return handleResponse<OllamaPullProgress[]>(res);
+}
+
 export async function pullOllamaModel(
   model: string,
-  onProgress?: (event: OllamaPullProgress) => void
+  onProgress?: (event: OllamaPullProgress) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const res = await fetch("/api/ollama/models/pull", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model }),
+    signal,
   });
   await assertOk(res);
   if (!res.body) {

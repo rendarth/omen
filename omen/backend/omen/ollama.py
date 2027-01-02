@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import os
+import queue
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -163,6 +165,136 @@ def iter_pull_progress(
         return
     if not sent_done:
         yield {"status": "success", "done": True, "model": model}
+
+
+class PullJob:
+    """In-flight or completed background Ollama model pull."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+        self._lock = threading.Lock()
+        self.latest: dict[str, object] | None = None
+        self.done = False
+        self.error: str | None = None
+        self._subscribers: list[queue.Queue[dict[str, object] | None]] = []
+
+    def is_active(self) -> bool:
+        with self._lock:
+            return not self.done and self.error is None
+
+    def snapshot(self) -> dict[str, object]:
+        with self._lock:
+            base: dict[str, object] = (
+                dict(self.latest) if self.latest is not None else {"status": "Starting pull…"}
+            )
+            base["model"] = self.model
+            if self.done:
+                base["done"] = True
+            if self.error is not None:
+                base["error"] = self.error
+            return base
+
+    def add_subscriber(self, *, seed_latest: bool) -> queue.Queue[dict[str, object] | None]:
+        sub: queue.Queue[dict[str, object] | None] = queue.Queue()
+        with self._lock:
+            if seed_latest and self.latest is not None:
+                sub.put(dict(self.latest))
+            if self.done or self.error is not None:
+                sub.put(None)
+            else:
+                self._subscribers.append(sub)
+        return sub
+
+    def unsubscribe(self, sub: queue.Queue[dict[str, object] | None]) -> None:
+        with self._lock:
+            if sub in self._subscribers:
+                self._subscribers.remove(sub)
+
+    def publish(self, payload: dict[str, object]) -> None:
+        with self._lock:
+            self.latest = dict(payload)
+            if payload.get("done"):
+                self.done = True
+            if payload.get("error"):
+                self.error = str(payload["error"])
+            for sub in list(self._subscribers):
+                sub.put(dict(payload))
+
+    def finish(self) -> None:
+        with self._lock:
+            if self.error is None:
+                self.done = True
+            for sub in list(self._subscribers):
+                sub.put(None)
+            self._subscribers.clear()
+
+
+class OllamaPullManager:
+    """Runs Ollama pulls in background threads so client disconnects don't abort them."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, PullJob] = {}
+
+    def start_or_attach(
+        self,
+        model: str,
+        *,
+        base_url: str | None = None,
+    ) -> tuple[PullJob, queue.Queue[dict[str, object] | None]]:
+        """Start a background pull for *model* or attach to an already-active one."""
+        key = model.strip()
+        with self._lock:
+            existing = self._jobs.get(key)
+            if existing is not None and existing.is_active():
+                return existing, existing.add_subscriber(seed_latest=True)
+
+        stream = pull_model_stream(key, base_url=base_url)
+
+        with self._lock:
+            existing = self._jobs.get(key)
+            if existing is not None and existing.is_active():
+                stream.close() if hasattr(stream, "close") else None
+                return existing, existing.add_subscriber(seed_latest=True)
+            job = PullJob(key)
+            sub = job.add_subscriber(seed_latest=False)
+            self._jobs[key] = job
+
+        thread = threading.Thread(
+            target=self._run,
+            args=(job, stream),
+            name=f"ollama-pull-{key}",
+            daemon=True,
+        )
+        thread.start()
+        return job, sub
+
+    @staticmethod
+    def _run(job: PullJob, stream: Iterator[dict[str, object]]) -> None:
+        try:
+            for payload in iter_pull_progress(job.model, stream):
+                job.publish(payload)
+        finally:
+            job.finish()
+
+    @staticmethod
+    def subscribe(
+        job: PullJob,
+        sub: queue.Queue[dict[str, object] | None],
+    ) -> Iterator[dict[str, object]]:
+        try:
+            while True:
+                item = sub.get()
+                if item is None:
+                    break
+                yield item
+        finally:
+            job.unsubscribe(sub)
+
+    def active_pulls(self) -> list[dict[str, object]]:
+        with self._lock:
+            jobs = list(self._jobs.values())
+        return [job.snapshot() for job in jobs if job.is_active()]
 
 
 def pull_model(model: str, *, base_url: str | None = None) -> None:
