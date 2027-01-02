@@ -55,7 +55,7 @@ export function OllamaInstallPrompt({
         const models = await listOllamaModels();
         if (cancelled) return;
         const hasRocinante = models.some((m) =>
-          m.name.toLowerCase().startsWith(DEFAULT_RP_MODEL)
+          m.name.toLowerCase().startsWith(DEFAULT_RP_MODEL.toLowerCase())
         );
         if (!hasRocinante) {
           setVisible(true);

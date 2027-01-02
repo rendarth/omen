@@ -201,19 +201,94 @@ def test_ollama_status_reports_available_when_up(tmp_path: Path) -> None:
     assert res.json()["available"] is True
 
 
-def test_assign_ollama_tier_updates_profile_overrides(tmp_path: Path) -> None:
+def test_assign_ollama_tier_prefixes_and_applies_across_profiles(tmp_path: Path) -> None:
+    from omen.llm import _build_completion_kwargs, is_local_model
+
     client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    opener = FakeURLOpener([{"models": []}, {"models": []}, {"models": []}])
+    with patch("omen.ollama.urllib.request.urlopen", opener):
+        # Plain Ollama model name
+        plain_res = client.put(
+            "/api/ollama/tier/synthesis",
+            json={"tier": "synthesis", "model": "llama3.1:8b"},
+        )
+        assert plain_res.status_code == 200
+        assert plain_res.json()["global_overrides"]["synthesis"] == "ollama/llama3.1:8b"
+        assert plain_res.json()["profile_overrides"] == {}
+
+        # Namespaced Ollama model name (e.g. HammerAI/rocinante-v1.1:latest)
+        ns_res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "HammerAI/rocinante-v1.1:latest"},
+        )
+        assert ns_res.status_code == 200
+        config = ns_res.json()
+        assert config["mode"] == "local"
+        assert config["api_base"] == "http://localhost:11434"
+        assert config["global_overrides"]["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
+        assert config["profile_overrides"] == {}
+
+        # Already-prefixed model must not be double-prefixed
+        prefixed_res = client.put(
+            "/api/ollama/tier/npc_dialogue",
+            json={"tier": "npc_dialogue", "model": "ollama/HammerAI/rocinante-v1.1:latest"},
+        )
+        assert prefixed_res.status_code == 200
+        assert (
+            prefixed_res.json()["global_overrides"]["npc_dialogue"]
+            == "ollama/HammerAI/rocinante-v1.1:latest"
+        )
+
+    # Resolves across all System Profiles (not only generic)
+    for profile_id in ("generic", "dnd5e"):
+        eff = client.get(f"/api/llm/config/effective?system_profile={profile_id}")
+        assert eff.status_code == 200
+        body = eff.json()
+        assert body["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
+        assert body["synthesis"] == "ollama/llama3.1:8b"
+        assert body["api_base"] == "http://localhost:11434"
+
+    # LiteLLM kwargs recognize the prefixed model as local and include api_base
+    assigned_model = "ollama/HammerAI/rocinante-v1.1:latest"
+    assert is_local_model(assigned_model) is True
+    kwargs = _build_completion_kwargs(
+        assigned_model,
+        [{"role": "user", "content": "Hello"}],
+        api_base="http://localhost:11434",
+        temperature=0.7,
+        stream=False,
+    )
+    assert kwargs["model"] == assigned_model
+    assert kwargs["api_base"] == "http://localhost:11434"
+
+
+def test_assign_ollama_tier_updates_existing_profile_overrides(tmp_path: Path) -> None:
+    client = TestClient(create_app(workspace_dir=tmp_path / "workspace"))
+    assert (
+        client.put(
+            "/api/llm/config",
+            json={"profile_overrides": {"dnd5e": {"npc_dialogue": "anthropic/claude-3-5-sonnet"}}},
+        ).status_code
+        == 200
+    )
+
     opener = FakeURLOpener([{"models": []}])
     with patch("omen.ollama.urllib.request.urlopen", opener):
         res = client.put(
             "/api/ollama/tier/npc_dialogue",
-            json={"tier": "npc_dialogue", "model": "rocinante-12b"},
+            json={"tier": "npc_dialogue", "model": "HammerAI/rocinante-v1.1:latest"},
         )
     assert res.status_code == 200
     config = res.json()
-    assert config["mode"] == "local"
-    assert config["api_base"] == "http://localhost:11434"
-    assert config["profile_overrides"]["generic"]["npc_dialogue"] == "rocinante-12b"
+    assert config["global_overrides"]["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
+    assert (
+        config["profile_overrides"]["dnd5e"]["npc_dialogue"]
+        == "ollama/HammerAI/rocinante-v1.1:latest"
+    )
+    for profile_id in ("generic", "dnd5e"):
+        eff = client.get(f"/api/llm/config/effective?system_profile={profile_id}")
+        assert eff.status_code == 200
+        assert eff.json()["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
 
 
 def test_assign_ollama_tier_uses_configured_base_url(tmp_path: Path, monkeypatch) -> None:

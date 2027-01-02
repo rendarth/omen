@@ -17,7 +17,7 @@ import type { OllamaModel, OllamaPullProgress } from "./api";
 import { PRIMARY_BTN_STYLE } from "./entities/ui";
 import { useTerms } from "./terminology";
 
-export const DEFAULT_RP_MODEL = "rocinante-12b";
+export const DEFAULT_RP_MODEL = "HammerAI/rocinante-v1.1:latest";
 const RECOMMENDED_RP_MODELS = [DEFAULT_RP_MODEL, "qwen2.5:14b", "llama3.1:8b"];
 
 function formatBytes(bytes: number): string {
@@ -192,7 +192,7 @@ export function OllamaModelManager() {
                 ref={inputRef}
                 value={newModel}
                 onChange={(e) => setNewModel(e.target.value)}
-                placeholder="e.g. rocinante-12b"
+                placeholder="e.g. HammerAI/rocinante-v1.1:latest"
                 className="flex-1 border px-3 py-2 text-sm outline-none font-mono"
                 style={{
                   backgroundColor: "var(--bg-elevated)",

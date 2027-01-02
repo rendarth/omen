@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 DEFAULT_OLLAMA_BASE = "http://localhost:11434"
 OLLAMA_BASE_ENV = "OMEN_OLLAMA_BASE_URL"
 
-RP_MODEL = "rocinante-12b"  # default RP model pulled on first start
+RP_MODEL = "HammerAI/rocinante-v1.1:latest"  # default RP model pulled on first start
 
 
 class OllamaError(RuntimeError):
@@ -188,6 +188,14 @@ def is_available(*, base_url: str | None = None) -> bool:
         return False
 
 
+def _normalize_ollama_model(model: str) -> str:
+    """Ensure *model* has a single lowercase ``ollama/`` provider prefix."""
+    stripped = model.strip()
+    if stripped.lower().startswith("ollama/"):
+        return f"ollama/{stripped[len('ollama/'):]}"
+    return f"ollama/{stripped}"
+
+
 def assign_tier(
     llm_config: LLMConfigStore,
     tier: LLMTaskTier,
@@ -196,17 +204,26 @@ def assign_tier(
     """Verify Ollama is reachable and assign *model* to *tier* across profiles."""
     resolved_base = llm_config.ollama_base_url()
     list_models(base_url=resolved_base)
+    normalized_model = _normalize_ollama_model(model)
     current = llm_config.get()
+    global_overrides: dict[LLMTaskTier, str] = cast(
+        dict[LLMTaskTier, str], {**current.global_overrides, tier: normalized_model}
+    )
     overrides_map: dict[str, dict[LLMTaskTier, str]] = {
-        pid: cast(dict[LLMTaskTier, str], {**overrides, tier: model})
+        pid: cast(dict[LLMTaskTier, str], {**overrides, tier: normalized_model})
         for pid, overrides in current.profile_overrides.items()
     }
-    if not overrides_map:
-        overrides_map = {"generic": {tier: model}}
-    return llm_config.update(
-        LLMConfigUpdate(
+    if overrides_map:
+        update = LLMConfigUpdate(
             mode="local",
             api_base=resolved_base,
+            global_overrides=global_overrides,
             profile_overrides=overrides_map,
         )
-    )
+    else:
+        update = LLMConfigUpdate(
+            mode="local",
+            api_base=resolved_base,
+            global_overrides=global_overrides,
+        )
+    return llm_config.update(update)

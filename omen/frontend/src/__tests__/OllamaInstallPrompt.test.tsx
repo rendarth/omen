@@ -47,14 +47,14 @@ describe("OllamaInstallPrompt", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("stays hidden when rocinante-12b is already installed", async () => {
+  it("stays hidden when HammerAI/rocinante-v1.1:latest is already installed", async () => {
     vi.mocked(api.getOllamaStatus).mockResolvedValue({
       available: true,
       base_url: "http://ollama:11434",
     });
     vi.mocked(api.listOllamaModels).mockResolvedValue([
       {
-        name: "rocinante-12b:latest",
+        name: "HammerAI/rocinante-v1.1:latest",
         size: 7_000_000_000,
         digest: "sha256:abc",
       },
@@ -66,7 +66,7 @@ describe("OllamaInstallPrompt", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("prompts to install rocinante-12b and pulls it on click", async () => {
+  it("prompts to install HammerAI/rocinante-v1.1:latest and pulls it on click", async () => {
     const user = userEvent.setup();
     vi.mocked(api.getOllamaStatus).mockResolvedValue({
       available: true,
@@ -81,16 +81,16 @@ describe("OllamaInstallPrompt", () => {
     render(<OllamaInstallPrompt enabled={true} onOpenOllama={vi.fn()} />);
 
     const installBtn = await screen.findByRole("button", {
-      name: /Install rocinante-12b/i,
+      name: /Install HammerAI\/rocinante-v1\.1:latest/i,
     });
     await user.click(installBtn);
 
     expect(api.pullOllamaModel).toHaveBeenCalledWith(
-      "rocinante-12b",
+      "HammerAI/rocinante-v1.1:latest",
       expect.any(Function)
     );
     expect(
-      await screen.findByText(/rocinante-12b is ready in Ollama/i)
+      await screen.findByText(/HammerAI\/rocinante-v1\.1:latest is ready in Ollama/i)
     ).toBeInTheDocument();
     expect(window.localStorage.getItem(OLLAMA_PROMPT_DISMISSED_KEY)).toBe("1");
   });
@@ -111,7 +111,7 @@ describe("OllamaInstallPrompt", () => {
     await user.click(dismissBtn);
 
     expect(
-      screen.queryByRole("button", { name: /Install rocinante-12b/i })
+      screen.queryByRole("button", { name: /Install HammerAI\/rocinante-v1\.1:latest/i })
     ).not.toBeInTheDocument();
     expect(window.localStorage.getItem(OLLAMA_PROMPT_DISMISSED_KEY)).toBe("1");
   });

@@ -17,7 +17,7 @@ vi.mock("../api", async () => {
 });
 
 const MODEL: api.OllamaModel = {
-  name: "rocinante-12b",
+  name: "HammerAI/rocinante-v1.1:latest",
   size: 7393878016,
   digest: "sha256:abc",
 };
@@ -27,7 +27,7 @@ function renderManager() {
 }
 
 function modelArticle(): HTMLElement | null {
-  for (const el of screen.getAllByText("rocinante-12b")) {
+  for (const el of screen.getAllByText("HammerAI/rocinante-v1.1:latest")) {
     const article = el.closest("article");
     if (article) return article;
   }
@@ -48,12 +48,10 @@ describe("OllamaModelManager", () => {
       mode: "local",
       api_base: "http://localhost:11434",
       presets: {},
-      global_overrides: {},
-      profile_overrides: {
-        generic: {
-          npc_dialogue: "rocinante-12b",
-        },
+      global_overrides: {
+        npc_dialogue: "ollama/HammerAI/rocinante-v1.1:latest",
       },
+      profile_overrides: {},
     });
   });
 
@@ -153,6 +151,23 @@ describe("OllamaModelManager", () => {
     });
   });
 
+  it("pulls the curated Rocinante RP model when selected from Curated RP models", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listOllamaModels).mockResolvedValue([]);
+    renderManager();
+    await waitFor(() => expect(screen.getByText(/No models installed/i)).toBeTruthy());
+    await user.click(
+      screen.getByRole("button", { name: "HammerAI/rocinante-v1.1:latest" })
+    );
+    await user.click(screen.getByRole("button", { name: /Pull model/i }));
+    await waitFor(() =>
+      expect(api.pullOllamaModel).toHaveBeenCalledWith(
+        "HammerAI/rocinante-v1.1:latest",
+        expect.any(Function)
+      )
+    );
+  });
+
   it("assigns an installed model to a tier", async () => {
     const user = userEvent.setup();
     renderManager();
@@ -162,7 +177,10 @@ describe("OllamaModelManager", () => {
       within(article).getByRole("button", { name: "NPC Dialogue" })
     );
     await waitFor(() =>
-      expect(api.assignOllamaTier).toHaveBeenCalledWith("npc_dialogue", "rocinante-12b")
+      expect(api.assignOllamaTier).toHaveBeenCalledWith(
+        "npc_dialogue",
+        "HammerAI/rocinante-v1.1:latest"
+      )
     );
   });
 
@@ -175,7 +193,9 @@ describe("OllamaModelManager", () => {
       within(article).getByRole("button", { name: /Delete/i })
     );
     await waitFor(() =>
-      expect(api.deleteOllamaModel).toHaveBeenCalledWith("rocinante-12b")
+      expect(api.deleteOllamaModel).toHaveBeenCalledWith(
+        "HammerAI/rocinante-v1.1:latest"
+      )
     );
   });
 });
