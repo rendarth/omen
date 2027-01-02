@@ -27,8 +27,6 @@ if TYPE_CHECKING:
 DEFAULT_OLLAMA_BASE = "http://localhost:11434"
 OLLAMA_BASE_ENV = "OMEN_OLLAMA_BASE_URL"
 
-RP_MODEL = "HammerAI/rocinante-v1.1:latest"  # default RP model pulled on first start
-
 
 class OllamaError(RuntimeError):
     """Raised when the Ollama API cannot be reached or an operation fails."""

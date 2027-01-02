@@ -25,14 +25,20 @@ PY="backend/.venv/bin"
 FAILED=0
 run() {
   echo "==> $*"
-  if [ "$KEEP_GOING" -eq 1 ]; then
-    "$@" || FAILED=1
-  else
-    "$@"
+  if ! "$@"; then
+    FAILED=1
+    [ "$KEEP_GOING" -eq 1 ] || exit 1
   fi
 }
 
-PYBIN="python3"; [ -n "$PY" ] && PYBIN="$PY/python"
+PYBIN="python3"
+if [ -n "$PY" ]; then
+  if [ ! -x "$PY/python" ]; then
+    echo "error: $PY/python is not executable (if running on the host, run inside the devcontainer)." >&2
+    exit 1
+  fi
+  PYBIN="$PY/python"
+fi
 run "$PYBIN" scripts/check_standards.py
 if [ ! -x frontend/node_modules/.bin/jscpd ]; then
   echo "error: omen/frontend/node_modules is missing. In a worktree, symlink it from the main repo or run: (cd omen/frontend && npm ci)" >&2
