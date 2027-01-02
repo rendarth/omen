@@ -54,7 +54,7 @@ describe("OllamaInstallPrompt", () => {
     });
     vi.mocked(api.listOllamaModels).mockResolvedValue([
       {
-        name: "HammerAI/rocinante-v1.1:latest",
+        name: "hammerai/rocinante-v1.1:latest",
         size: 7_000_000_000,
         digest: "sha256:abc",
       },

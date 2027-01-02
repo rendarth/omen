@@ -240,25 +240,27 @@ def test_assign_ollama_tier_prefixes_and_applies_across_profiles(tmp_path: Path)
         )
 
     # Resolves across all System Profiles (not only generic)
+    resolved_body: dict[str, object] = {}
     for profile_id in ("generic", "dnd5e"):
         eff = client.get(f"/api/llm/config/effective?system_profile={profile_id}")
         assert eff.status_code == 200
-        body = eff.json()
-        assert body["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
-        assert body["synthesis"] == "ollama/llama3.1:8b"
-        assert body["api_base"] == "http://localhost:11434"
+        resolved_body = eff.json()
+        assert resolved_body["npc_dialogue"] == "ollama/HammerAI/rocinante-v1.1:latest"
+        assert resolved_body["synthesis"] == "ollama/llama3.1:8b"
+        assert resolved_body["api_base"] == "http://localhost:11434"
 
-    # LiteLLM kwargs recognize the prefixed model as local and include api_base
-    assigned_model = "ollama/HammerAI/rocinante-v1.1:latest"
+    # LiteLLM kwargs recognize the resolved model as local and include api_base
+    assigned_model = str(resolved_body["npc_dialogue"])
+    assigned_api_base = str(resolved_body["api_base"])
     assert is_local_model(assigned_model) is True
     kwargs = _build_completion_kwargs(
         assigned_model,
         [{"role": "user", "content": "Hello"}],
-        api_base="http://localhost:11434",
+        api_base=assigned_api_base,
         temperature=0.7,
         stream=False,
     )
-    assert kwargs["model"] == assigned_model
+    assert kwargs["model"] == "ollama/HammerAI/rocinante-v1.1:latest"
     assert kwargs["api_base"] == "http://localhost:11434"
 
 

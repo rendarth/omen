@@ -192,7 +192,7 @@ def _normalize_ollama_model(model: str) -> str:
     """Ensure *model* has a single lowercase ``ollama/`` provider prefix."""
     stripped = model.strip()
     if stripped.lower().startswith("ollama/"):
-        return f"ollama/{stripped[len('ollama/'):]}"
+        return f"ollama/{stripped[len('ollama/') :].strip()}"
     return f"ollama/{stripped}"
 
 
@@ -210,20 +210,17 @@ def assign_tier(
         dict[LLMTaskTier, str], {**current.global_overrides, tier: normalized_model}
     )
     overrides_map: dict[str, dict[LLMTaskTier, str]] = {
-        pid: cast(dict[LLMTaskTier, str], {**overrides, tier: normalized_model})
+        pid: cast(
+            dict[LLMTaskTier, str],
+            {**overrides, tier: normalized_model} if tier in overrides else overrides,
+        )
         for pid, overrides in current.profile_overrides.items()
     }
-    if overrides_map:
-        update = LLMConfigUpdate(
+    return llm_config.update(
+        LLMConfigUpdate(
             mode="local",
             api_base=resolved_base,
             global_overrides=global_overrides,
             profile_overrides=overrides_map,
         )
-    else:
-        update = LLMConfigUpdate(
-            mode="local",
-            api_base=resolved_base,
-            global_overrides=global_overrides,
-        )
-    return llm_config.update(update)
+    )
