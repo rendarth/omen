@@ -1,0 +1,18 @@
+# Ignore everything outside omen/ except root repo config/docs
+/*
+!/.githooks/
+!/.github/
+!/.gitignore
+!/CONTRIBUTING.md
+!/README.md
+!/package.json
+!/package-lock.json
+!/omen/
+
+# Per-issue git worktrees
+.worktrees/
+
+# Node / TypeScript build artifacts (no trailing slash so worktree symlinks are ignored too)
+node_modules
+*.tsbuildinfo
+

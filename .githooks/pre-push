@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Validate every commit being pushed against origin/main so non-conventional
+# ancestor commits or --no-verify commits are caught before hitting CI.
+set -euo pipefail
+
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+BASE=""
+if git rev-parse --verify --quiet origin/main >/dev/null; then
+  BASE="origin/main"
+elif git rev-parse --verify --quiet main >/dev/null; then
+  BASE="main"
+else
+  exit 0
+fi
+
+# Read push refs from stdin (local_ref local_sha remote_ref remote_sha).
+while read -r local_ref local_sha _remote_ref _remote_sha; do
+  [ -z "${local_sha:-}" ] && continue
+  # Skip branch deletions.
+  if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+    continue
+  fi
+  if [ "$local_ref" != "refs/heads/main" ] && ! git merge-base --is-ancestor "$BASE" "$local_sha"; then
+    behind="$(git rev-list --count "${local_sha}..${BASE}")"
+    echo "error: branch ${local_ref#refs/heads/} is ${behind} commit(s) behind ${BASE}." >&2
+    echo "       Run 'git fetch origin main && git rebase origin/main' before pushing." >&2
+    exit 1
+  fi
+  "$HOOK_DIR/check-commits.sh" "${BASE}..${local_sha}"
+done
+
+exec "$(git rev-parse --show-toplevel)/omen/check"

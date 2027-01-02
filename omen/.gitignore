@@ -1,0 +1,16 @@
+# Python (no trailing slash on .venv so worktree symlinks are ignored too)
+.venv
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Node / Frontend (no trailing slash on node_modules so worktree symlinks are ignored too)
+node_modules
+dist/
+
+# Local runtime workspace & screenshots
+/workspace/
+/backend/workspace/
+/screenshots/

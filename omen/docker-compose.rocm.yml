@@ -1,0 +1,9 @@
+# AMD ROCm GPU passthrough override for Ollama.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.rocm.yml up --build
+
+services:
+  ollama:
+    image: ollama/ollama:rocm
+    devices:
+      - /dev/kfd
+      - /dev/dri
